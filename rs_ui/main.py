@@ -71,15 +71,20 @@ _replayed = 0
 # RhinoData redraws its Mined column. s.
 QUIET_S = 5.0
 _quiet = None            # the Tk after() id of that timer
-_hint = None             # the line under the buttons: honk, or FSS when the honk brought nothing
+_hint_label = None       # the hint's Label, in _status's grid cell
+_hint = ""               # honk, or FSS when the honk brought nothing; shown by _show_line
+_status_text = ""        # notes and errors; shown by _show_line
+_upload_text = ""        # upload state while uploads are on; shown by _show_line
 
 _frame = None
-_status = None
+_status = None           # the one line under the buttons: _status_text > _upload_text > _hint
+_hidden = ()             # widgets _show_fields hides: the fields and Bookmark
+_rhino = None            # the RhinoData button
+_toggle = None           # the Hide / Show button on the version line
 _done_after = None       # the pending return of the button to "Bookmark"
 _scan_count = None       # how many landable bodies the current system has
 
 _upload_core = None
-_upload_status = None
 _upload_bar = None
 
 # What the dropdown says before anything is picked. A real string rather than
@@ -170,7 +175,7 @@ def refused():
 def build(parent, updates=True, docked=False):
     """The panel. `updates`: look for a release once, at start; standalone.py passes False.
     `docked`: standalone.py, the panel inside RhinoData: no version, count or RhinoData button."""
-    global _frame, _status, _upload_status, _upload_bar, _scan_count, _card_button, _landed_after, _hint
+    global _frame, _status, _upload_bar, _scan_count, _card_button, _landed_after, _hidden, _rhino, _hint_label, _toggle
     global _loc, _rigs, _material, _density, _amount, _search, _menu, _filter, _fields
 
     if _refused is not None:
@@ -192,12 +197,14 @@ def build(parent, updates=True, docked=False):
     _search = tk.StringVar(value="")
 
     widgets = _panel(parent, docked=docked)
-    _frame, _status, _upload_status, _scan_count = widgets["frame"], widgets["status"], widgets["upload_status"], widgets["count"]
+    _frame, _status, _scan_count = widgets["frame"], widgets["status"], widgets["count"]
     _upload_bar = widgets["upload_bar"]
-    _card_button, _hint, _menu = widgets["card"], widgets["hint"], widgets["menu"]
+    _card_button, _hint_label, _menu = widgets["card"], widgets["hint"], widgets["menu"]
     if not docked:
         _fields = {spin: {key: spin.cget(key) for key in FIELD_KEYS} for spin in widgets["fields"]}
         _theme_fields()
+        _hidden, _rhino, _toggle = widgets["hidden"], widgets["rhino"], widgets["toggle"]
+        _show_fields()
 
     if theme:
         theme.update(_frame)
@@ -239,14 +246,15 @@ def _panel(parent, docked=False):
     `docked`: the copy inside RhinoData, without the version, landable count
     and RhinoData button.
 
-    Returns {"frame", "status", "count", "card", "hint", "menu"} ("count" None
-    when docked): the widgets that change after the build. Called by build()
+    Returns {"frame", "status", "hint", "upload_bar", "count", "card", "menu", "fields",
+    "hidden", "rhino", "toggle"} ("count", "rhino" and "toggle" None when docked): the widgets that
+    change after the build. Called by build()
     and by _dock_panel().
     """
     frame = tk.Frame(parent)
     frame.columnconfigure(1, weight=1)
 
-    count = None
+    count = toggle = None
     if not docked:
         tk.Label(frame, text=f"RhinoSpotter {update.RUNNING}", anchor="w").grid(
             row=0, column=0, sticky="w", padx=2, pady=(4, 2))
@@ -256,25 +264,31 @@ def _panel(parent, docked=False):
         # and it was the only line in the panel that moved on its own.
         count = tk.Label(frame, text="", anchor="e", fg=palette.MUTED)
         count.grid(row=0, column=2, columnspan=2, sticky="e", padx=2, pady=(4, 2))
+        # Text set by _show_fields: "Hide" while the fields show, "Show" while hidden.
+        toggle = tk.Button(frame, text="Hide", padx=4, pady=0, command=_toggle_fields)
+        toggle.grid(row=0, column=1, sticky="w", padx=2, pady=(4, 2))
 
     # Location and Rigs are both four characters wide, so they share a row and
     # set how far the panel runs. Material goes underneath and stretches to the
     # same right edge - the names are long enough that a narrow dropdown cut
     # "Low Temp Diamonds" in half.
-    tk.Label(frame, text="Location", anchor="w").grid(row=1, column=0, sticky="w", padx=2)
+    loc_label = tk.Label(frame, text="Location", anchor="w")
+    loc_label.grid(row=1, column=0, sticky="w", padx=2)
     # tk.Spinbox writes from_ into an empty variable; empty = not typed, so put it back.
     typed = _loc.get()
     loc_box = tk.Spinbox(frame, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION, textvariable=_loc,
                          width=4)
     loc_box.grid(row=1, column=1, sticky="w", padx=2)
     _loc.set(typed)
-    tk.Label(frame, text="Rigs", anchor="w").grid(row=1, column=2, sticky="e", padx=2)
+    rigs_label = tk.Label(frame, text="Rigs", anchor="w")
+    rigs_label.grid(row=1, column=2, sticky="e", padx=2)
     # Ten is what a deposit can hold; the box used to go to twelve, which was
     # a number nobody can enter in the game.
     rigs_box = tk.Spinbox(frame, from_=0, to=deposit.MAX_RIGS, textvariable=_rigs, width=4)
     rigs_box.grid(row=1, column=3, sticky="w", padx=2)
 
-    tk.Label(frame, text="Material", anchor="w").grid(row=2, column=0, sticky="w", padx=2)
+    material_label = tk.Label(frame, text="Material", anchor="w")
+    material_label.grid(row=2, column=0, sticky="w", padx=2)
     menu = tk.OptionMenu(frame, _material, NO_MATERIAL, *_materials())
     _style_menu(menu)
     widgets.letter_jump(menu, skip=(NO_MATERIAL,))
@@ -289,11 +303,13 @@ def _panel(parent, docked=False):
     # A row each, Amount over Density: the order the HUD lists them, top to
     # bottom. Side by side they were picked into each other's box, and each
     # label then sat against the far edge of the panel from its own menu.
-    tk.Label(frame, text="Amount", anchor="w").grid(row=3, column=0, sticky="w", padx=2)
+    amount_label = tk.Label(frame, text="Amount", anchor="w")
+    amount_label.grid(row=3, column=0, sticky="w", padx=2)
     amount_menu = tk.OptionMenu(frame, _amount, NOT_READ, *deposit.AMOUNTS)
     _style_menu(amount_menu)
     amount_menu.grid(row=3, column=1, sticky="we", padx=2)
-    tk.Label(frame, text="Density", anchor="w").grid(row=4, column=0, sticky="w", padx=2)
+    density_label = tk.Label(frame, text="Density", anchor="w")
+    density_label.grid(row=4, column=0, sticky="w", padx=2)
     density_menu = tk.OptionMenu(frame, _density, NOT_READ, *deposit.DENSITIES)
     _style_menu(density_menu)
     density_menu.grid(row=4, column=1, sticky="we", padx=2)
@@ -303,10 +319,13 @@ def _panel(parent, docked=False):
     # press with no confirmation, so they get a gap between them.
     row = tk.Frame(frame)
     row.grid(row=5, column=0, columnspan=4, sticky="w", padx=2, pady=(4, 2))
+    # grid, not pack: _show_fields takes Bookmark out and puts it back left of RhinoData.
     card = tk.Button(row, text=CARD_TEXT, width=13, command=make_card)
-    card.pack(side="left")
+    card.grid(row=0, column=0)
+    rhino = None
     if not docked:
-        tk.Button(row, text="RhinoData", width=13, command=open_scan).pack(side="left", padx=(8, 0))
+        rhino = tk.Button(row, text="RhinoData", width=13, command=open_scan)
+        rhino.grid(row=0, column=1, padx=(8, 0))
 
     # The place the bookmark search goes. Hidden until it does something.
     if SEARCH_SHOWN:
@@ -314,25 +333,47 @@ def _panel(parent, docked=False):
         tk.Entry(frame, textvariable=_search).grid(row=6, column=1, columnspan=3,
                                                    sticky="we", padx=2, pady=(0, 2))
 
-    # What to do when the list is empty, said before you press the button and
-    # wonder. The honk asks Spansh; only when that brings nothing does the FSS
-    # have to describe the bodies. See _refresh_hint.
+    # One line under the buttons (_show_line): status or upload in `status`, else
+    # the honk/FSS hint in `hint`, MUTED. Same cell; both off the grid while empty.
+    status = tk.Label(frame, text="", anchor="w", wraplength=320, justify="left")
+    status.grid(row=7, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
+    status.grid_remove()
     hint = tk.Label(frame, text="", anchor="w", fg=palette.MUTED)
     hint.grid(row=7, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
-
-    status = tk.Label(frame, text="", anchor="w", wraplength=320, justify="left")
-    status.grid(row=8, column=0, columnspan=4, sticky="w", padx=2, pady=(2, 4))
-
-    upload_status = tk.Label(frame, text="", anchor="w", wraplength=320, justify="left")
-    upload_status.grid(row=9, column=0, columnspan=4, sticky="w", padx=2)
-    upload_status.grid_remove()
+    hint.grid_remove()
     upload_bar = ttk.Progressbar(frame, mode="determinate", length=200)
-    upload_bar.grid(row=10, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
+    upload_bar.grid(row=8, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
     upload_bar.grid_remove()
 
-    return {"frame": frame, "status": status, "upload_status": upload_status, "upload_bar": upload_bar,
-            "count": count, "card": card,
-            "hint": hint, "menu": menu, "fields": (loc_box, rigs_box)}
+    hidden = (loc_label, loc_box, rigs_label, rigs_box, material_label, menu,
+              amount_label, amount_menu, density_label, density_menu, card)
+    return {"frame": frame, "status": status, "hint": hint, "upload_bar": upload_bar,
+            "count": count, "card": card, "menu": menu, "fields": (loc_box, rigs_box),
+            "hidden": hidden, "rhino": rhino, "toggle": toggle}
+
+
+def _show_fields():
+    """EDMC panel: the fields and Bookmark on or off by minimap.panel_fields().
+    Off leaves the version, landable count, RhinoData and the line under it;
+    the Bookmark button stays while it reads Update, Updating..., Retry update or Restart EDMC."""
+    shown = minimap.panel_fields()
+    card = shown or str(_card_button.cget("text")) not in (CARD_TEXT, DONE_TEXT)
+    for widget in _hidden:
+        if widget.winfo_exists():
+            on = card if widget is _card_button else shown
+            widget.grid() if on else widget.grid_remove()
+    if _rhino is not None and _rhino.winfo_exists():
+        _rhino.grid_configure(padx=(8, 0) if card else 0)
+    # No button while the RhinoData copy is off: panel_fields() is then always on.
+    if _toggle is not None and _toggle.winfo_exists():
+        _toggle.config(text="Hide" if shown else "Show")
+        _toggle.grid() if minimap.panel_in_scan() else _toggle.grid_remove()
+
+
+def _toggle_fields():
+    """The Hide / Show button: flip FIELDS_KEY and redraw."""
+    minimap.set_panel_fields(not minimap.panel_fields())
+    _show_fields()
 
 
 # The options widgets.style_field sets on a Spinbox.
@@ -375,8 +416,7 @@ def _dock_panel(window):
     if alive:
         return frame
     _docked = _panel(window, docked=True)
-    for name, primary in (("status", _status), ("hint", _hint)):
-        _docked[name].config(text=primary.cget("text"))
+    _show_line()
     text = str(_card_button.cget("text"))
     options = ("text", "state", "command") + (() if text in (CARD_TEXT, DONE_TEXT) else ("fg",))
     _docked["card"].config(**{option: _card_button.cget(option) for option in options})
@@ -623,6 +663,7 @@ def prefs_changed():
     minimap.prefs_changed()
     rs_ui.upload.prefs_changed()
     _theme_fields()
+    _show_fields()
     if _upload_core and config:
         _upload_core.update(config.get_bool(rs_core.upload.UPLOAD_ENABLED_KEY, default=False))
     # The pick may have taken materials out of the list or put them back, and
@@ -968,6 +1009,7 @@ def _show_update(tag, newer):
     # EDMC docked gave a grey Update nobody could press.
     _mirror("card", _card_button, text="Update", fg=palette.WARN, command=_install_update,
             state="normal")
+    _show_fields()
     _set_status(f"{tag} is out - press Update")
 
 
@@ -1008,7 +1050,8 @@ def _refresh_scan_count():
 def _refresh_hint():
     """Before the honk: honk. After it: FSS when Spansh brought nothing, or
     fewer bodies than the honk counted. Nothing otherwise."""
-    if not _hint:
+    global _hint
+    if not _status:
         return
     address = _register.system_address
     state = _spansh.get(address)
@@ -1028,22 +1071,36 @@ def _refresh_hint():
         text = "No Spansh bodies - FSS planets"
     else:
         text = "Honk on missing data"
-    _mirror("hint", _hint, text=text)
+    _hint = text
+    _show_line()
+
+
+def _show_line():
+    """The line under the buttons, panel and RhinoData copy: _status_text, else
+    _upload_text, else _hint; off the grid while all three are empty."""
+    said = _status_text or _upload_text
+    for status, hint in ((_status, _hint_label), (_docked.get("status"), _docked.get("hint"))):
+        if status is None or not status.winfo_exists():
+            continue
+        status.config(text=said)
+        hint.config(text=_hint)
+        status.grid() if said else status.grid_remove()
+        hint.grid() if _hint and not said else hint.grid_remove()
 
 
 def _set_status(text):
-    if _status:
-        _mirror("status", _status, text=text)
+    global _status_text
+    _status_text = text
+    _show_line()
+
 
 def _set_upload_status(text):
-    """Show `text` while uploads are on, else hide the line; the bar while _upload_core.progress."""
-    if not _upload_status:
+    """`text` on the line while uploads are on; the bar while _upload_core.progress."""
+    global _upload_text
+    if not _status:
         return
-    if _upload_core and _upload_core.enabled and text:
-        _upload_status.grid()
-        _mirror("upload_status", _upload_status, text=text)
-    else:
-        _upload_status.grid_remove()
+    _upload_text = text if _upload_core and _upload_core.enabled and text else ""
+    _show_line()
     progress = getattr(_upload_core, "progress", None)
     if _upload_bar and progress:
         _upload_bar.config(maximum=progress[1], value=progress[0])
@@ -1062,8 +1119,7 @@ def _note(text):
     has been written there meanwhile."""
     _set_status(text)
     if _frame:
-        _frame.after(NOTE_MS, lambda: _status and _status.cget("text") == text
-                     and _set_status(""))
+        _frame.after(NOTE_MS, lambda: _status_text == text and _set_status(""))
 
 
 # What the button says when it is itself, and what it says for a moment after

@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.1.0
+
+**Added**
+
+- EDMC panel: Hide / Show button on the version line (issue #34). Hide takes away Location, Rigs, Material, Amount, Density and Bookmark; RhinoData, the landable count and one text line stay; 169 px -> 85 px tall without EDMC's theme. Remembered across restarts (`rhinospotter_panel_fields`, shown by default). The Update button stays while an update is out. No button while "Show this panel above the RhinoData bookmark list" is off, so Bookmark stays on screen.
+
+**Changed**
+
+- EDMC panel: hint, status and upload text share one line under the buttons, status first, then upload, then hint. Empty: no row; it used to keep 2 empty rows.
+
 ## 7.0.0
 
 **Added**

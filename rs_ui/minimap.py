@@ -65,6 +65,9 @@ MATERIALS_KEY = "rhinospotter_materials"
 LOW_VALUE_KEY = "rhinospotter_low_value"
 # The panel copied above RhinoData's Bookmarks list (main._dock_panel). Plugin only.
 PANEL_KEY = "rhinospotter_scan_panel"
+# Location, Rigs, Material, Amount, Density and Bookmark in the EDMC panel: main._show_fields,
+# set by its Hide / Show button. Plugin only.
+FIELDS_KEY = "rhinospotter_panel_fields"
 # Golden circle radius, m: coverage.golden_m.
 GOLDEN_KEY = "rhinospotter_golden_m"
 GOLDEN_STEPS = tuple(range(500, 2501, 250))
@@ -159,6 +162,20 @@ def keep_up():
 def panel_in_scan():
     """Whether RhinoData shows the panel above its Bookmarks list (PANEL_KEY). On by default."""
     return config.get_bool(PANEL_KEY, default=True) if config is not None else True
+
+
+def panel_fields():
+    """Whether the EDMC panel shows its fields and Bookmark (FIELDS_KEY). On by default;
+    always on while panel_in_scan() is off, so Bookmark stays on screen somewhere."""
+    if config is None or not panel_in_scan():
+        return True
+    return config.get_bool(FIELDS_KEY, default=True)
+
+
+def set_panel_fields(on):
+    """Write FIELDS_KEY; no-op outside EDMC."""
+    if config is not None:
+        config.set(FIELDS_KEY, bool(on))
 
 
 def ship_view():

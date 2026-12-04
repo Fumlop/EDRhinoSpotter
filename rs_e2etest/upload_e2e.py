@@ -354,7 +354,7 @@ try:
     bar.grid_remove()
     line = tk.Label(tk.Frame(root), text="")
     line.grid(row=9, column=0)
-    main._upload_status, main._upload_bar = line, bar
+    main._status, main._hint_label, main._upload_bar = line, tk.Label(tk.Frame(root)), bar
     main._upload_core = types.SimpleNamespace(enabled=True, status_msg="", progress=(150, 379))
     main._set_upload_status("Uploading 150 of 379 bookmarks")
     shown = bar.winfo_manager() == "grid" and float(bar.cget("value")) == 150 and float(bar.cget("maximum")) == 379
@@ -362,7 +362,8 @@ try:
     main._set_upload_status("379 bookmarks uploaded")
     check("22 bar shown at 150 of 379", shown)
     check("22 bar hidden when done", bar.winfo_manager() == "")
-    main._upload_core = main._upload_status = main._upload_bar = None
+    main._upload_core = main._status = main._hint_label = main._upload_bar = None
+    main._upload_text = ""
 
     # 9. _on_ui (called from hotkey, press and Spansh threads) leaves the upload core alone
     touched = []
@@ -378,7 +379,8 @@ try:
     line = tk.Label(tk.Frame(root), text="")
     line.grid(row=9, column=0)
     line.grid_remove()                                   # as _panel leaves it
-    main._upload_status = line
+    main._status, main._hint_label = line, tk.Label(tk.Frame(root))
+    main._status_text = main._hint = ""                  # upload alone on the line
     main._upload_core = types.SimpleNamespace(enabled=False, status_msg="")
     main._set_upload_status("12 bookmarks uploaded")
     hidden = line.winfo_manager() == ""
@@ -390,7 +392,8 @@ try:
     check("14 upload line hidden while off", hidden)
     check("14 shown once enabled, no restart", shown, line.cget("text"))
     check("14 hidden again when turned off", line.winfo_manager() == "")
-    main._upload_core = main._upload_status = None
+    main._upload_core = main._status = main._hint_label = None
+    main._upload_text = ""
 
     # 10. Settings tab: "Send my CMDR name" ticked with nothing stored
     sys.modules["myNotebook"] = types.SimpleNamespace(Checkbutton=tk.Checkbutton, Label=tk.Label)
