@@ -271,30 +271,42 @@ try:
     config.set(minimap.FIELDS_KEY, True)
     main.prefs_changed()
 
-    # 12. settings row
-    tab = main.prefs(root)
-    box = find(tab, tk.Checkbutton, variable=str(minimap._fields)) if minimap._fields is not None else None
-    check("12 plugin: the row is on the tab", box is not None
-          and "Bookmark" in str(box.cget("text")), box and box.cget("text"))
-    minimap._in_scan.set(False)
-    check("12 row disabled while the scan panel row is off", str(box.cget("state")) == "disabled",
-          str(box.cget("state")))
-    minimap._in_scan.set(True)
-    check("12 row enabled while the scan panel row is on", str(box.cget("state")) == "normal",
-          str(box.cget("state")))
-    minimap._fields.set(False)
+    # 12. Hide / Show button on the version line (Bookmark reads Update since check 13)
+    toggle = main._toggle
+    others = [w for w in main._hidden if w is not main._card_button]
+    check("12 button on row 0 next to the version, reads Hide",
+          gridded(toggle) and int(toggle.grid_info()["row"]) == 0 and str(toggle.cget("text")) == "Hide",
+          f"{toggle.grid_info()} {toggle.cget('text')}")
+    toggle.invoke()
+    check("12 Hide pressed: key False, 10 fields off, button reads Show",
+          config.values.get(minimap.FIELDS_KEY) is False and not any(gridded(w) for w in others)
+          and str(toggle.cget("text")) == "Show", f"{config.values.get(minimap.FIELDS_KEY)} {toggle.cget('text')}")
+    check("12 Update button still there", gridded(main._card_button))
+    shown_h = height("fields off by button")
+    check("12 panel height = check 7's", shown_h == compact, f"{shown_h} / {compact}")
+    toggle.invoke()
+    check("12 Show pressed: key True, fields back, button reads Hide",
+          config.values.get(minimap.FIELDS_KEY) is True and all(gridded(w) for w in main._hidden)
+          and str(toggle.cget("text")) == "Hide")
+    config.set(minimap.PANEL_KEY, False)
     main.prefs_changed()
-    check("12 OK writes False", config.values.get(minimap.FIELDS_KEY) is False,
-          repr(config.values.get(minimap.FIELDS_KEY)))
-    check("12 and hides the fields (Bookmark stays: it reads Update since check 13)",
-          not any(gridded(w) for w in main._hidden if w is not main._card_button)
-          and gridded(main._card_button))
-    tab.destroy()
-    scan.host(root, tk.Frame(root))
+    check("12 scan panel off: no button, fields shown", not gridded(toggle)
+          and all(gridded(w) for w in main._hidden))
+    config.set(minimap.PANEL_KEY, True)
+    main.prefs_changed()
+    check("12 scan panel on: button back", gridded(toggle))
+    main.open_scan()
+    scan._window.geometry("+-4000+-4000")
+    pump(0.3)
+    dock = main._docked.get("frame")
+    check("12 RhinoData copy has no Hide / Show button", dock is not None
+          and find(dock, tk.Button, text="Hide") is None and find(dock, tk.Button, text="Show") is None)
+    scan._window.destroy()
     tab = main.prefs(root)
-    check("12 standalone: no row", minimap._fields is None)
+    check("12 Settings tab has no fields row",
+          find(tab, tk.Checkbutton, text="Show Location, Rigs, Material, Amount, Density and Bookmark "
+                                         "in the EDMC panel") is None)
     tab.destroy()
-    scan._host = scan._dock = None
 except Exception:
     check("harness ran without an exception", False, traceback.format_exc())
 finally:

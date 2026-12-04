@@ -4,7 +4,7 @@
 
 **Added**
 
-- Settings > RhinoSpotter: "Show Location, Rigs, Material, Amount, Density and Bookmark in the EDMC panel" (`rhinospotter_panel_fields`), on by default (issue #34). Off: the EDMC panel is the version line, landable count, RhinoData button and one text line; 166 px -> 82 px tall without EDMC's theme. The Update button still shows while an update is out. Greyed out and ignored while "Show this panel above the RhinoData bookmark list" is off, so Bookmark stays on screen.
+- EDMC panel: Hide / Show button on the version line (issue #34). Hide takes away Location, Rigs, Material, Amount, Density and Bookmark; RhinoData, the landable count and one text line stay; 169 px -> 85 px tall without EDMC's theme. Remembered across restarts (`rhinospotter_panel_fields`, shown by default). The Update button stays while an update is out. No button while "Show this panel above the RhinoData bookmark list" is off, so Bookmark stays on screen.
 
 **Changed**
 

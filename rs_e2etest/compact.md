@@ -8,6 +8,7 @@ Output: `report.txt` with check results and the panel's requested heights, px.
 Asked 2026-12-04 (issue #34): the EDMC panel takes too much height.
 - Setting `rhinospotter_panel_fields`, on by default: Location, Rigs, Material,
   Amount, Density and Bookmark in the EDMC panel. RhinoData button stays.
+  Set by a Hide / Show button on the version line, not on the Settings tab (asked the same day).
 - Hint, status and upload text: one line under the buttons, status > upload > hint,
   off the grid while empty.
 
@@ -17,7 +18,9 @@ Asked 2026-12-04 (issue #34): the EDMC panel takes too much height.
 - Setting off: a field, a label or Bookmark stays; or RhinoData, version or landable count go.
 - Setting off with `rhinospotter_scan_panel` off: Bookmark nowhere on screen.
 - Setting off with an update out: the Update button is hidden while the line says "press Update".
-- Settings row clickable while `rhinospotter_scan_panel` is off, where it does nothing.
+- Hide / Show button shown while `rhinospotter_scan_panel` is off, where it does nothing.
+- Button text out of step with the fields; pressing it does not write the key.
+- Button in the RhinoData copy, or a leftover row on the Settings tab.
 - Setting back on: fields return in another order, Bookmark right of RhinoData.
 - Setting off: panel height unchanged (widgets hidden but rows keep their size).
 - Hidden Bookmark stops following the ground, so the RhinoData copy's mirror goes stale.
@@ -52,5 +55,5 @@ Asked 2026-12-04 (issue #34): the EDMC panel takes too much height.
 9. RhinoData open while hidden: the copy has all fields gridded and the same line text.
 10. `rhinospotter_scan_panel` off: fields back in the EDMC panel.
 11. Setting on again: fields back, all 11 at their check-1 grid row/column/span, Bookmark column 0 / RhinoData column 1, padx (8, 0); height equals check 3.
-12. Settings tab: plugin has the row; disabled while the scan panel row is off; ticking it off + `prefs_changed` writes False; standalone has no row.
+12. Hide / Show button: row 0, reads Hide; pressed: key False, 10 fields off, reads Show, Update button stays, height = check 7; pressed again: key True, all back, reads Hide; scan panel off: no button, fields shown; on: button back; none in the RhinoData copy; no fields row on the Settings tab.
 13. Setting off, `_show_update`: Bookmark button gridded reading Update, other 10 off, RhinoData padx (8, 0); still gridded after `prefs_changed`.

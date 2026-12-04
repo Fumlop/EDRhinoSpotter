@@ -80,6 +80,7 @@ _frame = None
 _status = None           # the one line under the buttons: _status_text > _upload_text > _hint
 _hidden = ()             # widgets _show_fields hides: the fields and Bookmark
 _rhino = None            # the RhinoData button
+_toggle = None           # the Hide / Show button on the version line
 _done_after = None       # the pending return of the button to "Bookmark"
 _scan_count = None       # how many landable bodies the current system has
 
@@ -174,7 +175,7 @@ def refused():
 def build(parent, updates=True, docked=False):
     """The panel. `updates`: look for a release once, at start; standalone.py passes False.
     `docked`: standalone.py, the panel inside RhinoData: no version, count or RhinoData button."""
-    global _frame, _status, _upload_bar, _scan_count, _card_button, _landed_after, _hidden, _rhino, _hint_label
+    global _frame, _status, _upload_bar, _scan_count, _card_button, _landed_after, _hidden, _rhino, _hint_label, _toggle
     global _loc, _rigs, _material, _density, _amount, _search, _menu, _filter, _fields
 
     if _refused is not None:
@@ -202,7 +203,7 @@ def build(parent, updates=True, docked=False):
     if not docked:
         _fields = {spin: {key: spin.cget(key) for key in FIELD_KEYS} for spin in widgets["fields"]}
         _theme_fields()
-        _hidden, _rhino = widgets["hidden"], widgets["rhino"]
+        _hidden, _rhino, _toggle = widgets["hidden"], widgets["rhino"], widgets["toggle"]
         _show_fields()
 
     if theme:
@@ -246,14 +247,14 @@ def _panel(parent, docked=False):
     and RhinoData button.
 
     Returns {"frame", "status", "hint", "upload_bar", "count", "card", "menu", "fields",
-    "hidden", "rhino"} ("count" and "rhino" None when docked): the widgets that
+    "hidden", "rhino", "toggle"} ("count", "rhino" and "toggle" None when docked): the widgets that
     change after the build. Called by build()
     and by _dock_panel().
     """
     frame = tk.Frame(parent)
     frame.columnconfigure(1, weight=1)
 
-    count = None
+    count = toggle = None
     if not docked:
         tk.Label(frame, text=f"RhinoSpotter {update.RUNNING}", anchor="w").grid(
             row=0, column=0, sticky="w", padx=2, pady=(4, 2))
@@ -263,6 +264,9 @@ def _panel(parent, docked=False):
         # and it was the only line in the panel that moved on its own.
         count = tk.Label(frame, text="", anchor="e", fg=palette.MUTED)
         count.grid(row=0, column=2, columnspan=2, sticky="e", padx=2, pady=(4, 2))
+        # Text set by _show_fields: "Hide" while the fields show, "Show" while hidden.
+        toggle = tk.Button(frame, text="Hide", padx=4, pady=0, command=_toggle_fields)
+        toggle.grid(row=0, column=1, sticky="w", padx=2, pady=(4, 2))
 
     # Location and Rigs are both four characters wide, so they share a row and
     # set how far the panel runs. Material goes underneath and stretches to the
@@ -345,7 +349,7 @@ def _panel(parent, docked=False):
               amount_label, amount_menu, density_label, density_menu, card)
     return {"frame": frame, "status": status, "hint": hint, "upload_bar": upload_bar,
             "count": count, "card": card, "menu": menu, "fields": (loc_box, rigs_box),
-            "hidden": hidden, "rhino": rhino}
+            "hidden": hidden, "rhino": rhino, "toggle": toggle}
 
 
 def _show_fields():
@@ -360,6 +364,16 @@ def _show_fields():
             widget.grid() if on else widget.grid_remove()
     if _rhino is not None and _rhino.winfo_exists():
         _rhino.grid_configure(padx=(8, 0) if card else 0)
+    # No button while the RhinoData copy is off: panel_fields() is then always on.
+    if _toggle is not None and _toggle.winfo_exists():
+        _toggle.config(text="Hide" if shown else "Show")
+        _toggle.grid() if minimap.panel_in_scan() else _toggle.grid_remove()
+
+
+def _toggle_fields():
+    """The Hide / Show button: flip FIELDS_KEY and redraw."""
+    minimap.set_panel_fields(not minimap.panel_fields())
+    _show_fields()
 
 
 # The options widgets.style_field sets on a Spinbox.
