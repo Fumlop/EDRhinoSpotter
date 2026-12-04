@@ -114,8 +114,11 @@ across the 26 entries already merged:
 | `pluginVT` | 8 | 18 |
 | `pluginIcon` | 6 | 20 |
 
-So an empty `pluginVT` is normal - it is a VirusTotal report URL, and most
-listings do not have one. `pluginHash` is worth filling because it is what
+`pluginVT` is the VirusTotal file report of the release zip,
+`https://www.virustotal.com/gui/file/<pluginHash>`. The registry's validation bot
+blocks auto-merge without it, and without a VirusTotal scan of that zip (PR #98,
+6.6.0: "VirusTotal has no scan of this zip"). Upload the zip at virustotal.com
+before the registry PR. `pluginHash` is worth filling because it is what
 proves the zip a user downloads is the zip that was reviewed.
 
 ### The hash
@@ -198,9 +201,11 @@ to exist first.
    the plugin. Built from `installer/.venv`
    (`python installer/build.py`), checked with `rs_e2etest/installer_e2e.py`,
    uploaded as `Standalone_RhinoSpotter-X.Y.Z-Setup.exe`.
-6. **Update the registry entry.** Edit the same JSON: `pluginVer`,
-   `pluginZip`, `pluginHash`, `pluginLastUpdate`, and `pluginLastTestedEDMC`
-   if EDMC moved. One more PR, same rules.
+6. **Upload the zip to VirusTotal** (virustotal.com, the zip as downloaded
+   from the release); the report URL is `https://www.virustotal.com/gui/file/<sha256>`.
+7. **Update the registry entry.** Edit the same JSON: `pluginVer`,
+   `pluginZip`, `pluginHash`, `pluginVT`, `pluginLastUpdate`, and
+   `pluginLastTestedEDMC` if EDMC moved. One more PR, same rules.
 
 ---
 
