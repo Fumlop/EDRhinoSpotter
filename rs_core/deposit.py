@@ -29,11 +29,10 @@ after 32.0-43.4% mined, Medium -> Low after 64.4-73.3%.
 No tkinter. Tests in rs_tests/test_deposit.py.
 """
 
-# Rig positions a deposit can hold. Six can be worked at once (register
-# GA-020); a seventh position is physically confirmed (GA-021) and is a buffer -
-# it can be placed, it cannot be run. The twelve rig units the Rhino carries
-# (GA-023) are stock, not positions on one deposit.
-MAX_RIGS = 7
+# Rig positions a deposit can hold: 6 (register GA-020). GA-021's seventh position
+# does not place in game (commander, 2026-12-04). The twelve rig units the Rhino
+# carries (GA-023) are stock, not positions on one deposit.
+MAX_RIGS = 6
 
 DENSITIES = ("Low", "Medium", "High")
 AMOUNTS = ("High", "Medium", "Low", "Depleted")

@@ -19,7 +19,7 @@ from rs_core import (bodies, cards, coverage, database, deposit, grounds, instan
                      palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
-from rs_ui import hotkey, minimap, press, rigradar, scan, tracelog, widgets
+from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, tracelog, widgets
 import rs_core.upload
 import rs_ui.upload
 
@@ -98,6 +98,11 @@ NO_MATERIAL = "select material"
 ALL_MATERIALS = "All"
 
 _card_button = None      # Bookmark, until there is an update to install
+_target = None           # (BodyName, index): the last mining location Status.json had as Destination
+# Status.json Altitude under which a targeted location fills Loc, m: the 2 km radar range.
+PREFILL_M = 2000
+_filled = None           # the _target Loc was last filled from
+_popup = None            # mark_key's window while it is open
 _landed_after = None     # the pending look at whether we are on the ground
 _poll_error = None       # the last failure the poll logged, so it logs each kind once
 _loc = None              # tk.StringVar - mining location index
@@ -234,7 +239,8 @@ def build(parent, updates=True, docked=False):
                   # press the button. The key opens it where you are.
                   hotkey.SCAN: lambda: _on_ui(open_scan),
                   hotkey.TRACE: lambda: _on_ui(tracelog.toggle, _frame),
-                  hotkey.PLACED: lambda: _on_ui(tracelog.placed)})
+                  hotkey.PLACED: lambda: _on_ui(tracelog.placed),
+                  hotkey.MARK: lambda: _on_ui(mark_key)})
     # winfo_toplevel() on the Tk thread, inside the posted call, not on the press thread.
     press.start(lambda *release: _on_ui(lambda: press.released(_frame.winfo_toplevel(), *release)))
     scan.dock_with(_dock_panel)
@@ -276,15 +282,16 @@ def _panel(parent, docked=False):
     loc_label.grid(row=1, column=0, sticky="w", padx=2)
     # tk.Spinbox writes from_ into an empty variable; empty = not typed, so put it back.
     typed = _loc.get()
-    loc_box = tk.Spinbox(frame, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION, textvariable=_loc,
-                         width=4)
+    loc_box = widgets.whole_number(tk.Spinbox(frame, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION,
+                                              textvariable=_loc, width=4), spotmark.MAX_LOCATION)
     loc_box.grid(row=1, column=1, sticky="w", padx=2)
     _loc.set(typed)
     rigs_label = tk.Label(frame, text="Rigs", anchor="w")
     rigs_label.grid(row=1, column=2, sticky="e", padx=2)
-    # Ten is what a deposit can hold; the box used to go to twelve, which was
+    # deposit.MAX_RIGS is what a deposit can hold; the box used to go to twelve, which was
     # a number nobody can enter in the game.
-    rigs_box = tk.Spinbox(frame, from_=0, to=deposit.MAX_RIGS, textvariable=_rigs, width=4)
+    rigs_box = widgets.whole_number(tk.Spinbox(frame, from_=0, to=deposit.MAX_RIGS, textvariable=_rigs,
+                                               width=4), deposit.MAX_RIGS)
     rigs_box.grid(row=1, column=3, sticky="w", padx=2)
 
     material_label = tk.Label(frame, text="Material", anchor="w")
@@ -517,12 +524,13 @@ LANDED_POLL_MS = 1000
 
 
 def _poll_landed():
-    """Grey Bookmark out while there is nothing under the ship.
+    """Grey Bookmark out while there is nothing under the ship; keep _target and
+    fill Loc from Status.json Destination under PREFILL_M.
 
-    Only while the button is still Bookmark. It doubles as the update button,
+    The greying only while the button is still Bookmark. It doubles as the update button,
     and an update that is downloading has its own reasons for being disabled.
     """
-    global _landed_after, _poll_error
+    global _landed_after, _poll_error, _target, _filled
     if not _frame or not _card_button:
         return
     # Rescheduled first, whatever happens below. This poll is what brings the
@@ -532,6 +540,15 @@ def _poll_landed():
     _landed_after = _frame.after(LANDED_POLL_MS, _poll_landed)
     try:
         status = spotmark.read_status()
+        # Kept past the drop: the SRV's Status.json has no Destination.
+        index, body = spotmark.location_index(status), status.get("BodyName")
+        if index is not None and body:
+            _target = (body, index)
+            # Loc filled once per target under PREFILL_M: a number typed over it stays.
+            low = status.get("Altitude") is not None and status["Altitude"] < PREFILL_M
+            if low and _loc is not None and _filled != _target:
+                _filled = _target
+                _loc.set(str(index))
         if str(_card_button.cget("text")) == CARD_TEXT:
             ready = spotmark.on_ground(status)
             _mirror("card", _card_button, state="normal" if ready else "disabled")
@@ -680,7 +697,7 @@ def _focus():
 
 
 def journal_entry(cmdr, is_beta, system, station, entry, state):
-    global _system, _cmdr
+    global _system, _cmdr, _target
     if _refused is not None:
         return
 
@@ -699,7 +716,9 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
     if entry.get("event") in ("Touchdown", "LaunchSRV") and _loc is not None:
         _fill_location(entry, system)
     elif spotmark.leaves_location(entry) and _loc is not None:
-        _loc.set("")
+        _loc.set("")             # _filled kept: the still-set Destination does not refill it
+    if entry.get("event") in ("Liftoff", "DockSRV"):
+        _target = None           # an untargeted next spot on this body must not get this number
 
     # 1 t into the bookmark of that material it was refined at, and the
     # material into the dropdown so the Bookmark made there is already filled.
@@ -838,19 +857,102 @@ def _fill_location(entry, system):
         _loc.set(str(index))
         _note(f"Location set to {index} - your bookmark {metres:.0f} m away is there")
         return
-    if entry.get("event") == "Touchdown":
-        index = spotmark.nearest_index(entry)
-        if index is not None:
-            _loc.set(str(index))
+    index = spotmark.nearest_index(entry) if entry.get("event") == "Touchdown" else None
+    if index is None:
+        index = _targeted(body)
+    if index is not None:
+        _loc.set(str(index))
 
 
-def make_card():
-    """Mark where the ship is standing and render the bookmark for it."""
+def _targeted(body):
+    """The location index last targeted on `body` (_target), or None."""
+    if _target is not None and body and _target[0] == body:
+        return _target[1]
+    return None
+
+
+def mark_key():
+    """The Bookmark hotkey: the panel's fields in a small window over the game.
+
+    Enter or Bookmark saves (make_card(ask=False)) and closes; Esc or Cancel closes. A refusal
+    stays in the window's status line. A second press while open focuses it."""
+    global _popup
+    if not _frame:
+        return
+    if _popup is not None and _popup.winfo_exists():
+        _popup.lift()
+        _popup.focus_force()
+        return
+    box = _popup = tk.Toplevel(_frame.winfo_toplevel(), bg=palette.BG)
+    box.title("Bookmark")
+    box.resizable(False, False)
+    fields = _panel(box, docked=True)
+    fields["frame"].pack(padx=8, pady=8)
+    widgets.restyle(fields["frame"])
+
+    def save(*_):
+        token = _card_token
+        make_card(ask=False)
+        if _card_token != token:
+            close()
+        else:
+            fields["status"].config(text=_status_text)
+            fields["status"].grid()
+
+    def close(*_):
+        if box.winfo_exists():
+            box.destroy()
+            _set_status("")      # a refusal shown in the box is not the panel's
+        _focus_game()
+
+    fields["card"].config(command=save)
+    tk.Button(fields["card"].master, text="Cancel", width=13, command=close).grid(
+        row=0, column=1, padx=(8, 0))
+    box.bind("<Return>", save)
+    box.bind("<Escape>", close)
+    box.protocol("WM_DELETE_WINDOW", close)
+    # Topmost and focus_force: lift() alone loses the foreground race with the game (scan._raise).
+    # geometry after -topmost: set before it, Tk on Windows drops the position.
+    box.attributes("-topmost", True)
+    box.update_idletasks()
+    rect = overlay._game_rect()
+    if rect:
+        left, top, right, bottom = rect
+        box.geometry(f"+{left + (right - left - box.winfo_reqwidth()) // 2}"
+                     f"+{top + (bottom - top - box.winfo_reqheight()) // 2}")
+    box.lift()
+    # Windows activates the window after focus_force and gives Tk focus to the toplevel;
+    # handed on to Location from there, so the first digit typed lands in it.
+    box.bind("<FocusIn>", lambda event: event.widget is box and fields["fields"][0].focus_set())
+    box.focus_force()
+
+
+def _focus_game():
+    """SetForegroundWindow on Elite's window, found by overlay.GAME_TITLE; no-op off Windows."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+    except (ImportError, AttributeError, OSError):
+        return
+    hwnd = user32.FindWindowW(None, overlay.GAME_TITLE)
+    if hwnd:
+        user32.SetForegroundWindow(hwnd)
+
+
+def make_card(ask=True):
+    """Mark where the ship is standing and render the bookmark for it.
+    `ask`: False (hotkey) saves Location 0 instead of opening the dialog and
+    repeats the outcome on minimap's hint line."""
     global _card_token
+
+    def say(text):
+        _set_status(text)
+        if not ask:
+            minimap._notice_now(text)
 
     _set_done("")
     if _material.get() in ("", NO_MATERIAL, ALL_MATERIALS):
-        _set_status("pick one material - a bookmark names what you mined")
+        say("pick a material")
         return
 
     spot = spotmark.mark(spotmark.read_status(), system=_system, commander=_cmdr)
@@ -859,13 +961,17 @@ def make_card():
     spot["system_address"], spot["body_id"] = _register.ids(_system, spot["planet_name"])
 
     if not spotmark.on_surface(spot):
-        _set_status(f"no coordinates in Status.json for "
-                    f"{spot['planet_name'] or 'no body'} - are you on the surface?")
+        say(f"no coordinates in Status.json for "
+            f"{spot['planet_name'] or 'no body'} - are you on the surface?")
         return
 
     # A typed Loc wins: Status.json only knows the location while it is the
     # selected destination, and it is often deselected by the time you land.
     typed = _int(_loc.get())
+    if typed is None and spot["location_index"] is None:
+        typed = _targeted(spot["planet_name"])
+    if typed is None and spot["location_index"] is None and not ask:
+        typed = spotmark.NO_LOCATION
     if typed is None and spot["location_index"] is None:
         typed = _ask_location()
         if typed is None:
@@ -883,6 +989,9 @@ def make_card():
     spot["amount"] = None if _amount.get() == NOT_READ else _amount.get()
 
     _set_status("")
+    if not ask:
+        where = spot["location_index"] or "0 - set it in Edit"
+        minimap._notice_now(f"bookmarked {spot['commodity']}, loc {where}")
     minimap.bookmarked(spot)
     _card_token += 1
     threading.Thread(target=_render_card, args=(spot, _card_token), daemon=True).start()
@@ -918,8 +1027,8 @@ def _ask_location():
                                         padx=12, pady=(12, 6))
     tk.Label(box, text="Location", bg=palette.BG, fg=palette.FG_SOFT,
              font=("Segoe UI", 9)).grid(row=1, column=0, sticky="w", padx=(12, 6))
-    spin = tk.Spinbox(box, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION,
-                      textvariable=value, width=4)
+    spin = widgets.whole_number(tk.Spinbox(box, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION,
+                                           textvariable=value, width=4), spotmark.MAX_LOCATION)
     widgets.style_field(spin)
     spin.grid(row=1, column=1, sticky="w")
     buttons = tk.Frame(box, bg=palette.BG)
@@ -1137,6 +1246,9 @@ def _set_done(text):
     if not _card_button or not _frame:
         return
     _done_after = _cancel_done()
+    # The hotkey saves while the button is Update; leave Update / Retry / Restart alone.
+    if str(_card_button.cget("text")) not in (CARD_TEXT, DONE_TEXT):
+        return
     if text:
         _mirror("card", _card_button, text=text)
         _done_after = _frame.after(DONE_MS, _restore_card_button)

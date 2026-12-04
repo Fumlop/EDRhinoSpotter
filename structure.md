@@ -251,8 +251,8 @@ Everything in here imports tkinter.
   Tk and sets the map's center or border, steps its size, or opens the
   RhinoData window. A combination already held elsewhere is a logged warning;
   the others still register. Ctrl+Alt+R / Ctrl+Alt+P call tracelog.py (plan rigs,
-  next rig). Off Windows no RegisterHotKey: `chat()` fires the
-  same callbacks from the journal's SendText `!rs center|border|zoom|data`, and
+  next rig); Ctrl+Alt+X opens main.mark_key, the Bookmark window. Off Windows no RegisterHotKey: `chat()` fires the
+  same callbacks from the journal's SendText `!rs center|border|zoom|data|trace|placed|bookmark`, and
   `label()` names the chat command.
 - **[rhino.py](rs_ui/rhino.py)** - the easter egg. `docs/running.png` placed
   over the window and moved across it, flattened onto the window's background

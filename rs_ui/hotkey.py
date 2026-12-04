@@ -4,6 +4,7 @@
     Ctrl+Alt+B  make where the SRV stands the location's border
     Ctrl+Alt+M  zoom the map
     Ctrl+Alt+D  open the RhinoData window over the game
+    Ctrl+Alt+X  a Bookmark window with the panel's fields over the game (main.mark_key)
 
 Those are the defaults. Each can be changed in EDMC Settings, RhinoSpotter
 tab; label() says what a key is bound to now, and everything that names a key
@@ -57,6 +58,7 @@ SCAN = 0x5255
 SIZE = 0x5256
 TRACE = 0x5257              # rs_ui/tracelog.toggle
 PLACED = 0x5258             # rs_ui/tracelog.placed
+MARK = 0x5259               # rs_ui/main.mark_key
 
 # What each key does, its default, and where a change is kept in EDMC's
 # config. In the order Settings lists them.
@@ -65,13 +67,14 @@ ACTIONS = ((CENTER, "Set center", "Ctrl+Alt+Z", "rhinospotter_hotkey_center"),
            (SIZE, "Zoom", "Ctrl+Alt+M", "rhinospotter_hotkey_zoom"),
            (SCAN, "Open RhinoData", "Ctrl+Alt+D", "rhinospotter_hotkey_data"),
            (TRACE, "Plan rigs (drive the border)", "Ctrl+Alt+R", "rhinospotter_hotkey_trace"),
-           (PLACED, "Next rig", "Ctrl+Alt+P", "rhinospotter_hotkey_placed"))
+           (PLACED, "Next rig", "Ctrl+Alt+P", "rhinospotter_hotkey_placed"),
+           (MARK, "Bookmark", "Ctrl+Alt+X", "rhinospotter_hotkey_bookmark"))
 IDS = {key_id for key_id, _, _, _ in ACTIONS}
 
 # Off Windows: the chat command per key, typed in any chat channel.
 CHAT_PREFIX = "!rs"
 CHAT = {CENTER: "center", BORDER: "border", SIZE: "zoom", SCAN: "data",
-        TRACE: "trace", PLACED: "placed"}
+        TRACE: "trace", PLACED: "placed", MARK: "bookmark"}
 
 # What Settings offers: a modifier set and a key. Every set has two modifiers
 # at least - one alone would steal ordinary typing.

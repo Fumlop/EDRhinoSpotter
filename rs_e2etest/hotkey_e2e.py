@@ -22,7 +22,7 @@ PLUGIN = os.path.dirname(HERE)
 # SendInput reaches whoever holds Ctrl+Alt+Z/B: a running EDMC's plugin recentres and
 # clips the live map (border 0 m wiped a drive, 2026-11-27). Refuse before anything runs.
 _edmc = subprocess.run(["tasklist", "/FI", "IMAGENAME eq EDMarketConnector.exe", "/NH"],
-                       capture_output=True, text=True).stdout
+                       capture_output=True, text=True, errors="replace").stdout
 if "EDMarketConnector.exe" in _edmc:
     print("REFUSED: EDMarketConnector.exe is running; close EDMC and rerun. Nothing sent.")
     raise SystemExit(2)
@@ -135,7 +135,7 @@ fired = []          # (key_id, thread name of the callback, thread ident of the 
 
 
 def callbacks(ids=(hotkey.CENTER, hotkey.BORDER, hotkey.SIZE, hotkey.SCAN,
-                   hotkey.TRACE, hotkey.PLACED)):
+                   hotkey.TRACE, hotkey.PLACED, hotkey.MARK)):
     """As rs_ui/main.py builds them: the hotkey thread calls main._on_ui."""
     def make(key_id):
         def on_hotkey_thread():

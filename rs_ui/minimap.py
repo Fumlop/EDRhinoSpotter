@@ -1305,22 +1305,26 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
                         text=f"{label}  {guide.metres(distance)} "
                              f"{guide.compass(coverage.bearing(x, y, to_x, to_y))}",
                         fill=palette.GOOD, font=small, anchor="w")
+    # Hotkeys in pairs, one space between key and word: on a 180 px map (Consolas 7)
+    # the default pairs leave 8 px between them; with two spaces they ran 4 px over.
+    def keys_row(row, left, right, tags=()):
+        left_item = _canvas.create_text(pad, foot + row * band, text=f"{hotkey.label(left[0])} {left[1]}",
+                                        fill=palette.MUTED, font=keys, anchor="w", tags=tags)
+        if right:
+            item = _canvas.create_text(width - pad, foot + row * band,
+                                       text=f"{hotkey.label(right[0])} {right[1]}",
+                                       fill=palette.MUTED, font=keys, anchor="e", tags=tags)
+            # A remapped longer combo: the right one dropped, not drawn over the left.
+            if _canvas.bbox(left_item)[2] + 4 > _canvas.bbox(item)[0]:
+                _canvas.delete(item)
+
     notice = _hint()
     if notice:
         _canvas.create_text(pad, foot + band, text=notice, fill=palette.WARN, font=small, anchor="w")
     else:
-        _canvas.create_text(pad, foot + band, text=f"{hotkey.label(hotkey.CENTER)}  set center",
-                            fill=palette.MUTED, font=keys, anchor="w")
-    _canvas.create_text(pad, foot + 2 * band, text=f"{hotkey.label(hotkey.BORDER)}  set border",
-                        fill=palette.MUTED, font=keys, anchor="w")
-    zoom = _canvas.create_text(pad, foot + 3 * band, text=f"{hotkey.label(hotkey.SIZE)}  zoom",
-                               fill=palette.MUTED, font=keys, anchor="w")
-    plan = _canvas.create_text(width - pad, foot + 3 * band,
-                               text=f"{hotkey.label(hotkey.TRACE)}  plan rigs",
-                               fill=palette.MUTED, font=keys, anchor="e", tags="plan_rigs")
-    # 180 px map (720 px window): 5 px short with the default keys; dropped, not overlapped.
-    if _canvas.bbox(zoom)[2] + 4 > _canvas.bbox(plan)[0]:
-        _canvas.delete(plan)
+        keys_row(1, (hotkey.CENTER, "center"), (hotkey.BORDER, "border"))
+    keys_row(2, (hotkey.SIZE, "zoom"), (hotkey.MARK, "bookmark"))
+    keys_row(3, (hotkey.TRACE, "plan rigs"), None, tags="plan_rigs")
     if in_reach:
         _canvas.create_text(width - pad, foot, text=f"{_coverage.painted_km2():.0f} km²",
                             fill=palette.ACCENT, font=bold, anchor="e")
