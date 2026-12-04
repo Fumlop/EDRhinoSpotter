@@ -65,6 +65,8 @@ MATERIALS_KEY = "rhinospotter_materials"
 LOW_VALUE_KEY = "rhinospotter_low_value"
 # The panel copied above RhinoData's Bookmarks list (main._dock_panel). Plugin only.
 PANEL_KEY = "rhinospotter_scan_panel"
+# Location, Rigs, Material, Amount, Density and Bookmark in the EDMC panel (main._show_fields). Plugin only.
+FIELDS_KEY = "rhinospotter_panel_fields"
 # Golden circle radius, m: coverage.golden_m.
 GOLDEN_KEY = "rhinospotter_golden_m"
 GOLDEN_STEPS = tuple(range(500, 2501, 250))
@@ -125,6 +127,7 @@ _free = None             # tk.BooleanVar on the settings tab
 _picked = None           # [material] from the Select dialog, saved on Settings OK; None: untouched
 _golden = None           # tk.StringVar on the settings tab, metres
 _in_scan = None          # tk.BooleanVar on the settings tab; None: row not shown
+_fields = None           # tk.BooleanVar on the settings tab; None: row not shown
 _rig_radar = None        # tk.BooleanVar on the settings tab
 _rig_choice = None       # tk.StringVar on the settings tab, a RIG_BUTTONS label
 _placing = False         # in place-the-map mode: click-through off, drag to move
@@ -159,6 +162,14 @@ def keep_up():
 def panel_in_scan():
     """Whether RhinoData shows the panel above its Bookmarks list (PANEL_KEY). On by default."""
     return config.get_bool(PANEL_KEY, default=True) if config is not None else True
+
+
+def panel_fields():
+    """Whether the EDMC panel shows its fields and Bookmark (FIELDS_KEY). On by default;
+    always on while panel_in_scan() is off, so Bookmark stays on screen somewhere."""
+    if config is None or not panel_in_scan():
+        return True
+    return config.get_bool(FIELDS_KEY, default=True)
 
 
 def ship_view():
@@ -801,7 +812,7 @@ def prefs(parent, worth=(), panel=True):
     Rows come from `place_at`, not from numbers written here: hand-numbered
     rows put two widgets in row 9 the last time one was inserted.
     """
-    global _enabled, _corner, _keep, _ship, _free, _golden, _picked, _in_scan, _rig_radar, _rig_choice
+    global _enabled, _corner, _keep, _ship, _free, _golden, _picked, _in_scan, _fields, _rig_radar, _rig_choice
     frame = nb.Frame(parent)
     _golden = tk.StringVar(value=str(golden()))
     _enabled = tk.BooleanVar(value=enabled())
@@ -811,6 +822,8 @@ def prefs(parent, worth=(), panel=True):
     _free = tk.BooleanVar(value=free_move())
     _picked = None
     _in_scan = tk.BooleanVar(value=panel_in_scan()) if panel else None
+    _fields = (tk.BooleanVar(value=config.get_bool(FIELDS_KEY, default=True))
+               if panel and config is not None else None)
     _rig_radar = tk.BooleanVar(value=rig_radar())
     _rig_choice = tk.StringVar(value=next(k for k, v in RIG_BUTTONS.items() if v == (rig_button() or "")))
     from rs_ui import press      # press imports minimap; late import keeps the cycle out
@@ -875,6 +888,17 @@ def prefs(parent, worth=(), panel=True):
     if _in_scan is not None:
         line(lambda f: nb.Checkbutton(
             f, text="Show this panel above the RhinoData bookmark list", variable=_in_scan))
+    if _fields is not None:
+        fields = []
+        line(lambda f: fields.append(nb.Checkbutton(
+            f, text="Show Location, Rigs, Material, Amount, Density and Bookmark in the EDMC panel",
+            variable=_fields)) or fields[0])
+        # Off while the row above is off: panel_fields() then keeps the fields shown.
+        if _in_scan is not None:
+            def follow(*_):
+                fields[0].config(state="normal" if _in_scan.get() else "disabled")
+            _in_scan.trace_add("write", follow)
+            follow()
 
     # What the Material dropdown and the picker in RhinoData offer. Off, the
     # cheap half is left out of both and out of the rates line under a body -
@@ -1102,6 +1126,8 @@ def prefs_changed():
             config.set(FREE_KEY, bool(_free.get()))
         if _in_scan is not None:
             config.set(PANEL_KEY, bool(_in_scan.get()))
+        if _fields is not None:
+            config.set(FIELDS_KEY, bool(_fields.get()))
         if _rig_radar is not None:
             config.set(RIG_RADAR_KEY, bool(_rig_radar.get()))
             if not _rig_radar.get():

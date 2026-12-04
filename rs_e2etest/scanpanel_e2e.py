@@ -236,8 +236,8 @@ try:
           copy()["status"].cget("text"))
     check("6 landable count still set on EDMC's panel", main._scan_count.cget("text") != "",
           repr(main._scan_count.cget("text")))
-    check("6 hint mirrored", copy()["hint"].cget("text") == main._hint.cget("text"),
-          f"{copy()['hint'].cget('text')!r} / {main._hint.cget('text')!r}")
+    check("6 hint mirrored", copy()["hint"].cget("text") == main._hint_label.cget("text"),
+          f"{copy()['hint'].cget('text')!r} / {main._hint_label.cget('text')!r}")
 
     describe(dock)
 
