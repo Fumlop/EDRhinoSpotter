@@ -1,14 +1,14 @@
 {
   "pluginName": "RhinoSpotter",
-  "pluginVer": "6.6.0",
-  "pluginZip": "https://github.com/Fumlop/EDRhinoSpotter/releases/download/v6.6.0/EDMC_RhinoSpotter-6.6.0.zip",
+  "pluginVer": "7.1.0",
+  "pluginZip": "https://github.com/Fumlop/EDRhinoSpotter/releases/download/v7.1.0/EDMC_RhinoSpotter-7.1.0.zip",
   "autoUpdateEnabled": false,
   "autoInstallEnabled": false,
   "pluginAuthors": [
     "Fumlop"
   ],
   "pluginMainLink": "https://github.com/Fumlop/EDRhinoSpotter",
-  "pluginLastUpdate": "2026-11-11",
+  "pluginLastUpdate": "2026-12-04",
   "pluginDirName": "RhinoSpotter",
   "pluginCategory": [
     "Exploration",
@@ -20,5 +20,5 @@
   "pluginLicense": "GPL-3.0-or-later",
   "pluginIcon": "",
   "pluginVT": "",
-  "pluginHash": "92e4af77464844c6d171e889d823841fd3a56956b9939e995eef016d18eaee1b"
+  "pluginHash": "15716c7428d6fab7a28d5e851c0cdb75f3d8483bd6d335d2e5f666334dd58af7"
 }
