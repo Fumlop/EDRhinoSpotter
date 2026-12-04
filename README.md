@@ -56,7 +56,7 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 ## The panel
 
 <p align="center">
-  <img src="docs/plugin.png?v=7.0.0" alt="The RhinoSpotter panel in EDMC">
+  <img src="docs/plugin.png?v=7.1.0" alt="The RhinoSpotter panel in EDMC">
 </p>
 
 1. Land, put the rigs down.
@@ -66,12 +66,14 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 
 The same material within 100 m updates the bookmark that is already there instead of adding a new one.
 
+**Hide** on the top line folds the fields and Bookmark away; RhinoData has them too. **Show** brings them back.
+
 ## RhinoData
 
 **RhinoData** button or **Ctrl+Alt+D**.
 
 <p align="center">
-  <img src="docs/bookmarks.png?v=7.0.0" width="720"
+  <img src="docs/bookmarks.png?v=7.1.0" width="720"
        alt="RhinoData: bodies of the system on the left, one body's bookmarks by location in the middle, the picked bookmark's card on the right">
 </p>
 
@@ -88,11 +90,11 @@ The same material within 100 m updates the bookmark that is already there instea
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/rhinoscan-filtered.png?v=7.0.0" width="360"
+    <td align="center"><img src="docs/rhinoscan-filtered.png?v=7.1.0" width="360"
          alt="RhinoData filtered to one material"></td>
-    <td align="center"><img src="docs/mapped.png?v=7.0.0" width="360"
+    <td align="center"><img src="docs/mapped.png?v=7.1.0" width="360"
          alt="The Mapped tab of one body"></td>
-    <td align="center"><img src="docs/edit.png?v=7.0.0" width="200"
+    <td align="center"><img src="docs/edit.png?v=7.1.0" width="200"
          alt="The Edit bookmark dialog"></td>
   </tr>
   <tr>
@@ -166,7 +168,7 @@ one Rhino stop for all of them.
 ## Settings
 
 <p align="center">
-  <img src="docs/settings.png?v=7.0.0" width="480" alt="The RhinoSpotter settings tab">
+  <img src="docs/settings.png?v=7.1.0" width="480" alt="The RhinoSpotter settings tab">
 </p>
 
 Everything works without touching these.
