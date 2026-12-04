@@ -47,6 +47,15 @@ def style_field(widget):
         widget.config(buttonbackground=PANEL)
 
 
+def whole_number(spin, top):
+    """`spin` takes only "" or digits up to `top` (validate="key"); a refused key changes nothing.
+    Returns `spin`."""
+    def allowed(text):
+        return text == "" or (text.isdigit() and int(text) <= top)
+    spin.config(validate="key", validatecommand=(spin.register(allowed), "%P"))
+    return spin
+
+
 def restyle(widget):
     """`widget` and its children in the RhinoData colours; a 'System*' foreground becomes FG."""
     for child in widget.winfo_children():

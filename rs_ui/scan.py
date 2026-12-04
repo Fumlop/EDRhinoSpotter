@@ -1647,11 +1647,13 @@ def _edit_bookmark(record):
     picker = tk.OptionMenu(box, material, *_pickable(record))
     widgets.letter_jump(picker)
     field(2, "Material", picker)
-    field(3, "Rigs", tk.Spinbox(box, from_=0, to=deposit.MAX_RIGS, textvariable=rigs))
+    field(3, "Rigs", widgets.whole_number(tk.Spinbox(box, from_=0, to=deposit.MAX_RIGS, textvariable=rigs),
+                                          deposit.MAX_RIGS))
     field(4, "Amount", tk.OptionMenu(box, amount, NOT_SET, *deposit.AMOUNTS))
     field(5, "Density", tk.OptionMenu(box, density, NOT_SET, *deposit.DENSITIES))
-    field(6, "Location", tk.Spinbox(box, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION,
-                                    textvariable=location))
+    field(6, "Location", widgets.whole_number(tk.Spinbox(box, from_=spotmark.NO_LOCATION,
+                                                         to=spotmark.MAX_LOCATION, textvariable=location),
+                                              spotmark.MAX_LOCATION))
     # tk.Spinbox writes from_ into an empty variable: a bookmark with no
     # location would save as loc 0.
     location.set("" if record.get("location_index") is None else str(record["location_index"]))

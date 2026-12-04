@@ -239,25 +239,47 @@ try:
           not tracelog._plan and not overlay.guiding())
     rigradar.close()
 
-    # M: the minimap names the key under the map, never over the zoom row
-    for height, shown in ((1080, True), (720, False)):
+    # M: the minimap names the keys under the map in pairs; no pair overlaps
+    for height in (1080, 720):
         overlay._game_rect = lambda h=height: (0, 0, h * 16 // 9, h)
         write(LAT0, LON0)
         minimap.update(root, {"Flags": coverage.IN_SRV | 0x200000, "BodyName": BODY, "Latitude": LAT0,
                               "Longitude": LON0, "PlanetRadius": R, "Heading": 0})
         pump(0.3)
         canvas = minimap._canvas
+        texts = {canvas.itemcget(i, "text"): canvas.bbox(i) for i in canvas.find_all()
+                 if canvas.type(i) == "text"} if canvas is not None else {}
         items = canvas.find_withtag("plan_rigs") if canvas is not None else ()
-        zoom = [i for i in (canvas.find_all() if canvas is not None else ())
-                if canvas.type(i) == "text" and canvas.itemcget(i, "text").endswith("  zoom")]
         text = canvas.itemcget(items[0], "text") if items else None
-        apart = bool(items and zoom) and canvas.bbox(zoom[0])[2] < canvas.bbox(items[0])[0]
-        check("M1" if shown else "M2",
-              f"{height} px window: " + ("'Ctrl+Alt+R  plan rigs' right of the zoom row" if shown
-                                         else "hint dropped, does not overlap zoom"),
-              (text == "Ctrl+Alt+R  plan rigs" and apart) if shown else (not items and zoom),
-              (text, canvas.bbox(zoom[0]) if zoom else None, canvas.bbox(items[0]) if items else None)
-              if canvas is not None else "no minimap canvas")
+        zoom = texts.get("Ctrl+Alt+M zoom")
+        below = bool(items and zoom) and canvas.bbox(items[0])[1] >= zoom[3] - 2
+        check("M1" if height == 1080 else "M2",
+              f"{height} px window: 'Ctrl+Alt+R plan rigs' on its own row under zoom",
+              text == "Ctrl+Alt+R plan rigs" and below,
+              (text, zoom, canvas.bbox(items[0]) if items else None))
+        pairs = (("Ctrl+Alt+Z center", "Ctrl+Alt+B border"), ("Ctrl+Alt+M zoom", "Ctrl+Alt+X bookmark"))
+        apart = [a in texts and b in texts and texts[a][2] < texts[b][0] for a, b in pairs]
+        check("M3" if height == 1080 else "M4",
+              f"{height} px window: center|border and zoom|bookmark side by side, 1 px apart or more",
+              all(apart), {k: texts.get(k) for pair in pairs for k in pair})
+    # M5: a remapped long combo on the small map drops the right label, no overlap
+    class Keys:
+        """EDMC config as hotkey._combo reads it: one remapped key."""
+        @staticmethod
+        def get_str(key, default=None):
+            return "Ctrl+Alt+Shift+F10" if key == "rhinospotter_hotkey_bookmark" else default
+    saved_config, hotkey.config = hotkey.config, Keys
+    overlay._game_rect = lambda: (0, 0, 1280, 720)
+    minimap._drawn = None
+    minimap.update(root, {"Flags": coverage.IN_SRV | 0x200000, "BodyName": BODY, "Latitude": LAT0,
+                          "Longitude": LON0, "PlanetRadius": R, "Heading": 0})
+    pump(0.3)
+    canvas = minimap._canvas
+    texts = {canvas.itemcget(i, "text") for i in canvas.find_all() if canvas.type(i) == "text"}
+    check("M5", "720 px window, bookmark remapped to Ctrl+Alt+Shift+F10: right label dropped, zoom kept",
+          "Ctrl+Alt+Shift+F10 bookmark" not in texts and "Ctrl+Alt+M zoom" in texts,
+          sorted(t for t in texts if "Ctrl" in t))
+    hotkey.config = saved_config
     minimap.hide() if hasattr(minimap, "hide") else None
 
     # B: no trace files without RHINOSPOTTER_DEBUG

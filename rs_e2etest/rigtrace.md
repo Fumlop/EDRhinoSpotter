@@ -37,8 +37,11 @@ with Status.json written into the run folder.
 | F12 | Ctrl+Alt+P does not skip | arrow on rig 3 |
 | F13 | Chain does not end after the last rig | plan empty, overlay down |
 | F19 | Key or rig press with no plan misbehaves | nothing guides, nothing raises |
-| M1 | Minimap does not name the key | 1080 px window: "Ctrl+Alt+R  plan rigs" right of the zoom row |
-| M2 | Hint drawn over the zoom row on a small map | 720 px window (180 px map): hint dropped |
+| M1 | Minimap does not name the key | 1080 px window: "Ctrl+Alt+R plan rigs" on its own row under zoom |
+| M2 | Key dropped or overlapping on a small map | 720 px window (180 px map): same |
+| M3 | Hotkey pairs overlap | 1080 px window: "Ctrl+Alt+Z center" left of "Ctrl+Alt+B border", "Ctrl+Alt+M zoom" left of "Ctrl+Alt+X bookmark" |
+| M4 | Pairs overlap on a small map | 720 px window (180 px map): same |
+| M5 | A remapped long combo overlaps | 720 px window, bookmark set to Ctrl+Alt+Shift+F10: that label dropped, zoom kept |
 
 Not covered: what the game really writes (1 Hz on one lap), arrow pixels,
 RegisterHotKey on EDMC's hotkey thread, the mouse polling thread in

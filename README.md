@@ -149,6 +149,7 @@ Borderless or windowed mode only.
 | Ctrl+Alt+D | Open RhinoData |
 | Ctrl+Alt+R | Plan rigs: drive the deposit border once, back to where you started |
 | Ctrl+Alt+P | Next rig (skip the one the arrow points at) |
+| Ctrl+Alt+X | Bookmark window over the game: Location, Rigs, Material, Amount, Density; Enter saves |
 
 You can change the keys in Settings.
 

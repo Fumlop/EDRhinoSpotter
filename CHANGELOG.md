@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.2.0
+
+**Added**
+
+- Ctrl+Alt+X (`rhinospotter_hotkey_bookmark`, Settings > Hotkeys > Bookmark): a Bookmark window with Location, Rigs, Material, Amount and Density over the game, centred on it. Enter or Bookmark saves and closes, Esc or Cancel closes; a refusal stays in the window. No location: saved as loc 0, no dialog. Focus goes back to the game.
+- Location fills itself from the ship's target: a mining location targeted under 2 km (Status.json `Destination`, `Altitude`) fills Loc once per target; kept after the SRV drop, where Status.json has no `Destination`, for `LaunchSRV` and Bookmark. Was empty on a new spot when the SRV was dropped from a hover (no `Touchdown`). A bookmark within 10 km still wins.
+
+**Changed**
+
+- Minimap: hotkeys in pairs under the map - center | border, zoom | bookmark, then plan rigs; one space between key and word.
+- Rigs goes to 6, was 7: a seventh rig does not place in game. A saved bookmark with 7 keeps it.
+- Location and Rigs boxes (panel, Bookmark window, RhinoData, Edit, the location dialog) take digits only, up to 50 and 6; a letter or `.` is refused as it is typed.
+
 ## 7.1.0
 
 **Added**
