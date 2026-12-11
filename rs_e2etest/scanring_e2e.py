@@ -39,7 +39,7 @@ SHIP_FLAGS = 0x01000000 | 0x200000
 MUTED = palette.rgb(palette.MUTED)
 FG = palette.rgb(palette.FG)
 ANGLES = (1, 91, 181, 271)       # deg, inside a dot: SCAN_DOT_DEG on 0-2 of every 5
-GAP = 3.5                        # deg, inside the gap after the 0 deg dot
+ON_SHARE = (0.25, 0.65)          # share of ring samples on a dot: SCAN_DOT_DEG 2 of 5 = 0.4
 
 
 class Config:
@@ -202,8 +202,14 @@ try:
     got = counts(image.getpixel, side, r, MUTED)
     check("3 on: MUTED on all 4 radial lines", all(got), f"{got}")
     check("4 1 px: exactly 1 MUTED pixel per radial line", got == [1, 1, 1, 1], f"{got}")
-    gap = counts(image.getpixel, side, r, MUTED, (GAP,))
-    check("4 dotted: none in the gap at 3.5 deg", gap == [0], f"{gap}")
+    # 1440 samples on the ring, +-0.7 px: a solid ring is ~1.0 on, the dots ~0.4 at any map size.
+    hits = 0
+    for n in range(1440):
+        a = math.radians(n / 4)
+        hits += any(image.getpixel((int(side / 2 + (r + d) * math.cos(a)), int(side / 2 + (r + d) * math.sin(a))))
+                    == MUTED for d in (-0.7, 0.0, 0.7))
+    check("4 dotted: share of the ring on a dot 0.25-0.65", ON_SHARE[0] <= hits / 1440 <= ON_SHARE[1],
+          f"{hits / 1440:.2f} at r {r:.1f} px")
     at = [p for deg in ANGLES for p in radial(image.getpixel, side, r, deg, MUTED)]
     off = [abs(math.hypot(x + 0.5 - side / 2, y + 0.5 - side / 2) - r) for x, y in at]
     check("5 zoom step 0: radius 2000 m at map scale +- 1 px", off and max(off) <= 1.0,

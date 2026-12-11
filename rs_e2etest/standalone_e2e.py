@@ -196,14 +196,62 @@ def _class(hwnd):
     return buffer.value
 
 
+class _Entry(ctypes.Structure):
+    _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                ("th32DefaultHeapID", ctypes.c_void_p), ("th32ModuleID", wintypes.DWORD),
+                ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
+                ("szExeFile", ctypes.c_wchar * 260)]
+
+
+def family(pid):
+    """`pid` and every process under it. A venv's Scripts\\python.exe starts the real interpreter as
+    its child: the window, the lock's pid and the process to kill are that child's."""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)          # TH32CS_SNAPPROCESS
+    entry = _Entry()
+    entry.dwSize = ctypes.sizeof(_Entry)
+    parents = {}
+    ok = k32.Process32FirstW(snap, ctypes.byref(entry))
+    while ok:
+        parents[entry.th32ProcessID] = entry.th32ParentProcessID
+        ok = k32.Process32NextW(snap, ctypes.byref(entry))
+    k32.CloseHandle(snap)
+    found = {pid}
+    grew = True
+    while grew:
+        more = {p for p, parent in parents.items() if parent in found} - found
+        found |= more
+        grew = bool(more)
+    return found
+
+
+def holds_lock(child):
+    """Whether the lock file names `child` or a process under it."""
+    text = lock_text()
+    return any(f"pid {p}" in text for p in family(child.pid))
+
+
+def kill(child):
+    """`child` and every process under it (taskkill /T): killing the venv launcher alone leaves the
+    interpreter, its lock and any dialog running."""
+    subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], capture_output=True)
+    try:
+        child.wait(10)
+    except subprocess.TimeoutExpired:
+        child.kill()
+
+
 def windows_of(pid):
-    """[(hwnd, class, title, [child texts])] of the visible top-level windows of `pid`."""
+    """[(hwnd, class, title, [child texts])] of the visible top-level windows of `pid` and its family."""
     found = []
+    pids = family(pid)
 
     def top(hwnd, _):
         owner = wintypes.DWORD()
         u.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
-        if owner.value == pid and u.IsWindowVisible(hwnd):
+        if owner.value in pids and u.IsWindowVisible(hwnd):
             texts = []
             u.EnumChildWindows(hwnd, ENUM(lambda child, _: texts.append(_text(child)) or True), 0)
             found.append((hwnd, _class(hwnd), _text(hwnd), texts))
@@ -580,7 +628,7 @@ def refused(label, holder_word):
     try:
         code = second.wait(15)
     except subprocess.TimeoutExpired:
-        second.kill()
+        kill(second)
         code = None
     err = second.stderr.read()
     check(f"{label} second instance exits 1", code == 1, f"exit {code}")
@@ -596,7 +644,7 @@ def close_gracefully(child):
     try:
         return child.wait(20)
     except subprocess.TimeoutExpired:
-        child.kill()
+        kill(child)
         return None
 
 
@@ -628,7 +676,7 @@ print(json.dumps({{"texts": texts, "prefs": prefs_texts, "frame": main._frame is
 def part_b():
     # 12. standalone first, a second one refused
     first = spawn([PY, STANDALONE], ENV_B)
-    held = wait(lambda: f"pid {first.pid}" in lock_text(), 30)
+    held = wait(lambda: holds_lock(first), 30)
     check("12 first standalone holds the lock", held, lock_text())
     refused("12", "RhinoSpotter standalone")
 
@@ -651,11 +699,10 @@ def part_b():
     check("15 plugin wrote no backup", not backups, backups)
 
     # 13. standalone killed, a new one starts
-    first.kill()
-    first.wait(10)
+    kill(first)
     third = spawn([PY, STANDALONE], ENV_B)
     check("13 killed holder: a new standalone takes the lock",
-          wait(lambda: f"pid {third.pid}" in lock_text(), 30), lock_text())
+          wait(lambda: holds_lock(third), 30), lock_text())
     code = close_gracefully(third)
     check("13 closed through its window: exit 0", code == 0, f"exit {code}")
 
@@ -679,7 +726,7 @@ except Exception:
 finally:
     for child in children:
         if child.poll() is None:
-            child.kill()
+            kill(child)
 
 live_after = live_snapshot()
 check("16 no standalone.json or instance.lock in the live folder",

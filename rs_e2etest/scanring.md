@@ -42,7 +42,7 @@ ring. Settings switch, off by default.
 2. Settings: the checkbox with "Scanner range ring, 2 km" exists; set on,
    `prefs_changed`: stored True.
 3. Next fix at the same spot (no move): redrawn, MUTED on all 4 lines.
-4. Exactly 1 MUTED pixel on each radial line (1 px); at 3.5 deg (gap) none.
+4. Exactly 1 MUTED pixel on each radial line (1 px). Dotted: 1440 samples on the ring, share on a dot 0.25-0.65 (solid ~1.0).
 5. Ring radius = 2000 m * side / (2 * view_m(zoom)) +- 1 px, at zoom step 0
    and step 1 (step 1: larger side, larger ring).
 6. The Tk image `_photo` has MUTED at the same pixels.
