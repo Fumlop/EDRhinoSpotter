@@ -92,7 +92,8 @@ def click_at(box):
     time.sleep(0.05)
     u.mouse_event(0x0004, 0, 0, 0, 0)
     time.sleep(0.5)
-    on_tk(lambda: None)
+    on_tk(lambda: scan._window.update_idletasks())     # pending redraw done before any grab
+    time.sleep(0.1)
 
 
 def click(index):
@@ -113,14 +114,20 @@ def type_text(text):
 
 
 def colour_of(index):
-    """Nearest of MUTED / ACCENT / GOLD to the brightest 15 % pixels of row button `index`, from a screen grab."""
+    """Nearest of MUTED / ACCENT / GOLD by hue (r, g, b over their sum) to the brightest 3 % pixels of row
+    button `index`, from a screen grab. Hue, not RGB distance: icons.image() shades a colour down to 35 %,
+    and a shaded ACCENT (117, 179, 204) lies nearer MUTED (124, 149, 184) by RGB distance."""
     x, y, w, h = row_buttons()[index][1]
     box = tuple(int(v * ratio) for v in (x, y, x + w, y + h))
     pixels = sorted(ImageGrab.grab(bbox=box).convert("RGB").getdata(), key=sum, reverse=True)
-    top = pixels[:max(1, len(pixels) * 15 // 100)]
-    mean = tuple(sum(p[k] for p in top) / len(top) for k in range(3))
+    top = pixels[:max(1, len(pixels) * 3 // 100)]
+    mean = [sum(p[k] for p in top) / len(top) for k in range(3)]
+
+    def hue(rgb):
+        return [c / (sum(rgb) or 1) for c in rgb]
+
     named = {"MUTED": palette.MUTED, "ACCENT": palette.ACCENT, "GOLD": palette.GOLD}
-    return min(named, key=lambda n: sum((a - b) ** 2 for a, b in zip(mean, palette.rgb(named[n]))))
+    return min(named, key=lambda n: sum((a - b) ** 2 for a, b in zip(hue(mean), hue(palette.rgb(named[n])))))
 
 
 def dialog(title):
@@ -155,8 +162,8 @@ def body():
         record = fresh()
         check("1 precondition: target has no terrain and no note",
               not record.get("terrain") and not record.get("note"), repr((record.get("terrain"), record.get("note"))))
-        check("1 terrain '?' and note drawn MUTED", (colour_of(0), colour_of(1)) == ("MUTED", "MUTED"),
-              repr((colour_of(0), colour_of(1))))
+        got = (colour_of(0), colour_of(1))
+        check("1 terrain '?' and note drawn MUTED", got == ("MUTED", "MUTED"), repr(got))
 
         # 2 terrain cycle by real clicks
         seen = []
@@ -164,7 +171,7 @@ def body():
             click(0)
             got = fresh().get("terrain")
             seen.append((got, colour_of(0)))
-            check(f"2 click -> terrain {want}", got == want and colour_of(0) == colour, repr(seen[-1]))
+            check(f"2 click -> terrain {want}", seen[-1] == (want, colour), repr(seen[-1]))
         check("2 card readings line says flat ground", any("flat ground" in t for t in card_texts()))
         check("2 status line names it", "terrain flat ground" in scan._state.get("status", ""),
               repr(scan._state.get("status")))
@@ -176,7 +183,8 @@ def body():
         type_text(NOTE)
         click_at(dialog_button(box, "Save"))
         check("3 Save stores the typed note", fresh().get("note") == NOTE, repr(fresh().get("note")))
-        check("3 note icon GOLD with a note", colour_of(1) == "GOLD", colour_of(1))
+        got = colour_of(1)
+        check("3 note icon GOLD with a note", got == "GOLD", got)
         texts = card_texts()
         check("3 card shows NOTE and the text", "NOTE" in texts and NOTE in texts, repr(texts[-8:]))
         check("3 window closed", dialog("Note") is None)
@@ -197,14 +205,16 @@ def body():
         check(f"5 note kept to {cards.NOTE_MAX} chars", len(fresh().get("note") or "") == cards.NOTE_MAX,
               len(fresh().get("note") or ""))
 
-        # 6 empty + Save removes it
+        # 6 empty + Save removes it: Ctrl+A (Tk <<SelectAll>> on Windows), Delete
         click(1)
-        for _ in range(cards.NOTE_MAX + 5):
-            key(0x08)
+        u.keybd_event(0x11, 0, 0, 0)
+        key(0x41)
+        u.keybd_event(0x11, 0, 0x0002, 0)
         key(0x2E)
         click_at(dialog_button(dialog("Note"), "Save"))
         check("6 emptied note removed", not fresh().get("note"), repr(fresh().get("note")))
-        check("6 note icon MUTED again", colour_of(1) == "MUTED", colour_of(1))
+        got = colour_of(1)
+        check("6 note icon MUTED again", got == "MUTED", got)
         check("6 card has no NOTE field", "NOTE" not in card_texts())
 
         # 7 Edit dialog save and Mark depleted keep terrain + note
@@ -263,8 +273,8 @@ def body():
         on_tk(lambda: scan._window.geometry("+0+0"))
         on_tk(lambda: scan._pick_record(fresh()))
         time.sleep(0.8)
-        check("10 reopened: terrain ACCENT, note GOLD", (colour_of(0), colour_of(1)) == ("ACCENT", "GOLD"),
-              repr((colour_of(0), colour_of(1))))
+        got = (colour_of(0), colour_of(1))
+        check("10 reopened: terrain ACCENT, note GOLD", got == ("ACCENT", "GOLD"), repr(got))
 
         # artifact
         x, y = on_tk(lambda: (scan._window.winfo_rootx(), scan._window.winfo_rooty()))

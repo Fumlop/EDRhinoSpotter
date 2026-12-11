@@ -6,7 +6,8 @@ Real RhinoData window (`scan.show`, withdrawn root) at +0+0 on Aramo AB 1 a loc 
 the first bookmark there picked. Clicks are `mouse_event` at the button's centre,
 typing is `keybd_event`; every click point is probed for a foreign window first
 (`rs_uicheck/run.py` `foreign_windows`). Icon colour is read from a screen grab:
-nearest of MUTED / ACCENT / GOLD to the brightest 15 % of the button's pixels.
+nearest of MUTED / ACCENT / GOLD by hue (r, g, b over their sum) to the brightest 3 % of the
+button's pixels; RGB distance misread a shaded ACCENT as MUTED (run 20261211-183316).
 Precondition: the live db holds a bookmark on Aramo AB 1 a loc 11; a terrain or
 note it already has is cleared in the copy first. Writes `report.txt`, `rows.png`.
 
@@ -19,7 +20,7 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
   line "terrain flat ground" (2).
 - Note window does not open, typed text not saved, icon not GOLD, card without
   NOTE (3). Esc saves (4). Over-long note stored whole: 600+ chars -> NOTE_MAX (5).
-- An emptied note stays: Backspace/Delete to empty, Save -> no note, icon MUTED,
+- An emptied note stays: Ctrl+A, Delete to empty, Save -> no note, icon MUTED,
   no NOTE field on the card (6).
 - Edit dialog save or Mark depleted wipes terrain/note: both kept, rigs saved (7).
 - Share: terrain missing from the code, the note leaking into it, 7.3.0 refusing
@@ -36,3 +37,6 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
 - UI scale 150/200 %: `rs_uicheck/run.py` and `lab/measure_row.py` cover the row width there.
 - Minimum window width: Est. left is hidden there, as on main before this change.
 - Importing a shared code into a second db (`share.take`): decode only.
+- Icon load failure (`icons/*.png` missing): the "T" / "N" text button fallback is not driven.
+- Edit dialog by clicks: check 7 calls `scan._save_edit` directly.
+- Precondition beside the live bookmark: git tag `v7.3.0` in the repo (check 8 reads its `share.py`).

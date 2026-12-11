@@ -62,8 +62,8 @@ def render(name):
 
 # Not set: "?" on a 2.0 unit ground bar.
 reset()
-box((2.0, 1, 0.4), at=(0, 0, -0.5))
-bpy.ops.object.text_add(location=(0, 0, -0.2))
+box((2.0, 1, 0.4), at=(0, 0, -1.0))
+bpy.ops.object.text_add(location=(0, 0, -0.7))
 mark = bpy.context.object
 mark.data.body = "?"
 mark.data.size = 2.9
