@@ -121,6 +121,7 @@ def letter_jump(option_menu, skip=()):
 
 def tooltip(widget, text):
     """`text` in a borderless topmost Toplevel under `widget`, TOOLTIP_MS after <Enter>.
+    `text` may be a callable: called at each show.
 
     Gone on <Leave>, <ButtonPress> and <Destroy>. Topmost: the window it sits on can be.
     """
@@ -131,7 +132,7 @@ def tooltip(widget, text):
         box = tip["box"] = tk.Toplevel(widget)
         box.overrideredirect(True)
         box.attributes("-topmost", True)
-        tk.Label(box, text=text, bg=PANEL, fg=FG, relief="solid", borderwidth=1,
+        tk.Label(box, text=text() if callable(text) else text, bg=PANEL, fg=FG, relief="solid", borderwidth=1,
                  padx=6, pady=2, font=("Segoe UI", 8)).pack()
         box.geometry(f"+{widget.winfo_rootx()}+{widget.winfo_rooty() + widget.winfo_height() + 2}")
 

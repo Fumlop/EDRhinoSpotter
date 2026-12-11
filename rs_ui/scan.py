@@ -437,8 +437,50 @@ def _draw():
     _import_strip(middle)
 
     _card(card, register, sheet, body, picked, maps)
-    _panes.update(card=card, register=register, sheet=sheet, body=body, maps=maps,
-                  card_px=_grown(CARD_WIDTH))
+    _panes.update(card=card, middle=middle, register=register, sheet=sheet, body=body, maps=maps,
+                  card_px=_grown(CARD_WIDTH), picked=_card_key(picked))
+
+
+def _card_key(picked):
+    """What the card shows, as a key: a bookmark's _key, a map row's "key", or None."""
+    if picked is None:
+        return None
+    return picked["key"] if "key" in picked else _key(picked)
+
+
+def _redraw_middle():
+    """The middle pane rebuilt, rail kept; the card only when the bookmark it shows changed.
+    _draw when the middle pane, the body or the Bookmarks tab is not the one drawn."""
+    middle, shown = _panes.get("middle"), _panes.get("body")
+    if (_scan is None or middle is None or not middle.winfo_exists() or shown is None
+            or _state["view"] != "bookmarks"):
+        _draw()
+        return
+    live, sheet, focus, _variable, materials = _scan
+    register = _shown_register(live)
+    body = _current(_bodies(register, sheet, focus))
+    if body is None or body["name"] != shown["name"]:
+        _draw()
+        return
+    records = list(body["shown"])
+    groups = _by_location(records, body["name"])
+    _remember_scroll(("list",))
+    if _dock is not None:
+        _dock.pack_forget()         # packed in middle; _pack_dock puts it back above the list
+    for child in middle.winfo_children():
+        child.destroy()
+    _mined.clear()
+    _spent_labels.clear()
+    _rows.clear()
+    picked = _middle(middle, register, sheet, focus, body, records, groups, _panes["maps"], materials)
+    _import_strip(middle)
+    if _card_key(picked) != _panes.get("picked"):
+        card = _panes["card"]
+        for child in card.winfo_children():
+            child.destroy()
+        _card_tons.clear()
+        _card(card, register, sheet, body, picked, _panes["maps"])
+        _panes["picked"] = _card_key(picked)
 
 
 def _bodies(register, sheet, focus):
@@ -1551,6 +1593,7 @@ def _pick_record(record):
     for child in card.winfo_children():
         child.destroy()
     _card(card, _panes["register"], _panes["sheet"], _panes["body"], record, _panes["maps"])
+    _panes["picked"] = _card_key(record)
 
 
 def _light(row, lit):
@@ -1562,6 +1605,8 @@ def _light(row, lit):
             child.config(bg=ACCENT if lit else bg)
         elif isinstance(child, tk.Label):
             child.config(bg=bg)
+        elif hasattr(child, "icon"):
+            _icon_show(child, *child.icon, bg)
 
 
 def _pick_map(key):
@@ -1576,7 +1621,7 @@ def _unfolded(body, index):
 
 def _fold(body, index):
     _state["opened"] ^= {(body, index)}
-    _draw()
+    _redraw_middle()
 
 
 def _fold_all(body, groups, fold):
@@ -1585,7 +1630,7 @@ def _fold_all(body, groups, fold):
             _state["opened"].discard((body, index))
         else:
             _state["opened"].add((body, index))
-    _draw()
+    _redraw_middle()
 
 
 def _toggle_depleted(record):
@@ -1788,8 +1833,7 @@ def _share_map(body, group):
     if picture:
         _open_card(picture)
         return
-    _state["status"] = "No saved map holds this location yet."
-    _draw()
+    _say("No saved map holds this location yet.")
 
 
 def _drawn_now(body, group, maps):
@@ -2006,59 +2050,99 @@ def _icon(parent, name, colour, background):
     return _icons[key]
 
 
-def _icon_button(row, bg, image, command, tip, fallback):
-    """Borderless image button on the row's background; a tk.Button, so widgets.clickable skips it.
-    `fallback` text when `image` is None."""
-    look = {"image": image} if image else {"text": fallback, "fg": FG, "font": ("Segoe UI", 8)}
+def _icon_button(row, bg, command, tip, fallback):
+    """Borderless button for an icon, drawn by _icon_show(); a tk.Button, so widgets.clickable skips it.
+    `tip()` gives the tooltip text at hover; `fallback` text when the icon does not load."""
     button = tk.Button(row, command=command, bg=bg, activebackground=bg,
-                       relief="flat", borderwidth=0, highlightthickness=0, cursor="hand2", **look)
+                       relief="flat", borderwidth=0, highlightthickness=0, cursor="hand2")
+    button.fallback = fallback
     widgets.tooltip(button, tip)
     return button
 
 
+def _icon_show(button, name, colour, bg):
+    """`button` as icon `name` in `colour` on `bg`; _light() redraws it from `button.icon` on a relit row."""
+    button.icon = (name, colour)
+    image = _icon(button, name, colour, bg)
+    look = {"image": image} if image else {"image": "", "text": button.fallback, "fg": FG, "font": ("Segoe UI", 8)}
+    button.config(bg=bg, activebackground=bg, **look)
+
+
+def _terrain_of(record):
+    """`terrain` of `record`, None when unset or not in cards.TERRAINS."""
+    terrain = record.get("terrain")
+    return terrain if terrain in cards.TERRAINS else None
+
+
+def _terrain_after(record):
+    """The cards.TERRAINS value a click sets."""
+    return cards.TERRAINS[(cards.TERRAINS.index(_terrain_of(record)) + 1) % len(cards.TERRAINS)]
+
+
 def _terrain_button(row, record, bg):
     """Terrain icon: '?' MUTED when not set, flat / hills ACCENT; a click steps cards.TERRAINS."""
-    terrain = record.get("terrain")
-    terrain = terrain if terrain in cards.TERRAINS else None
-    following = cards.TERRAINS[(cards.TERRAINS.index(terrain) + 1) % len(cards.TERRAINS)]
-    image = _icon(row, f"terrain-{terrain or 'none'}", ACCENT if terrain else DIM, bg)
-    now = TERRAIN_WORDS.get(terrain, "terrain not set")
-    then = TERRAIN_WORDS.get(following, "not set")
-    tip = f"{now.capitalize()} - click: {then}"
-    return _icon_button(row, bg, image, lambda: _save_fields(record, {"terrain": following}, f"terrain {then}"),
-                        tip, "T")
+    button = _icon_button(row, bg, lambda: _step_terrain(button, record), lambda: _terrain_tip(record), "T")
+    _terrain_show(button, record, bg)
+    return button
+
+
+def _terrain_show(button, record, bg):
+    terrain = _terrain_of(record)
+    _icon_show(button, f"terrain-{terrain or 'none'}", ACCENT if terrain else DIM, bg)
+
+
+def _terrain_tip(record):
+    now = TERRAIN_WORDS.get(_terrain_of(record), "terrain not set")
+    return f"{now.capitalize()} - click: {TERRAIN_WORDS.get(_terrain_after(record), 'not set')}"
+
+
+def _step_terrain(button, record):
+    """Next terrain saved; this icon, its row and the card redrawn, not the window."""
+    following = _terrain_after(record)
+    if _save_fields(record, {"terrain": following}, f"terrain {TERRAIN_WORDS.get(following, 'not set')}"):
+        _terrain_show(button, record, button.cget("bg"))
 
 
 def _note_button(row, record, bg):
     """Note icon: GOLD with a note, MUTED without; a click opens _edit_note()."""
+    button = _icon_button(row, bg, lambda: _edit_note(record, button), lambda: _note_tip(record), "N")
+    _note_show(button, record, bg)
+    return button
+
+
+def _note_show(button, record, bg):
+    _icon_show(button, "note", GOLD if record.get("note") else DIM, bg)
+
+
+def _note_tip(record):
     note = record.get("note")
-    image = _icon(row, "note", GOLD if note else DIM, bg)
     if not note:
-        tip = "Add a note"
-    elif len(note) > NOTE_TIP:
-        tip = f"{note[:NOTE_TIP]}..."
-    else:
-        tip = note
-    return _icon_button(row, bg, image, lambda: _edit_note(record), tip, "N")
+        return "Add a note"
+    if len(note) > NOTE_TIP:
+        return f"{note[:NOTE_TIP]}..."
+    return note
 
 
 def _save_fields(record, fields, done):
-    """cards.edited(record, fields) written, then _draw; `done` on the status line, or Not saved."""
+    """cards.edited(record, fields) written and copied into `record`; its row lit and the card rebuilt
+    by _pick_record, no _draw. `done` on the status line, or Not saved. True once written."""
     try:
-        spotcard.save(cards.edited(record, fields), id=record["id"])
+        saved = cards.edited(record, fields)
+        spotcard.save(saved, id=record["id"])
     except Exception as err:        # any raise: the status line says Not saved, the row is unchanged
         logger.exception("scan: could not save the bookmark")
-        _state["status"] = f"Not saved: {err}"
-        _draw()
+        _say(f"Not saved: {err}")
         return False
-    _state["selected"] = _key(record)
-    _state["status"] = f"{_loc(record.get('location_index'))}, {done}."
-    _draw()
+    for key in (*fields, "updated_at"):
+        record[key] = saved.get(key)
+    _pick_record(record)
+    _say(f"{_loc(record.get('location_index'))}, {done}.")
     return True
 
 
-def _edit_note(record):
-    """Modal note window: a multi-line text, Save / Cancel, Esc closes. Empty text removes the note."""
+def _edit_note(record, button):
+    """Modal note window: a multi-line text, Save / Cancel, Esc closes. Empty text removes the note.
+    `button`: the row's note icon, redrawn after a save."""
     if _window is None:
         return
     box = tk.Toplevel(_window, bg=BG)
@@ -2079,7 +2163,8 @@ def _edit_note(record):
     def save():
         note = text.get("1.0", "end").strip()[:cards.NOTE_MAX] or None
         box.destroy()
-        _save_fields(record, {"note": note}, "note saved" if note else "note removed")
+        if _save_fields(record, {"note": note}, "note saved" if note else "note removed"):
+            _note_show(button, record, button.cget("bg"))
 
     buttons = tk.Frame(box, bg=BG)
     buttons.pack(fill="x", padx=14, pady=(10, 14))
@@ -2215,15 +2300,17 @@ def _open_card(path):
 # ------------------------------------------------------------------ the parts
 
 
-def _remember_scroll():
-    """How far each list had been scrolled, before the draw throws it away."""
-    for name, canvas in _canvases.items():
+def _remember_scroll(names=None):
+    """How far each list (or only the `names` ones) had been scrolled, before the draw throws it away."""
+    for name, canvas in list(_canvases.items()):
+        if names is not None and name not in names:
+            continue
         try:
             if canvas.winfo_exists():
                 _scroll[name] = canvas.yview()[0]
         except tk.TclError:                      # destroyed between the two calls
             pass
-    _canvases.clear()
+        del _canvases[name]
 
 
 def _scrollable(parent, name, bg=BG, padx=(16, 0)):

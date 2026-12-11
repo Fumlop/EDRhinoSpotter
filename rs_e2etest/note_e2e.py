@@ -25,6 +25,7 @@ LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinos
 OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
 DATA = os.path.join(OUT, "localappdata")
 SYSTEM, BODY, LOC = "Aramo", "Aramo AB 1 a", 11
+OTHER_LOC = 7                       # another location on BODY with bookmarks
 NOTE = "max 5 rigs here"
 
 os.makedirs(os.path.join(DATA, "RhinoSpotter", "db"))
@@ -165,13 +166,16 @@ def body():
         got = (colour_of(0), colour_of(1))
         check("1 terrain '?' and note drawn MUTED", got == ("MUTED", "MUTED"), repr(got))
 
-        # 2 terrain cycle by real clicks
+        # 2 terrain cycle by real clicks; no _draw: rail and middle frames are the same widgets after
+        panes = on_tk(lambda: (str(scan._panes["rail"]), str(scan._panes["middle"])))
         seen = []
         for want, colour in (("flat", "ACCENT"), ("hills", "ACCENT"), (None, "MUTED"), ("flat", "ACCENT")):
             click(0)
             got = fresh().get("terrain")
             seen.append((got, colour_of(0)))
             check(f"2 click -> terrain {want}", seen[-1] == (want, colour), repr(seen[-1]))
+        check("2 icon clicks redraw no pane: rail and middle kept",
+              on_tk(lambda: (str(scan._panes["rail"]), str(scan._panes["middle"]))) == panes)
         check("2 card readings line says flat ground", any("flat ground" in t for t in card_texts()))
         check("2 status line names it", "terrain flat ground" in scan._state.get("status", ""),
               repr(scan._state.get("status")))
@@ -275,6 +279,24 @@ def body():
         time.sleep(0.8)
         got = (colour_of(0), colour_of(1))
         check("10 reopened: terrain ACCENT, note GOLD", got == ("ACCENT", "GOLD"), repr(got))
+
+        # 11 fold: middle pane only; the card only when its bookmark is folded away
+        target = scan._key(fresh())
+        rail = on_tk(lambda: str(scan._panes["rail"]))
+        card_first = on_tk(lambda: str(scan._panes["card"].winfo_children()[0]))
+        on_tk(lambda: scan._fold(BODY, OTHER_LOC))
+        check("11 fold another location: rail and card kept",
+              on_tk(lambda: (str(scan._panes["rail"]), str(scan._panes["card"].winfo_children()[0])))
+              == (rail, card_first))
+        check("11 the picked row still drawn", on_tk(lambda: target in scan._rows))
+        on_tk(lambda: scan._fold(BODY, LOC))
+        check("11 fold the picked location: card shows another bookmark, rail kept",
+              on_tk(lambda: (scan._panes["picked"] != target, str(scan._panes["rail"]) == rail)) == (True, True))
+        on_tk(lambda: scan._fold(BODY, LOC))
+        on_tk(lambda: scan._fold(BODY, OTHER_LOC))
+        check("11 unfolded again: card back on the picked bookmark",
+              on_tk(lambda: (scan._panes["picked"], target in scan._rows)) == (target, True))
+        check("11 status line still there", on_tk(lambda: scan._status_label.winfo_exists()))
 
         # artifact
         x, y = on_tk(lambda: (scan._window.winfo_rootx(), scan._window.winfo_rooty()))
