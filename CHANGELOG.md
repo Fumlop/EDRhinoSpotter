@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.3.2
+
+**Fixed**
+
+- RhinoData card: a bookmark with a note pushed Share bookmark, Mark depleted, Copy coords and Delete off the bottom at the default window size (691 px). The buttons are packed first, at the bottom of the card: a card taller than the pane now clips text, never the buttons.
+- RhinoData card: the terrain word on the readings line was cut ("Medium amount  ·  Medium density  ·  hills", 42 characters).
+
+**Changed**
+
+- RhinoData card: terrain and note on one line under the readings ("flat ground  ·  <note>"), cut with "..." to the card width; the full note on hover and in the note window. Was: terrain on the readings line, a NOTE field with the whole note.
+
 ## 7.3.1
 
 **Added**
