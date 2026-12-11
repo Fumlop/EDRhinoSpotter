@@ -27,3 +27,5 @@ rs_e2etest/out/
 installer/build/
 installer/dist/
 installer/.venv/
+examples/deposits_server/example_deposits_server.wpr
+examples/deposits_server/example_deposits_server.wpu
