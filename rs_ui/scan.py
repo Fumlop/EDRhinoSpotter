@@ -9,6 +9,7 @@ import sqlite3
 import io
 import tkinter as tk
 import webbrowser
+from tkinter import font as tkfont
 from tkinter import messagebox
 
 from PIL import Image
@@ -1271,6 +1272,8 @@ def _bookmark_card(box, register, sheet, body, record, maps):
     index = record.get("location_index")
     dead = cards.depleted(record)
     rigs = record.get("rigs")
+    # Packed first, at the bottom: a card taller than the pane clips the text above, not the buttons.
+    _card_buttons(box, record, dead)
 
     head = tk.Frame(box, bg=PANEL)
     head.pack(fill="x", padx=13, pady=(13, 0))
@@ -1297,10 +1300,20 @@ def _bookmark_card(box, register, sheet, body, record, maps):
     _field(box, "DEPOSIT")
     amount, density = record.get("amount"), record.get("density")
     read = "  ·  ".join(part for part in (f"{amount} amount" if amount else "",
-                                          f"{density} density" if density else "",
-                                          TERRAIN_WORDS.get(record.get("terrain"), "")) if part)
+                                          f"{density} density" if density else "") if part)
     tk.Label(box, text=read or "no HUD readings", bg=PANEL, fg=FG, anchor="w",
              font=("Consolas", 9)).pack(fill="x", padx=13)
+    # One line, cut to the card: "Medium amount  ·  Medium density  ·  hills" is 42 characters, wider than the card.
+    terrain, note = TERRAIN_WORDS.get(record.get("terrain"), ""), record.get("note") or ""
+    if terrain or note:
+        font = tkfont.Font(family="Consolas", size=9)
+        whole = "  ·  ".join(part for part in (terrain, " ".join(note.split())) if part)
+        # Card pane less box padx 14, label padx 2 x 13, box border 2 x 1, label bd + padx 2 x 2: 46 px.
+        text = _clamped(whole, font, _grown(CARD_WIDTH) - 46)
+        line = tk.Label(box, text=text, bg=PANEL, fg=FG, anchor="w", font=font)
+        line.pack(fill="x", padx=13)
+        if text != whole:
+            widgets.tooltip(line, whole)
     left = deposit.describe(rigs, amount, density)
     left_label = tk.Label(box, text=_spent(record, "worked out") if dead
                           else (left or "tons left unknown"),
@@ -1320,11 +1333,6 @@ def _bookmark_card(box, register, sheet, body, record, maps):
     for line in _ground_lines(sheet, body, record.get("commodity")):
         tk.Label(box, text=line, bg=PANEL, fg=DIM, anchor="w",
                  font=("Consolas", 8)).pack(fill="x", padx=13, pady=(2, 0))
-
-    if record.get("note"):
-        _field(box, "NOTE")
-        tk.Label(box, text=record["note"], bg=PANEL, fg=FG, anchor="w", justify="left",
-                 wraplength=CARD_WIDTH - 26, font=("Segoe UI", 9)).pack(fill="x", padx=13)
 
     _field(box, "MARKED")
     # To the minute, and the depleted date without its time: the two full
@@ -1353,13 +1361,20 @@ def _bookmark_card(box, register, sheet, body, record, maps):
                  bg=PANEL, fg=DIM, anchor="w",
                  font=("Consolas", 8)).pack(fill="x", padx=13)
 
-    _card_buttons(box, record, dead)
+
+def _clamped(text, font, width):
+    """`text` cut to `width` px in `font`, ending in '...' when cut."""
+    if font.measure(text) <= width:
+        return text
+    while text and font.measure(text + "...") > width:
+        text = text[:-1]
+    return text.rstrip() + "..."
 
 
 def _card_buttons(box, record, dead):
     """Guide me there, then a 2 x 2 grid; Delete last, ALERT under the pointer."""
     buttons = tk.Frame(box, bg=PANEL)
-    buttons.pack(fill="x", padx=13, pady=(12, 13))
+    buttons.pack(side="bottom", fill="x", padx=13, pady=(12, 13))
 
     running = overlay.guiding(record)
     # No coordinates (bookmarks older than the sidecar): no Guide, Share or Copy.
