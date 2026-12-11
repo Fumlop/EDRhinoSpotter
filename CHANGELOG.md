@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Minimap in the Rhino: dotted scanner range ring, 2 km round the SRV, 1 px, 72 dots of 2 deg (issue #42). Off by default; Settings > RhinoSpotter "Scanner range ring, 2 km, round the Rhino" (`rhinospotter_minimap_scanring`). The ship keeps its 2 px dashed ring.
+
 ## 7.2.0
 
 **Added**

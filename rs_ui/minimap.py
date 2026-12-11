@@ -44,6 +44,8 @@ CORNER_KEY = "rhinospotter_minimap_corner"
 KEEP_KEY = "rhinospotter_minimap_keep"
 # The map in the ship over a saved map, not painted (#16).
 SHIP_KEY = "rhinospotter_minimap_ship"
+# Dotted scanner range ring round the Rhino (#42).
+SCAN_RING_KEY = "rhinospotter_minimap_scanring"
 # Shown in the ship up to this Status.json Altitude over the ground, m: the
 # radar is off above it.
 SHIP_CEILING_M = 2000.0
@@ -123,6 +125,7 @@ _enabled = None          # tk.BooleanVar on the settings tab
 _corner = None           # tk.StringVar on the settings tab
 _keep = None             # tk.BooleanVar on the settings tab
 _ship = None             # tk.BooleanVar on the settings tab
+_scan_ring = None        # tk.BooleanVar on the settings tab
 _hotkeys = {}            # hotkey id -> (modifier StringVar, key StringVar) on the settings tab
 _free = None             # tk.BooleanVar on the settings tab
 _picked = None           # [material] from the Select dialog, saved on Settings OK; None: untouched
@@ -181,6 +184,11 @@ def set_panel_fields(on):
 def ship_view():
     """Whether the map shows in the ship (SHIP_KEY). On by default."""
     return config.get_bool(SHIP_KEY, default=True) if config is not None else True
+
+
+def scan_ring():
+    """Whether the Rhino map draws the scanner range ring (SCAN_RING_KEY). Off by default."""
+    return config.get_bool(SCAN_RING_KEY, default=False) if config is not None else False
 
 
 def ship_fix(status):
@@ -532,7 +540,8 @@ def _show_map(root, status, system, lat, lon, heading, in_reach, body, ship=Fals
              tuple(round(v) for v in _coverage.anchor()), _coverage.centered,
              _coverage.border_m, _hint(), marks, ship)
     if state != _drawn:
-        _draw(side, x, y, heading, in_reach, header, marks, _distances_shown(), base, view, ship)
+        _draw(side, x, y, heading, in_reach, header, marks, _distances_shown(), base, view, ship,
+              not ship and scan_ring())
         _drawn = state
     _place(side, where, rect, base)
 
@@ -819,12 +828,14 @@ def prefs(parent, worth=(), panel=True):
     rows put two widgets in row 9 the last time one was inserted.
     """
     global _enabled, _corner, _keep, _ship, _free, _golden, _picked, _in_scan, _rig_radar, _rig_choice
+    global _scan_ring
     frame = nb.Frame(parent)
     _golden = tk.StringVar(value=str(golden()))
     _enabled = tk.BooleanVar(value=enabled())
     _corner = tk.StringVar(value=corner())
     _keep = tk.BooleanVar(value=keep_up())
     _ship = tk.BooleanVar(value=ship_view())
+    _scan_ring = tk.BooleanVar(value=scan_ring())
     _free = tk.BooleanVar(value=free_move())
     _picked = None
     _in_scan = tk.BooleanVar(value=panel_in_scan()) if panel else None
@@ -864,6 +875,9 @@ def prefs(parent, worth=(), panel=True):
          lambda f: nb.Label(f, text="Drag it, any monitor, then double-click or Esc."))
     line(lambda f: nb.Label(f, text="Painted means driven within "
                                     f"{coverage.SCAN_RADIUS_M / 1000:.0f} km, not scanned."))
+    line(lambda f: nb.Checkbutton(
+        f, text=f"Scanner range ring, {coverage.SCAN_RADIUS_M / 1000:.0f} km, round the Rhino",
+        variable=_scan_ring))
     line(lambda f: nb.Checkbutton(
         f, text=f"Rig radar - mouse button held {press.RIG_PRESS_S:g} s or longer in the Rhino "
                 f"places a rig, {rigplan.SPACING_M:.0f} m ring, double click closes", variable=_rig_radar))
@@ -1115,6 +1129,8 @@ def prefs_changed():
             config.set(KEEP_KEY, bool(_keep.get()))
         if _ship is not None:
             config.set(SHIP_KEY, bool(_ship.get()))
+        if _scan_ring is not None:
+            config.set(SCAN_RING_KEY, bool(_scan_ring.get()))
         if _free is not None:
             config.set(FREE_KEY, bool(_free.get()))
         if _in_scan is not None:
@@ -1266,10 +1282,10 @@ def _header(status, body, system):
 
 
 def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base=None,
-          view=coverage.VIEW_M, ship=False):
+          view=coverage.VIEW_M, ship=False, scan=False):
     global _photo
     unit, pad, band, width, height = _layout(side, base)
-    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship)
+    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship, scan)
     data = io.BytesIO()
     image.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(data=base64.b64encode(data.getvalue()))
