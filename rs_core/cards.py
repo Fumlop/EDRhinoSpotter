@@ -302,7 +302,10 @@ def set_spot_mark(key, mark, db=None):
 # What the Edit dialog may change. Coordinates, heading, commander and
 # marked_at are excluded: they are readings taken at the press, and the
 # coordinates identify the deposit.
-EDITABLE = ("commodity", "rigs", "amount", "density", "location_index")
+EDITABLE = ("commodity", "rigs", "amount", "density", "location_index", "terrain", "note")
+# `terrain` of a bookmark, clicked through in this order; None = not set.
+TERRAINS = (None, "flat", "hills")
+NOTE_MAX = 500          # characters kept of a note
 
 
 def edited(old, fields, db=None):
