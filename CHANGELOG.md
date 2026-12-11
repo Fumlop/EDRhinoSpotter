@@ -1,5 +1,17 @@
 # Changelog
 
+## 7.3.1
+
+**Added**
+
+- RhinoData bookmark rows: terrain icon and note icon after Est. left, 16 px at 100 % UI scale, tooltip on each, no column header (issue #45). Terrain: a click cycles not set (?, MUTED) / flat ground / hills (ACCENT), stored as `terrain` in the bookmark JSON. Note: a click opens a note window, up to 500 characters, empty + Save removes it; GOLD while a note is saved, stored as `note`. The card shows the terrain word on the readings line and a NOTE section. No db schema change.
+- Share bookmark carries `terrain`; the note stays local. 7.3.0 imports such a code and drops the terrain.
+- Icons: 256 px grey masks in `icons/`, rendered in Blender by `rs_tests/make_icons.py`, tinted at run time (`rs_core/icons.py`); bundled by the standalone installer.
+
+**Changed**
+
+- Est. left cells drop the word "left" (the header has it): column 15 characters, frees the row width for the two icons. At 100 % default size 9 px left over, 0 cut labels.
+
 ## 7.3.0
 
 **Added**

@@ -32,7 +32,7 @@ RIGS_W = 6
 BEARING_W = 4
 FROM_W = 6
 MINED_W = 9
-LEFT_W = 15          # "≈ 1,430-4,200 t", the longest: rows drop describe()'s " left", the header has it
+LEFT_W = 15          # "≈ 1,430-4,200 t", 15 characters; rows omit " left", the header has it
 ICON_PX = 16         # terrain and note icons in a bookmark row, at UI scale 100 %
 NOTE_TIP = 80        # characters of a note in its icon's tooltip
 TERRAIN_WORDS = {"flat": "flat ground", "hills": "hills"}
@@ -1061,10 +1061,14 @@ def _bookmark_row(parent, body, record, picked, maps):
 
 
 def _left_cell(record):
-    """Est. left cell, LEFT_W wide: '≈' in the first char, '370-1,050 t' right-aligned; 'depleted 612 t'."""
+    """Est. left cell, LEFT_W wide: '≈' in the first char, '370-1,050 t' right-aligned; 'depleted 612 t',
+    'depl. 1,234 t' from 1,000 t (16 characters otherwise)."""
     if cards.depleted(record):
         tons = yields.depleted_tons(record)
-        return f"{f'depleted {tons:,} t' if tons else 'depleted':>{LEFT_W}}"
+        text = f"depleted {tons:,} t" if tons else "depleted"
+        if len(text) > LEFT_W:
+            text = f"depl. {tons:,} t"
+        return f"{text:>{LEFT_W}}"
     left = deposit.describe(record.get("rigs"), record.get("amount"), record.get("density"))
     if left.startswith("≈ "):
         left = left[2:].removesuffix(" left")
@@ -1987,20 +1991,27 @@ def _thumb(parent, colour, down):
 
 
 def _icon(parent, name, colour, background):
-    """icons.image() as a PhotoImage, 16 px at UI scale 100 %, built once per (name, colour, background, px)."""
+    """icons.image() as a PhotoImage, 16 px at UI scale 100 %, built once per (name, colour, background, px).
+    None when icons/<name>.png is missing or unreadable: logged, the row keeps a text button."""
     px = uiscale.px(ICON_PX)
     key = (name, colour, background, px)
     if key not in _icons:
-        out = io.BytesIO()
-        icons.image(name, colour, px, background).save(out, format="PNG")
-        _icons[key] = tk.PhotoImage(master=parent, data=out.getvalue())
+        try:
+            out = io.BytesIO()
+            icons.image(name, colour, px, background).save(out, format="PNG")
+            _icons[key] = tk.PhotoImage(master=parent, data=out.getvalue())
+        except Exception:       # PIL / file: any raise must not cost the bookmark list
+            logger.exception(f"scan: could not load icon {name}")
+            return None
     return _icons[key]
 
 
-def _icon_button(row, bg, image, command, tip):
-    """Borderless image button on the row's background; a tk.Button, so widgets.clickable skips it."""
-    button = tk.Button(row, image=image, command=command, bg=bg, activebackground=bg,
-                       relief="flat", borderwidth=0, highlightthickness=0, cursor="hand2")
+def _icon_button(row, bg, image, command, tip, fallback):
+    """Borderless image button on the row's background; a tk.Button, so widgets.clickable skips it.
+    `fallback` text when `image` is None."""
+    look = {"image": image} if image else {"text": fallback, "fg": FG, "font": ("Segoe UI", 8)}
+    button = tk.Button(row, command=command, bg=bg, activebackground=bg,
+                       relief="flat", borderwidth=0, highlightthickness=0, cursor="hand2", **look)
     widgets.tooltip(button, tip)
     return button
 
@@ -2011,20 +2022,24 @@ def _terrain_button(row, record, bg):
     terrain = terrain if terrain in cards.TERRAINS else None
     following = cards.TERRAINS[(cards.TERRAINS.index(terrain) + 1) % len(cards.TERRAINS)]
     image = _icon(row, f"terrain-{terrain or 'none'}", ACCENT if terrain else DIM, bg)
-    tip = (f"{TERRAIN_WORDS[terrain].capitalize()} - click: "
-           f"{TERRAIN_WORDS[following] if following else 'not set'}" if terrain
-           else f"Terrain not set - click: {TERRAIN_WORDS[following]}")
-    return _icon_button(row, bg, image, lambda: _save_fields(record, {"terrain": following},
-                                                            f"terrain {TERRAIN_WORDS.get(following, 'not set')}"),
-                        tip)
+    now = TERRAIN_WORDS.get(terrain, "terrain not set")
+    then = TERRAIN_WORDS.get(following, "not set")
+    tip = f"{now.capitalize()} - click: {then}"
+    return _icon_button(row, bg, image, lambda: _save_fields(record, {"terrain": following}, f"terrain {then}"),
+                        tip, "T")
 
 
 def _note_button(row, record, bg):
     """Note icon: GOLD with a note, MUTED without; a click opens _edit_note()."""
     note = record.get("note")
     image = _icon(row, "note", GOLD if note else DIM, bg)
-    tip = note if note and len(note) <= NOTE_TIP else f"{note[:NOTE_TIP]}..." if note else "Add a note"
-    return _icon_button(row, bg, image, lambda: _edit_note(record), tip)
+    if not note:
+        tip = "Add a note"
+    elif len(note) > NOTE_TIP:
+        tip = f"{note[:NOTE_TIP]}..."
+    else:
+        tip = note
+    return _icon_button(row, bg, image, lambda: _edit_note(record), tip, "N")
 
 
 def _save_fields(record, fields, done):

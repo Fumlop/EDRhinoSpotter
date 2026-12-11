@@ -13,7 +13,6 @@ from PIL import Image
 from rs_core import palette
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icons")
-NAMES = ("terrain-none", "terrain-flat", "terrain-hills", "note")
 FULL_GREY = 217                 # 0.85 in the Blender render: the body shade
 FLOOR = 0.35                    # share of the colour at grey 0 (cavity, the note's lines)
 

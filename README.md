@@ -80,6 +80,9 @@ The same material within 100 m updates the bookmark that is already there instea
 - **Left:** the bodies you can land on, by ground type, with distance and how many bookmarks you have there.
 - **Middle:** the body's best materials (how often they are found, median Cr/t), then your bookmarks
   sorted by location: rigs, direction and distance, tons mined, tons left (estimate).
+- **Terrain and note icons** at the end of each bookmark row: click the terrain icon to switch
+  not set / flat ground / hills; click the note icon to write a note (up to 500 characters).
+  A set terrain is blue, a saved note gold. Both show on the card; Share bookmark carries the terrain, not the note.
 - **Right:** the map around the bookmark and its buttons:
   **Guide me there**, **Share bookmark**, **Mark depleted**, **Copy coords**, **Delete**.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
