@@ -19,9 +19,11 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
 - Card or status line not told: card readings line has "flat ground", status
   line "terrain flat ground" (2).
 - Note window does not open, typed text not saved, icon not GOLD, card without
-  NOTE (3). Esc saves (4). Over-long note stored whole: 600+ chars -> NOTE_MAX (5).
+  line "flat ground  ·  <note>", card buttons inside the window (3). Esc saves (4).
+  Over-long note stored whole: 600+ chars -> NOTE_MAX, one card line ending '...',
+  card buttons inside the window (5).
 - An emptied note stays: Ctrl+A, Delete to empty, Save -> no note, icon MUTED,
-  no NOTE field on the card (6).
+  card line back to "flat ground" (6).
 - Edit dialog save or Mark depleted wipes terrain/note: both kept, rigs saved (7).
 - Share: terrain missing from the code, the note leaking into it, 7.3.0 refusing
   the new code (its `share.py` from tag v7.3.0, `decode()` run on it), an unknown

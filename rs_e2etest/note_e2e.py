@@ -157,6 +157,18 @@ def card_texts():
     return on_tk(lambda: [str(w.cget("text")) for w in walk(scan._panes["card"]) if isinstance(w, tk.Label)])
 
 
+def buttons_inside(detail=False):
+    """True when the card's Guide / Share / Mark depleted / Copy coords / Delete buttons all end inside the window."""
+    def read():
+        bottom = scan._window.winfo_rooty() + scan._window.winfo_height()
+        found = [(w.cget("text"), w.winfo_rooty() + w.winfo_height(), bottom) for w in walk(scan._panes["card"])
+                 if isinstance(w, tk.Button) and w.cget("text") in
+                 ("Guide me there", "Stop the arrow", "Share bookmark", "Mark depleted", "Set active",
+                  "Copy coords", "Delete")]
+        return found if detail else (len(found) == 5 and all(end <= bottom for _, end, bottom in found))
+    return on_tk(read)
+
+
 def body():
     try:
         u.SetForegroundWindow(int(on_tk(lambda: scan._window.wm_frame()), 16))
@@ -193,7 +205,8 @@ def body():
         got = colour_of(1)
         check("3 note icon GOLD with a note", got == "GOLD", got)
         texts = card_texts()
-        check("3 card shows NOTE and the text", "NOTE" in texts and NOTE in texts, repr(texts[-8:]))
+        check("3 card line: terrain and note", f"flat ground  ·  {NOTE}" in texts, repr(texts[-8:]))
+        check("3 card buttons inside the window", buttons_inside(), repr(buttons_inside(detail=True)))
         check("3 window closed", dialog("Note") is None)
 
         # 4 Esc keeps the note
@@ -211,6 +224,10 @@ def body():
         click_at(dialog_button(box, "Save"))
         check(f"5 note kept to {cards.NOTE_MAX} chars", len(fresh().get("note") or "") == cards.NOTE_MAX,
               len(fresh().get("note") or ""))
+        line = next((t for t in card_texts() if t.startswith("flat ground  ·  ")), "")
+        check("5 long note: one card line ending '...'", line.endswith("...") and "\n" not in line, repr(line))
+        check("5 card buttons inside the window with a long note", buttons_inside(),
+              repr(buttons_inside(detail=True)))
 
         # 6 empty + Save removes it: Ctrl+A (Tk <<SelectAll>> on Windows), Delete
         click(1)
@@ -222,7 +239,8 @@ def body():
         check("6 emptied note removed", not fresh().get("note"), repr(fresh().get("note")))
         got = colour_of(1)
         check("6 note icon MUTED again", got == "MUTED", got)
-        check("6 card has no NOTE field", "NOTE" not in card_texts())
+        check("6 card line back to the terrain alone", "flat ground" in card_texts()
+              and not any(NOTE in t for t in card_texts()), repr(card_texts()[-8:]))
 
         # 7 Edit dialog save and Mark depleted keep terrain + note
         click(1)
