@@ -33,6 +33,9 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
 - Fold rebuilding rail or card: folding loc 7 keeps rail and card; folding the picked
   location moves the card, rail kept; unfolding puts the card back; status line there (11).
   `scan._fold` called directly, not by a click on the fold arrow.
+  The card's refresh_mined labels survive a fold (11).
+- A journal event redrawing the window while the note window is open: the window
+  closes with the panes (`_clear`, as the Edit dialog), note unchanged, no Tk exception (12).
 - A Tk callback raising anywhere in the run.
 
 ## Not covered

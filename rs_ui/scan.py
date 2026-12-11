@@ -92,7 +92,7 @@ _dock = None             # the panel frame, a child of the window, kept across d
 _docking = None          # plugin: main._dock_panel, called with the window before each draw
 _scan = None             # (register, sheet, focus, variable, materials)
 _on_select = None        # main._pick_materials(parent), the gear beside MATERIAL FILTER; None: disabled
-_status_label = None     # the middle pane's status line, rebuilt by every _draw()
+_status_label = None     # the middle pane's status line, rebuilt by _draw() and _redraw_middle()
 _base_width = None       # the window width _size() set, px: the card grows past it
 _resize_job = None       # the pending after() of _on_resize
 _canvases = {}           # the scrolling canvases of the draw on screen
@@ -449,7 +449,7 @@ def _card_key(picked):
 
 
 def _redraw_middle():
-    """The middle pane rebuilt, rail kept; the card only when the bookmark it shows changed.
+    """Rebuild the middle pane, and the card only when _card_key(picked) changed.
     _draw when the middle pane, the body or the Bookmarks tab is not the one drawn."""
     middle, shown = _panes.get("middle"), _panes.get("body")
     if (_scan is None or middle is None or not middle.winfo_exists() or shown is None
@@ -470,8 +470,9 @@ def _redraw_middle():
     for child in middle.winfo_children():
         child.destroy()
     _mined.clear()
-    _spent_labels.clear()
+    _spent_labels[:] = [entry for entry in _spent_labels if entry[1].winfo_exists()]   # the card's
     _rows.clear()
+    _panes.update(register=register, sheet=sheet, body=body)
     picked = _middle(middle, register, sheet, focus, body, records, groups, _panes["maps"], materials)
     _import_strip(middle)
     if _card_key(picked) != _panes.get("picked"):
@@ -1915,7 +1916,7 @@ def refresh_rail():
             or body["name"] != shown["name"]):
         _draw()
         return
-    _remember_scroll()
+    _remember_scroll(("rail",))
     for child in rail.winfo_children():
         child.destroy()
     _rail(rail, register, sheet, focus, variable, materials, listed, body, live)
@@ -2046,7 +2047,7 @@ def _icon(parent, name, colour, background):
             _icons[key] = tk.PhotoImage(master=parent, data=out.getvalue())
         except Exception:       # PIL / file: any raise must not cost the bookmark list
             logger.exception(f"scan: could not load icon {name}")
-            return None
+            _icons[key] = None
     return _icons[key]
 
 
@@ -2097,10 +2098,9 @@ def _terrain_tip(record):
 
 
 def _step_terrain(button, record):
-    """Next terrain saved; this icon, its row and the card redrawn, not the window."""
     following = _terrain_after(record)
-    if _save_fields(record, {"terrain": following}, f"terrain {TERRAIN_WORDS.get(following, 'not set')}"):
-        _terrain_show(button, record, button.cget("bg"))
+    _save_fields(record, {"terrain": following}, f"terrain {TERRAIN_WORDS.get(following, 'not set')}",
+                 button, _terrain_show)
 
 
 def _note_button(row, record, bg):
@@ -2123,21 +2123,27 @@ def _note_tip(record):
     return note
 
 
-def _save_fields(record, fields, done):
-    """cards.edited(record, fields) written and copied into `record`; its row lit and the card rebuilt
-    by _pick_record, no _draw. `done` on the status line, or Not saved. True once written."""
+def _save_fields(record, fields, done, button, show):
+    """cards.edited(record, fields) written into `record`; show(button, record, bg) redraws the icon,
+    _pick_record the row light and the card. _draw when `button` is gone (a _draw since the click)."""
     try:
         saved = cards.edited(record, fields)
         spotcard.save(saved, id=record["id"])
     except Exception as err:        # any raise: the status line says Not saved, the row is unchanged
         logger.exception("scan: could not save the bookmark")
         _say(f"Not saved: {err}")
-        return False
-    for key in (*fields, "updated_at"):
+        return
+    for key in (*fields, "updated_at", "yield"):
         record[key] = saved.get(key)
+    status = f"{_loc(record.get('location_index'))}, {done}."
+    if not button.winfo_exists():
+        _state["selected"] = _key(record)
+        _state["status"] = status
+        _draw()
+        return
+    show(button, record, button.cget("bg"))
     _pick_record(record)
-    _say(f"{_loc(record.get('location_index'))}, {done}.")
-    return True
+    _say(status)
 
 
 def _edit_note(record, button):
@@ -2163,8 +2169,7 @@ def _edit_note(record, button):
     def save():
         note = text.get("1.0", "end").strip()[:cards.NOTE_MAX] or None
         box.destroy()
-        if _save_fields(record, {"note": note}, "note saved" if note else "note removed"):
-            _note_show(button, record, button.cget("bg"))
+        _save_fields(record, {"note": note}, "note saved" if note else "note removed", button, _note_show)
 
     buttons = tk.Frame(box, bg=BG)
     buttons.pack(fill="x", padx=14, pady=(10, 14))

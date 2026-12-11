@@ -98,7 +98,10 @@ def click_at(box):
 
 
 def click(index):
-    """Real left click on row button `index` (0 terrain, 1 note, 2 Edit)."""
+    """Real left click on row button `index` (0 terrain, 1 note, 2 Edit), after pending layout:
+    a fold restores the list's scroll after idle and moves the rows."""
+    on_tk(lambda: scan._window.update_idletasks())
+    time.sleep(0.3)
     click_at(row_buttons()[index][1])
 
 
@@ -297,8 +300,22 @@ def body():
         check("11 unfolded again: card back on the picked bookmark",
               on_tk(lambda: (scan._panes["picked"], target in scan._rows)) == (target, True))
         check("11 status line still there", on_tk(lambda: scan._status_label.winfo_exists()))
+        check("11 every refresh_mined label still on screen",
+              on_tk(lambda: all(label.winfo_exists() for _, label, _ in scan._spent_labels)))
 
-        # artifact
+        # 12 a full _draw (journal event) while the note window is open: the window closes with the
+        # panes (_clear), no exception, the note unchanged
+        before = fresh().get("note")
+        click(1)
+        box = dialog("Note")
+        check("12 note window open", box is not None, repr([b for _, b in row_buttons()]))
+        on_tk(scan._draw)
+        check("12 a redraw closes it, note unchanged", dialog("Note") is None and fresh().get("note") == before,
+              repr(fresh().get("note")))
+
+        # artifact: after the pending redraw, else the grab can catch a half-built middle pane
+        on_tk(lambda: scan._window.update_idletasks())
+        time.sleep(0.5)
         x, y = on_tk(lambda: (scan._window.winfo_rootx(), scan._window.winfo_rooty()))
         w, h = on_tk(lambda: (scan._window.winfo_width(), scan._window.winfo_height()))
         if uicheck.foreign_windows(x, y, x + w, y + h):
