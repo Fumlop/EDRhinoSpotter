@@ -27,5 +27,9 @@ rs_e2etest/out/
 installer/build/
 installer/dist/
 installer/.venv/
+
+# On-demand readability check output (rs_uicheck/run.py): screenshots and a db copy.
+rs_uicheck/out/
+
 examples/deposits_server/example_deposits_server.wpr
 examples/deposits_server/example_deposits_server.wpu
