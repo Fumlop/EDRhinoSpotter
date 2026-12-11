@@ -299,10 +299,14 @@ def set_spot_mark(key, mark, db=None):
         return False
 
 
-# What the Edit dialog may change. Coordinates, heading, commander and
+# What cards.edited() may change: the Edit dialog's fields, plus `terrain` and
+# `note` from the RhinoData row icons. Coordinates, heading, commander and
 # marked_at are excluded: they are readings taken at the press, and the
 # coordinates identify the deposit.
-EDITABLE = ("commodity", "rigs", "amount", "density", "location_index")
+EDITABLE = ("commodity", "rigs", "amount", "density", "location_index", "terrain", "note")
+# `terrain` of a bookmark, clicked through in this order; None = not set.
+TERRAINS = (None, "flat", "hills")
+NOTE_MAX = 200          # characters kept of a note
 
 
 def edited(old, fields, db=None):

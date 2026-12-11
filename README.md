@@ -56,7 +56,7 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 ## The panel
 
 <p align="center">
-  <img src="docs/plugin.png?v=7.3.0" alt="The RhinoSpotter panel in EDMC">
+  <img src="docs/plugin.png?v=7.3.1" alt="The RhinoSpotter panel in EDMC">
 </p>
 
 1. Land, put the rigs down.
@@ -73,13 +73,16 @@ The same material within 100 m updates the bookmark that is already there instea
 **RhinoData** button or **Ctrl+Alt+D**.
 
 <p align="center">
-  <img src="docs/bookmarks.png?v=7.3.0" width="720"
+  <img src="docs/bookmarks.png?v=7.3.1" width="720"
        alt="RhinoData: bodies of the system on the left, one body's bookmarks by location in the middle, the picked bookmark's card on the right">
 </p>
 
 - **Left:** the bodies you can land on, by ground type, with distance and how many bookmarks you have there.
 - **Middle:** the body's best materials (how often they are found, median Cr/t), then your bookmarks
   sorted by location: rigs, direction and distance, tons mined, tons left (estimate).
+- **Terrain and note icons** at the end of each bookmark row: click the terrain icon to switch
+  not set / flat ground / hills; click the note icon to write a note (up to 200 characters).
+  A set terrain is blue, a saved note gold. Both show on the card; Share bookmark carries the terrain, not the note.
 - **Right:** the map around the bookmark and its buttons:
   **Guide me there**, **Share bookmark**, **Mark depleted**, **Copy coords**, **Delete**.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
@@ -90,11 +93,11 @@ The same material within 100 m updates the bookmark that is already there instea
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/rhinoscan-filtered.png?v=7.3.0" width="360"
+    <td align="center"><img src="docs/rhinoscan-filtered.png?v=7.3.1" width="360"
          alt="RhinoData filtered to one material"></td>
-    <td align="center"><img src="docs/mapped.png?v=7.3.0" width="360"
+    <td align="center"><img src="docs/mapped.png?v=7.3.1" width="360"
          alt="The Mapped tab of one body"></td>
-    <td align="center"><img src="docs/edit.png?v=7.3.0" width="200"
+    <td align="center"><img src="docs/edit.png?v=7.3.1" width="200"
          alt="The Edit bookmark dialog"></td>
   </tr>
   <tr>
@@ -123,9 +126,9 @@ Borderless or windowed mode only.
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/minimap.png?v=7.3.0" width="230" alt="Minimap, no center"></td>
-    <td align="center"><img src="docs/minimap-center.png?v=7.3.0" width="230" alt="Minimap, center set"></td>
-    <td align="center"><img src="docs/minimap-big.png?v=7.3.0" width="300" alt="Minimap at 2x with distances"></td>
+    <td align="center"><img src="docs/minimap.png?v=7.3.1" width="230" alt="Minimap, no center"></td>
+    <td align="center"><img src="docs/minimap-center.png?v=7.3.1" width="230" alt="Minimap, center set"></td>
+    <td align="center"><img src="docs/minimap-big.png?v=7.3.1" width="300" alt="Minimap at 2x with distances"></td>
   </tr>
   <tr>
     <td align="center"><em>Driving</em></td>
@@ -169,7 +172,7 @@ one Rhino stop for all of them.
 ## Settings
 
 <p align="center">
-  <img src="docs/settings.png?v=7.3.0" width="480" alt="The RhinoSpotter settings tab">
+  <img src="docs/settings.png?v=7.3.1" width="480" alt="The RhinoSpotter settings tab">
 </p>
 
 Everything works without touching these.

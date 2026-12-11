@@ -13,7 +13,7 @@ from tkinter import messagebox
 
 from PIL import Image
 
-from rs_core import (bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
+from rs_core import (bodies, cards, coverage, coverstore, database, deposit, grounds, guide, icons,
                      measure, medal, palette, share, spotcard, spotmark, store, thumb, yields)
 from rs_core.logging import logger
 from rs_ui import clipboard, minimap, overlay, rhino, uiscale, widgets
@@ -32,7 +32,10 @@ RIGS_W = 6
 BEARING_W = 4
 FROM_W = 6
 MINED_W = 9
-LEFT_W = 20
+LEFT_W = 15          # "≈ 1,430-4,200 t", 15 characters; rows omit " left", the header has it
+ICON_PX = 16         # terrain and note icons in a bookmark row, at UI scale 100 %
+NOTE_TIP = 80        # characters of a note in its icon's tooltip
+TERRAIN_WORDS = {"flat": "flat ground", "hills": "hills"}
 # The map table: location, the maps on it, how many bookmarks lie on them.
 LOCATION_W = 10
 MAPS_W = 22
@@ -128,6 +131,8 @@ _spots = {}
 _thumbs = {}
 # medal.image() PhotoImages by (rigs, background), see _medal().
 _medals = {}
+# icons.image() PhotoImages by (name, colour, background, px), see _icon().
+_icons = {}
 
 # On open, a location with a bookmark this close to the ship is unfolded, m.
 UNFOLD_M = 5000.0
@@ -1020,12 +1025,11 @@ def _bookmark_row(parent, body, record, picked, maps):
     _rows[_key(record)] = row
     # Packed before the labels: pack gives out width in call order, so a
     # narrow pane clips Est. left instead of dropping the button.
-    widgets.button(row, "Edit", lambda: _edit_bookmark(record)).pack(side="right", padx=(6, 0))
+    widgets.button(row, "Edit", lambda: _edit_bookmark(record)).pack(side="right", padx=(3, 0))
+    _note_button(row, record, bg).pack(side="right", padx=(1, 0))
+    _terrain_button(row, record, bg).pack(side="right", padx=(3, 0))
 
     rigs = record.get("rigs")
-    left = deposit.describe(rigs, record.get("amount"), record.get("density"))
-    if dead:
-        left = _spent(record, "depleted")
     # One label per colour.
     material = _short(record.get("commodity"))
     mark = HERE_MARK if _key(record) == _state["here"] else INDENT
@@ -1045,16 +1049,31 @@ def _bookmark_row(parent, body, record, picked, maps):
                      fg=GOOD if mined else DIM, anchor="e", font=("Consolas", 9))
     label.pack(side="left")
     _mined[_key(record)] = label
-    # "≈" in the column's first char, the range right-aligned after it: the "≈" lines up down the list.
-    left_text = f"≈ {left[2:]:>{LEFT_W - 2}}" if left.startswith("≈ ") else f"{left or '-':>{LEFT_W}}"
+    left_text = _left_cell(record)
     left_label = tk.Label(row, text=left_text, bg=bg,
-                          fg=ALERT if dead else (WARN if left else DIM), anchor="e",
+                          fg=ALERT if dead else (WARN if left_text.strip() != "-" else DIM), anchor="e",
                           font=("Consolas", 9))
     left_label.pack(side="left")
     if dead:
         _spent_labels.append((_key(record), left_label, "depleted"))
 
     widgets.clickable(row, lambda: _pick_record(record), skip_buttons=True)
+
+
+def _left_cell(record):
+    """Est. left cell, LEFT_W wide: '≈' in the first char, '370-1,050 t' right-aligned; 'depleted 612 t',
+    'depl. 1,234 t' from 1,000 t (16 characters otherwise)."""
+    if cards.depleted(record):
+        tons = yields.depleted_tons(record)
+        text = f"depleted {tons:,} t" if tons else "depleted"
+        if len(text) > LEFT_W:
+            text = f"depl. {tons:,} t"
+        return f"{text:>{LEFT_W}}"
+    left = deposit.describe(record.get("rigs"), record.get("amount"), record.get("density"))
+    if left.startswith("≈ "):
+        left = left[2:].removesuffix(" left")
+        return f"≈ {left:>{LEFT_W - 2}}"
+    return f"{left or '-':>{LEFT_W}}"
 
 
 def _spent(record, word):
@@ -1235,7 +1254,8 @@ def _bookmark_card(box, register, sheet, body, record, maps):
     _field(box, "DEPOSIT")
     amount, density = record.get("amount"), record.get("density")
     read = "  ·  ".join(part for part in (f"{amount} amount" if amount else "",
-                                          f"{density} density" if density else "") if part)
+                                          f"{density} density" if density else "",
+                                          TERRAIN_WORDS.get(record.get("terrain"), "")) if part)
     tk.Label(box, text=read or "no HUD readings", bg=PANEL, fg=FG, anchor="w",
              font=("Consolas", 9)).pack(fill="x", padx=13)
     left = deposit.describe(rigs, amount, density)
@@ -1257,6 +1277,11 @@ def _bookmark_card(box, register, sheet, body, record, maps):
     for line in _ground_lines(sheet, body, record.get("commodity")):
         tk.Label(box, text=line, bg=PANEL, fg=DIM, anchor="w",
                  font=("Consolas", 8)).pack(fill="x", padx=13, pady=(2, 0))
+
+    if record.get("note"):
+        _field(box, "NOTE")
+        tk.Label(box, text=record["note"], bg=PANEL, fg=FG, anchor="w", justify="left",
+                 wraplength=CARD_WIDTH - 26, font=("Segoe UI", 9)).pack(fill="x", padx=13)
 
     _field(box, "MARKED")
     # To the minute, and the depleted date without its time: the two full
@@ -1876,7 +1901,7 @@ def refresh_mined():
             label.config(text=collected)
     for key, label, word in _spent_labels:
         if key in found and label.winfo_exists():
-            label.config(text=f"{_spent(found[key], word):>{LEFT_W}}" if word == "depleted"
+            label.config(text=_left_cell(found[key]) if word == "depleted"
                          else _spent(found[key], word))
 
 
@@ -1963,6 +1988,108 @@ def _thumb(parent, colour, down):
         thumb.image(colour, down).save(out, format="PNG")
         _thumbs[key] = tk.PhotoImage(master=parent, data=out.getvalue())
     return _thumbs[key]
+
+
+def _icon(parent, name, colour, background):
+    """icons.image() as a PhotoImage, 16 px at UI scale 100 %, built once per (name, colour, background, px).
+    None when icons/<name>.png is missing or unreadable: logged, the row keeps a text button."""
+    px = uiscale.px(ICON_PX)
+    key = (name, colour, background, px)
+    if key not in _icons:
+        try:
+            out = io.BytesIO()
+            icons.image(name, colour, px, background).save(out, format="PNG")
+            _icons[key] = tk.PhotoImage(master=parent, data=out.getvalue())
+        except Exception:       # PIL / file: any raise must not cost the bookmark list
+            logger.exception(f"scan: could not load icon {name}")
+            return None
+    return _icons[key]
+
+
+def _icon_button(row, bg, image, command, tip, fallback):
+    """Borderless image button on the row's background; a tk.Button, so widgets.clickable skips it.
+    `fallback` text when `image` is None."""
+    look = {"image": image} if image else {"text": fallback, "fg": FG, "font": ("Segoe UI", 8)}
+    button = tk.Button(row, command=command, bg=bg, activebackground=bg,
+                       relief="flat", borderwidth=0, highlightthickness=0, cursor="hand2", **look)
+    widgets.tooltip(button, tip)
+    return button
+
+
+def _terrain_button(row, record, bg):
+    """Terrain icon: '?' MUTED when not set, flat / hills ACCENT; a click steps cards.TERRAINS."""
+    terrain = record.get("terrain")
+    terrain = terrain if terrain in cards.TERRAINS else None
+    following = cards.TERRAINS[(cards.TERRAINS.index(terrain) + 1) % len(cards.TERRAINS)]
+    image = _icon(row, f"terrain-{terrain or 'none'}", ACCENT if terrain else DIM, bg)
+    now = TERRAIN_WORDS.get(terrain, "terrain not set")
+    then = TERRAIN_WORDS.get(following, "not set")
+    tip = f"{now.capitalize()} - click: {then}"
+    return _icon_button(row, bg, image, lambda: _save_fields(record, {"terrain": following}, f"terrain {then}"),
+                        tip, "T")
+
+
+def _note_button(row, record, bg):
+    """Note icon: GOLD with a note, MUTED without; a click opens _edit_note()."""
+    note = record.get("note")
+    image = _icon(row, "note", GOLD if note else DIM, bg)
+    if not note:
+        tip = "Add a note"
+    elif len(note) > NOTE_TIP:
+        tip = f"{note[:NOTE_TIP]}..."
+    else:
+        tip = note
+    return _icon_button(row, bg, image, lambda: _edit_note(record), tip, "N")
+
+
+def _save_fields(record, fields, done):
+    """cards.edited(record, fields) written, then _draw; `done` on the status line, or Not saved."""
+    try:
+        spotcard.save(cards.edited(record, fields), id=record["id"])
+    except Exception as err:        # any raise: the status line says Not saved, the row is unchanged
+        logger.exception("scan: could not save the bookmark")
+        _state["status"] = f"Not saved: {err}"
+        _draw()
+        return False
+    _state["selected"] = _key(record)
+    _state["status"] = f"{_loc(record.get('location_index'))}, {done}."
+    _draw()
+    return True
+
+
+def _edit_note(record):
+    """Modal note window: a multi-line text, Save / Cancel, Esc closes. Empty text removes the note."""
+    if _window is None:
+        return
+    box = tk.Toplevel(_window, bg=BG)
+    box.title("Note")
+    box.transient(_window)
+    box.resizable(False, False)
+    tk.Label(box, text=f"{_loc(record.get('location_index'))} on {record.get('planet_name') or 'no body'}"
+                       f"  ·  {record.get('commodity') or ''}",
+             bg=BG, fg=FG, anchor="w", font=("Segoe UI", 11, "bold")).pack(fill="x", padx=14, pady=(14, 6))
+    text = tk.Text(box, width=44, height=6, wrap="word", bg=PANEL, fg=FG, insertbackground=FG,
+                   relief="flat", highlightthickness=1, highlightbackground=RULE, highlightcolor=ACCENT,
+                   font=("Segoe UI", 9), padx=6, pady=4)
+    text.insert("1.0", record.get("note") or "")
+    text.pack(fill="both", padx=14)
+    tk.Label(box, text=f"Up to {cards.NOTE_MAX} characters. Empty and Save removes the note.",
+             bg=BG, fg=DIM, anchor="w", font=("Segoe UI", 8)).pack(fill="x", padx=14, pady=(4, 0))
+
+    def save():
+        note = text.get("1.0", "end").strip()[:cards.NOTE_MAX] or None
+        box.destroy()
+        _save_fields(record, {"note": note}, "note saved" if note else "note removed")
+
+    buttons = tk.Frame(box, bg=BG)
+    buttons.pack(fill="x", padx=14, pady=(10, 14))
+    widgets.button(buttons, "Cancel", box.destroy).pack(side="right")
+    widgets.button(buttons, "Save", save).pack(side="right", padx=(0, 6))
+    box.bind("<Escape>", lambda event: box.destroy())
+    widgets.centre_over(box, _window)
+    text.focus_set()
+    box.grab_set()
+    box.wait_window()
 
 
 def _set_spot_mark(body, index, mark):
