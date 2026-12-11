@@ -16,7 +16,7 @@ from PIL import Image
 from rs_core import (bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
                      measure, medal, palette, share, spotcard, spotmark, store, thumb, yields)
 from rs_core.logging import logger
-from rs_ui import clipboard, minimap, overlay, rhino, widgets
+from rs_ui import clipboard, minimap, overlay, rhino, uiscale, widgets
 
 # Materials on the rates line, and the % of locations under which one is left off.
 TOP_MATERIALS = 3
@@ -57,12 +57,14 @@ GOLD = palette.GOLD
 RULE = palette.RULE
 
 # Window size: a share of the screen both ways, fixed so a pick does not resize it.
+# Pixel sizes below are at 100 % EDMC UI scale, times uiscale.factor(): fonts grow with it (#41).
 SCREEN_SHARE = 0.6
-MIN_WIDTH = 900
-MIN_HEIGHT = 520
-RAIL_WIDTH = 280
-CARD_WIDTH = 310
+MIN_WIDTH = uiscale.px(900)
+MIN_HEIGHT = uiscale.px(520)
+RAIL_WIDTH = uiscale.px(280)
+CARD_WIDTH = uiscale.px(310)
 # Square map over the bookmark card, px. At CARD_WIDTH it pushed the card buttons off screen.
+# Not times uiscale.factor(): at 200 % a 480 px map pushed "Guide me there" off a 1040 px card.
 MAP_PX = 240
 # Half the picked bookmark's diamond on that map, px: over a dot (~4 px at 240).
 DIAMOND_PX = 6
@@ -312,13 +314,16 @@ def _mark_here():
 
 
 def _size(window):
-    """SCREEN_SHARE of the screen both ways, at least MIN_WIDTH x MIN_HEIGHT; sets _base_width."""
-    width = max(MIN_WIDTH, int(window.winfo_screenwidth() * SCREEN_SHARE))
-    height = max(MIN_HEIGHT, int(window.winfo_screenheight() * SCREEN_SHARE))
+    """SCREEN_SHARE of the screen both ways times uiscale.factor(), at least MIN_WIDTH x MIN_HEIGHT,
+    at most the screen; sets _base_width."""
+    screen_w, screen_h = window.winfo_screenwidth(), window.winfo_screenheight()
+    fraction = SCREEN_SHARE * uiscale.factor()
+    width = min(screen_w, max(MIN_WIDTH, int(screen_w * fraction)))
+    height = min(screen_h, max(MIN_HEIGHT, int(screen_h * fraction)))
     logger.debug(f"scan: {width}x{height}, {SCREEN_SHARE:.0%} of the screen")
     global _base_width
     window.geometry(f"{width}x{height}")
-    window.minsize(MIN_WIDTH, MIN_HEIGHT)
+    window.minsize(min(screen_w, MIN_WIDTH), min(screen_h, MIN_HEIGHT))
     _base_width = width
 
 
@@ -1598,8 +1603,8 @@ def _stop_guide():
 
 # Edit dialog: unset Amount/Density label, value column minsize px, body name wraplength px.
 NOT_SET = "-"
-EDIT_FIELD_PX = 170
-EDIT_WIDTH_PX = 300
+EDIT_FIELD_PX = uiscale.px(170)
+EDIT_WIDTH_PX = uiscale.px(300)
 
 
 def _pickable(record):

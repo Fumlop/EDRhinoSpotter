@@ -22,6 +22,7 @@ import io
 import os
 import itertools
 import pathlib
+import string
 import threading
 import time
 import tkinter as tk
@@ -31,7 +32,7 @@ from tkinter import messagebox
 from rs_core import (arrow, cards, coverage, coverstore, database, grounds, guide, migrate,
                      palette, rigplan, spansh, spotmark, store)
 from rs_core.logging import logger
-from rs_ui import hotkey, overlay, rigradar
+from rs_ui import hotkey, overlay, rigradar, uiscale
 
 try:
     import myNotebook as nb
@@ -77,7 +78,10 @@ GOLDEN_STEPS = tuple(range(500, 2501, 250))
 RIG_RADAR_KEY = "rhinospotter_rig_radar"
 # "left" / "right": the rig button for rs_ui.press; "" (default): first long press picks it.
 RIG_BUTTON_KEY = "rhinospotter_rig_button"
-RIG_BUTTONS = {"First long press": "", "Mouse 1 (left)": "left", "Mouse 2 (right)": "right"}
+# Settings label -> RIG_BUTTON_KEY value; every value but "" is a key of press.VKS (#43).
+RIG_BUTTONS = {"First long press": "", "Mouse 1 (left)": "left", "Mouse 2 (right)": "right",
+               "Mouse 3 (middle)": "middle", "Mouse 4": "x1", "Mouse 5": "x2", "Space": "space",
+               **{f"Key {c}": c for c in string.ascii_uppercase + string.digits}}
 # Only the Rhino has the mining scanner the painted area stands for.
 RHINO = "mev_rhino"
 CORNERS = ("top left", "top right", "bottom left", "bottom right")
@@ -148,9 +152,9 @@ def rig_radar():
 
 
 def rig_button():
-    """The rig button from RIG_BUTTON_KEY: "left" / "right", or None: not set, press.py learns it."""
+    """The rig button from RIG_BUTTON_KEY, a RIG_BUTTONS value, or None: not set, press.py learns it."""
     value = config.get_str(RIG_BUTTON_KEY, default="") if config is not None else ""
-    return value if value in ("left", "right") else None
+    return value if value and value in RIG_BUTTONS.values() else None
 
 
 def keep_up():
@@ -879,7 +883,7 @@ def prefs(parent, worth=(), panel=True):
         f, text=f"Scanner range ring, {coverage.SCAN_RADIUS_M / 1000:.0f} km, round the Rhino",
         variable=_scan_ring))
     line(lambda f: nb.Checkbutton(
-        f, text=f"Rig radar - mouse button held {press.RIG_PRESS_S:g} s or longer in the Rhino "
+        f, text=f"Rig radar - rig button held {press.RIG_PRESS_S:g} s or longer in the Rhino "
                 f"places a rig, {rigplan.SPACING_M:.0f} m ring, double click closes", variable=_rig_radar))
     line(lambda f: nb.Label(f, text="Rig button"),
          lambda f: nb.OptionMenu(f, _rig_choice, _rig_choice.get(), *RIG_BUTTONS))
@@ -1037,7 +1041,7 @@ def _preview():
     _canvas.create_rectangle(1, 1, width - 2, full - 2, outline=palette.ACCENT, width=2)
     _canvas.create_text(width / 2, full / 2, text="Minimap\n\ndrag it here\ndouble-click or Esc",
                         fill=palette.FG, justify="center",
-                        font=("Segoe UI", max(9, round(10 * unit)), "bold"))
+                        font=uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold"), _canvas))
     _drawn = None                            # the SRV draws over it on its next tick
     _place(side, corner(), rect, base)
 
@@ -1290,9 +1294,10 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
     image.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(data=base64.b64encode(data.getvalue()))
 
-    small = ("Consolas", max(8, round(9 * unit)))
-    bold = ("Segoe UI", max(9, round(10 * unit)), "bold")
-    keys = ("Consolas", max(7, round(8 * unit)))     # the hotkey rows, a step under the rest
+    # Pixel fonts: the bands are px from _layout, EDMC's UI scale must not grow the type (#41).
+    small = uiscale.fixed(("Consolas", max(8, round(9 * unit))), _canvas)
+    bold = uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold"), _canvas)
+    keys = uiscale.fixed(("Consolas", max(7, round(8 * unit))), _canvas)     # hotkey rows, a step under the rest
     top = pad + band
 
     _canvas.delete("all")

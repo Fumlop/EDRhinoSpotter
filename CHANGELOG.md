@@ -5,6 +5,13 @@
 **Added**
 
 - Minimap in the Rhino: dotted scanner range ring, 2 km round the SRV, 1 px, 72 dots of 2 deg (issue #42). Off by default; Settings > RhinoSpotter "Scanner range ring, 2 km, round the Rhino" (`rhinospotter_minimap_scanring`). The ship keeps its 2 px dashed ring.
+- Rig radar: Settings "Rig button" offers Mouse 3-5, Space, Key A-Z and 0-9 next to Mouse 1/2 (issue #43); a 2 s hold on it places a rig, a double tap closes the radar. Windows only, as before.
+
+**Fixed**
+
+- Rig radar: a long press with the galaxy map, system map or a panel open (Status.json `GuiFocus` not 0 at press or release) no longer places a rig (issue #43).
+
+- EDMC UI scale (`ui_scale`) over 100 % (issue #41): RhinoData's rail, card, minimum size, start size and the Edit dialog grow with it, so the larger text is not cut; the card map stays 240 px. At 150 %: 37 cut labels before, 0 after. At 200 % on a screen under ~2460 px wide the bookmark list is still cut; the window is then as wide as the screen. Minimap, rig radar and guide arrow text keep their 100 % pixel size; the minimap rows no longer overlap.
 
 ## 7.2.0
 
