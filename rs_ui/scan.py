@@ -16,7 +16,7 @@ from PIL import Image
 from rs_core import (bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
                      measure, medal, palette, share, spotcard, spotmark, store, thumb, yields)
 from rs_core.logging import logger
-from rs_ui import clipboard, minimap, overlay, rhino, widgets
+from rs_ui import clipboard, minimap, overlay, rhino, uiscale, widgets
 
 # Materials on the rates line, and the % of locations under which one is left off.
 TOP_MATERIALS = 3
@@ -57,12 +57,14 @@ GOLD = palette.GOLD
 RULE = palette.RULE
 
 # Window size: a share of the screen both ways, fixed so a pick does not resize it.
+# Pixel sizes below are at 100 % EDMC UI scale, times uiscale.factor(): fonts grow with it (#41).
 SCREEN_SHARE = 0.6
-MIN_WIDTH = 900
-MIN_HEIGHT = 520
-RAIL_WIDTH = 280
-CARD_WIDTH = 310
+MIN_WIDTH = uiscale.px(900)
+MIN_HEIGHT = uiscale.px(520)
+RAIL_WIDTH = uiscale.px(280)
+CARD_WIDTH = uiscale.px(310)
 # Square map over the bookmark card, px. At CARD_WIDTH it pushed the card buttons off screen.
+# Not times uiscale.factor(): at 200 % a 480 px map pushed "Guide me there" off a 1040 px card.
 MAP_PX = 240
 # Half the picked bookmark's diamond on that map, px: over a dot (~4 px at 240).
 DIAMOND_PX = 6
@@ -312,13 +314,16 @@ def _mark_here():
 
 
 def _size(window):
-    """SCREEN_SHARE of the screen both ways, at least MIN_WIDTH x MIN_HEIGHT; sets _base_width."""
-    width = max(MIN_WIDTH, int(window.winfo_screenwidth() * SCREEN_SHARE))
-    height = max(MIN_HEIGHT, int(window.winfo_screenheight() * SCREEN_SHARE))
+    """SCREEN_SHARE of the screen both ways times uiscale.factor(), at least MIN_WIDTH x MIN_HEIGHT,
+    at most the screen; sets _base_width."""
+    screen_w, screen_h = window.winfo_screenwidth(), window.winfo_screenheight()
+    fraction = SCREEN_SHARE * uiscale.factor()
+    width = min(screen_w, max(MIN_WIDTH, int(screen_w * fraction)))
+    height = min(screen_h, max(MIN_HEIGHT, int(screen_h * fraction)))
     logger.debug(f"scan: {width}x{height}, {SCREEN_SHARE:.0%} of the screen")
     global _base_width
     window.geometry(f"{width}x{height}")
-    window.minsize(MIN_WIDTH, MIN_HEIGHT)
+    window.minsize(min(screen_w, MIN_WIDTH), min(screen_h, MIN_HEIGHT))
     _base_width = width
 
 
@@ -636,7 +641,7 @@ def _search_box(parent):
     totals = _totals()
     title = "SYSTEMS WITH BOOKMARKS" + (f"  ·  {totals[0]}" if totals else "")
     tk.Label(parent, text=title, bg=PANEL, fg=DIM, anchor="w",
-             font=("Segoe UI", 7)).pack(fill="x", pady=(0, 2))
+             font=("Segoe UI", 8)).pack(fill="x", pady=(0, 2))
     entry.pack(fill="x")
 
     hits = tk.Frame(parent, bg=PANEL)
@@ -694,7 +699,7 @@ def _rail_footer(parent, sheet):
                 "Reinstall the plugin, or drop the file back beside load.py.")
     tk.Frame(parent, bg=RULE, height=1).pack(side="bottom", fill="x")
     tk.Label(parent, text=text, bg=PANEL, fg=DIM, anchor="w", justify="left",
-             font=("Segoe UI", 7), wraplength=RAIL_WIDTH - 26).pack(
+             font=("Segoe UI", 8), wraplength=RAIL_WIDTH - 26).pack(
         side="bottom", fill="x", padx=13, pady=(6, 8))
 
 
@@ -705,7 +710,7 @@ def _rail_ground(parent, sheet, focus, ground, entries):
     row.pack(fill="x", pady=(8, 2))
     unfolded = ground == _state["ground"]
     tk.Label(row, text="▼" if unfolded else "▶", bg=PANEL, fg=ACCENT, width=3,
-             font=("Segoe UI", 7)).pack(side="left", padx=(8, 0))
+             font=("Segoe UI", 8)).pack(side="left", padx=(8, 0))
     tk.Label(row, text=f"{grounds.label(ground)} ({len(entries)})", bg=PANEL, fg=ACCENT,
              anchor="w", font=("Segoe UI", 9, "bold")).pack(side="left")
     marks = sum(len(e["shown"]) for e in entries)
@@ -761,7 +766,7 @@ def _picker(parent, variable, materials, focus):
     head = tk.Frame(box, bg=PANEL)
     head.pack(fill="x")
     tk.Label(head, text="MATERIAL FILTER", bg=PANEL, fg=DIM, anchor="w",
-             font=("Segoe UI", 7)).pack(side="left", anchor="s")
+             font=("Segoe UI", 8)).pack(side="left", anchor="s")
     # Packed side="right" in a fill="x" row: right edge flush with the picker's.
     # No gear without _on_select (standalone host).
     if _on_select is not None:
@@ -969,7 +974,7 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     row.pack(fill="x", pady=(8, 0))
     tk.Label(row, text="▼" if open_here else "▶", bg=BG,
              fg=GOLD if good else DIM if bad else ACCENT, width=3,
-             font=("Segoe UI", 7)).pack(side="left")
+             font=("Segoe UI", 8)).pack(side="left")
     tk.Label(row, text=_loc(index), bg=BG, fg=GOLD if good else DIM if bad else FG,
              anchor="w", width=8, font=("Segoe UI", 10, "bold")).pack(side="left")
     best = _best_rigs(group)
@@ -1040,7 +1045,9 @@ def _bookmark_row(parent, body, record, picked, maps):
                      fg=GOOD if mined else DIM, anchor="e", font=("Consolas", 9))
     label.pack(side="left")
     _mined[_key(record)] = label
-    left_label = tk.Label(row, text=f"{left or '-':>{LEFT_W}}", bg=bg,
+    # "≈" in the column's first char, the range right-aligned after it: the "≈" lines up down the list.
+    left_text = f"≈ {left[2:]:>{LEFT_W - 2}}" if left.startswith("≈ ") else f"{left or '-':>{LEFT_W}}"
+    left_label = tk.Label(row, text=left_text, bg=bg,
                           fg=ALERT if dead else (WARN if left else DIM), anchor="e",
                           font=("Consolas", 9))
     left_label.pack(side="left")
@@ -1422,7 +1429,7 @@ def _draw_location_map(parent, sheet, body, name, data, px=MAP_PX):
 
 def _field(parent, name):
     tk.Label(parent, text=name, bg=PANEL, fg=DIM, anchor="w",
-             font=("Segoe UI", 7)).pack(fill="x", padx=13, pady=(10, 2))
+             font=("Segoe UI", 8)).pack(fill="x", padx=13, pady=(10, 2))
 
 
 def _ground_lines(sheet, body, material):
@@ -1598,8 +1605,8 @@ def _stop_guide():
 
 # Edit dialog: unset Amount/Density label, value column minsize px, body name wraplength px.
 NOT_SET = "-"
-EDIT_FIELD_PX = 170
-EDIT_WIDTH_PX = 300
+EDIT_FIELD_PX = uiscale.px(170)
+EDIT_WIDTH_PX = uiscale.px(300)
 
 
 def _pickable(record):
@@ -2097,7 +2104,7 @@ def _scrollable(parent, name, bg=BG, padx=(16, 0)):
     box = tk.Frame(parent, bg=bg)
     box.pack(side="top", fill="both", expand=True, padx=padx, pady=(4, 0))
     canvas = tk.Canvas(box, bg=bg, highlightthickness=0)
-    bar = tk.Scrollbar(box, orient="vertical", command=canvas.yview)
+    bar = widgets.scrollbar(box, canvas.yview)
     inner = tk.Frame(canvas, bg=bg)
 
     inner.bind("<Configure>",

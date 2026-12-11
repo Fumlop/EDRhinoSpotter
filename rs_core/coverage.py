@@ -813,6 +813,20 @@ def _ship_ring(image, side, r):
                  fill=palette.rgb(palette.FG), width=2)
 
 
+# Scanner ring dots, degrees: 72 dots of 2 on, 3 off.
+SCAN_DOT_DEG = (2, 3)
+
+
+def _scan_ring(image, side, r):
+    """Dotted circle of radius r px around the map's middle, in MUTED, 1 px."""
+    c = side / 2
+    draw = ImageDraw.Draw(image)
+    on, off = SCAN_DOT_DEG
+    for start in range(0, 360, on + off):
+        draw.arc([c - r, c - r, c + r, c + r], start, start + on,
+                 fill=palette.rgb(palette.MUTED), width=1)
+
+
 def _centre_radius(side):
     """The dot on the centre. _distances keeps its numbers off it: the dot is
     drawn last and would otherwise sit on top of one."""
@@ -1146,7 +1160,7 @@ def _marker(heading, size):
 
 
 def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M, base=None,
-           ship=False):
+           ship=False, scan=False):
     """The map, side x side, the SRV at (x, y) in the middle, north up.
 
     A crop of the kept layer with the bookmarks and the marker on top - the
@@ -1161,6 +1175,7 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
     the ground and not the marker.
 
     `ship` draws a dashed SCAN_RADIUS_M ring around (x, y): where an SRV dropped here scans (#27).
+    `scan` draws a dotted 1 px SCAN_RADIUS_M ring around (x, y): the Rhino's scanner reach (#42).
     """
     # The painted ground is never drawn finer than the full view needs: zoomed
     # in, a smaller crop of it is scaled up. Drawn at the zoomed scale, the
@@ -1188,6 +1203,8 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
         _centre_mark(image, centre[0], centre[1], side)
     if ship:
         _ship_ring(image, side, SCAN_RADIUS_M * scale)
+    if scan:
+        _scan_ring(image, side, SCAN_RADIUS_M * scale)
     marker = _marker(heading, size)
     image.paste(marker, ((side - size) // 2, (side - size) // 2), marker)
     return image

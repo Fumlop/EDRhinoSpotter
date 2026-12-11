@@ -15,7 +15,7 @@ import tkinter as tk
 
 from rs_core import coverage, measure, palette, rigplan, spotmark
 from rs_core.logging import logger
-from rs_ui import overlay
+from rs_ui import overlay, uiscale
 
 VIEW_M = 250.0           # ground shown across, m: 80 m band = 31% of the side
 GRID_M = 10.0            # raster, m: 8.8 px at SIZE
@@ -42,7 +42,9 @@ _rigs = []               # [(lat, lon)] placed on _body, oldest first
 _shown = False
 _text = ""               # the line under the map, last drawn
 _clear = False           # bands GOOD, last drawn
-_button = None           # "left" / "right": the rig button, named in the hide line
+_button = None           # minimap.RIG_BUTTONS value: the rig button, named in the hide line
+MOUSE = {"left": "left mouse", "right": "right mouse", "middle": "middle mouse",
+         "x1": "mouse 4", "x2": "mouse 5"}
 
 
 def placed(root, body, lat, lon, radius, button=None):
@@ -167,13 +169,20 @@ def _draw(fix):
                           for v in (mid + (px * math.cos(a) - py * math.sin(a)) * 10,
                                     mid + (px * math.sin(a) + py * math.cos(a)) * 10)],
                          fill=palette.SRV, outline=palette.BG)
-    c.create_text(BORDER + SIZE / 2, BORDER + SIZE + BAND / 2, text=_text, font=FONT,
+    c.create_text(BORDER + SIZE / 2, BORDER + SIZE + BAND / 2, text=_text, font=uiscale.fixed(FONT, c),
                   fill=palette.GOOD if _clear else palette.WARN)
     if _button:
         c.create_text(BORDER + SIZE / 2, BORDER + SIZE + BAND + HINT / 2,
-                      text=f"To hide: double click {_button} mouse", font=HINT_FONT,
+                      text=hide_line(_button), font=uiscale.fixed(HINT_FONT, c),
                       fill=palette.FG_SOFT, tags="hint")
     _place()
+
+
+def hide_line(button):
+    """'To hide: double click left mouse' for a mouse button, 'To hide: double tap Space' for a key."""
+    if button in MOUSE:
+        return f"To hide: double click {MOUSE[button]}"
+    return f"To hide: double tap {'Space' if button == 'space' else button}"
 
 
 def _place():
