@@ -26,6 +26,7 @@ import tkinter as tk
 
 from rs_core import arrow, guide, palette, spotmark, system
 from rs_core.logging import logger
+from rs_ui import uiscale
 
 try:
     from config import config
@@ -528,5 +529,6 @@ def _ring(cx, cy, radius, colour):
 
 
 def _line(cx, cy, text, colour, font):
+    """`font` in points, drawn as its 100 % pixel size: EDMC's UI scale does not grow it (#41)."""
     if text:
-        _canvas.create_text(cx, cy, text=text, fill=colour, font=font)
+        _canvas.create_text(cx, cy, text=text, fill=colour, font=uiscale.fixed(font, _canvas))
