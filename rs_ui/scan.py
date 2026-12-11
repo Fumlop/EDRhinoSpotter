@@ -641,7 +641,7 @@ def _search_box(parent):
     totals = _totals()
     title = "SYSTEMS WITH BOOKMARKS" + (f"  ·  {totals[0]}" if totals else "")
     tk.Label(parent, text=title, bg=PANEL, fg=DIM, anchor="w",
-             font=("Segoe UI", 7)).pack(fill="x", pady=(0, 2))
+             font=("Segoe UI", 8)).pack(fill="x", pady=(0, 2))
     entry.pack(fill="x")
 
     hits = tk.Frame(parent, bg=PANEL)
@@ -699,7 +699,7 @@ def _rail_footer(parent, sheet):
                 "Reinstall the plugin, or drop the file back beside load.py.")
     tk.Frame(parent, bg=RULE, height=1).pack(side="bottom", fill="x")
     tk.Label(parent, text=text, bg=PANEL, fg=DIM, anchor="w", justify="left",
-             font=("Segoe UI", 7), wraplength=RAIL_WIDTH - 26).pack(
+             font=("Segoe UI", 8), wraplength=RAIL_WIDTH - 26).pack(
         side="bottom", fill="x", padx=13, pady=(6, 8))
 
 
@@ -710,7 +710,7 @@ def _rail_ground(parent, sheet, focus, ground, entries):
     row.pack(fill="x", pady=(8, 2))
     unfolded = ground == _state["ground"]
     tk.Label(row, text="▼" if unfolded else "▶", bg=PANEL, fg=ACCENT, width=3,
-             font=("Segoe UI", 7)).pack(side="left", padx=(8, 0))
+             font=("Segoe UI", 8)).pack(side="left", padx=(8, 0))
     tk.Label(row, text=f"{grounds.label(ground)} ({len(entries)})", bg=PANEL, fg=ACCENT,
              anchor="w", font=("Segoe UI", 9, "bold")).pack(side="left")
     marks = sum(len(e["shown"]) for e in entries)
@@ -766,7 +766,7 @@ def _picker(parent, variable, materials, focus):
     head = tk.Frame(box, bg=PANEL)
     head.pack(fill="x")
     tk.Label(head, text="MATERIAL FILTER", bg=PANEL, fg=DIM, anchor="w",
-             font=("Segoe UI", 7)).pack(side="left", anchor="s")
+             font=("Segoe UI", 8)).pack(side="left", anchor="s")
     # Packed side="right" in a fill="x" row: right edge flush with the picker's.
     # No gear without _on_select (standalone host).
     if _on_select is not None:
@@ -974,7 +974,7 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     row.pack(fill="x", pady=(8, 0))
     tk.Label(row, text="▼" if open_here else "▶", bg=BG,
              fg=GOLD if good else DIM if bad else ACCENT, width=3,
-             font=("Segoe UI", 7)).pack(side="left")
+             font=("Segoe UI", 8)).pack(side="left")
     tk.Label(row, text=_loc(index), bg=BG, fg=GOLD if good else DIM if bad else FG,
              anchor="w", width=8, font=("Segoe UI", 10, "bold")).pack(side="left")
     best = _best_rigs(group)
@@ -1045,7 +1045,9 @@ def _bookmark_row(parent, body, record, picked, maps):
                      fg=GOOD if mined else DIM, anchor="e", font=("Consolas", 9))
     label.pack(side="left")
     _mined[_key(record)] = label
-    left_label = tk.Label(row, text=f"{left or '-':>{LEFT_W}}", bg=bg,
+    # "≈" in the column's first char, the range right-aligned after it: the "≈" lines up down the list.
+    left_text = f"≈ {left[2:]:>{LEFT_W - 2}}" if left.startswith("≈ ") else f"{left or '-':>{LEFT_W}}"
+    left_label = tk.Label(row, text=left_text, bg=bg,
                           fg=ALERT if dead else (WARN if left else DIM), anchor="e",
                           font=("Consolas", 9))
     left_label.pack(side="left")
@@ -1427,7 +1429,7 @@ def _draw_location_map(parent, sheet, body, name, data, px=MAP_PX):
 
 def _field(parent, name):
     tk.Label(parent, text=name, bg=PANEL, fg=DIM, anchor="w",
-             font=("Segoe UI", 7)).pack(fill="x", padx=13, pady=(10, 2))
+             font=("Segoe UI", 8)).pack(fill="x", padx=13, pady=(10, 2))
 
 
 def _ground_lines(sheet, body, material):
@@ -2102,7 +2104,7 @@ def _scrollable(parent, name, bg=BG, padx=(16, 0)):
     box = tk.Frame(parent, bg=bg)
     box.pack(side="top", fill="both", expand=True, padx=padx, pady=(4, 0))
     canvas = tk.Canvas(box, bg=bg, highlightthickness=0)
-    bar = tk.Scrollbar(box, orient="vertical", command=canvas.yview)
+    bar = widgets.scrollbar(box, canvas.yview)
     inner = tk.Frame(canvas, bg=bg)
 
     inner.bind("<Configure>",

@@ -3,6 +3,7 @@
 import tkinter as tk
 
 from rs_core import palette
+from rs_ui import uiscale
 
 BG = palette.BG
 PANEL = palette.PANEL
@@ -23,6 +24,28 @@ def button(parent, text, command=None, active=ACCENT):
                      padx=8, pady=1, font=("Segoe UI", 8),
                      cursor="hand2" if command else "arrow",
                      state="normal" if command else "disabled")
+
+
+def scrollbar(parent, command):
+    """Vertical scrollbar in the window's colours: MUTED thumb on BG, ACCENT under the pointer.
+
+    tk.Scrollbar on Windows is native and ignores bg. clam's trough and thumb under a style of
+    their own, so EDMC's ttk theme (vista) is not switched. Thickness 12 px at 100 % UI scale.
+    """
+    from tkinter import ttk
+    style = ttk.Style(parent)
+    name = "RS.Vertical.TScrollbar"
+    try:
+        style.element_create("RS.Vertical.Scrollbar.trough", "from", "clam", "Vertical.Scrollbar.trough")
+        style.element_create("RS.Vertical.Scrollbar.thumb", "from", "clam", "Vertical.Scrollbar.thumb")
+    except tk.TclError:          # "Duplicate element": made by an earlier call in this interpreter
+        pass
+    style.layout(name, [("RS.Vertical.Scrollbar.trough", {"sticky": "ns", "children": [
+        ("RS.Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})])
+    style.configure(name, troughcolor=BG, background=DIM, bordercolor=BG, lightcolor=DIM,
+                    darkcolor=DIM, gripcount=0, arrowsize=uiscale.px(12))
+    style.map(name, background=[("active", ACCENT)])
+    return ttk.Scrollbar(parent, orient="vertical", style=name, command=command)
 
 
 def style_field(widget):
