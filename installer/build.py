@@ -26,7 +26,8 @@ sys.path.insert(0, ROOT)
 from rs_core import update                              # noqa: E402
 
 # Read at run time next to rs_core / rs_ui, as in the plugin folder.
-DATA = [("texture", "texture"), ("mining_sheet.json", "."), (os.path.join("docs", "running.png"), "docs")]
+DATA = [("texture", "texture"), ("icons", "icons"), ("mining_sheet.json", "."),
+        (os.path.join("docs", "running.png"), "docs")]
 # In the venv only as PyInstaller's dependency; pulled in through urllib3's
 # optional `backports.zstd` import, which resolves to setuptools' vendored copy.
 EXCLUDE = ("setuptools", "pkg_resources")

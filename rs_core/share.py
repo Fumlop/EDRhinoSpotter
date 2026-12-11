@@ -29,6 +29,7 @@ FIELDS = {
     "body_id": (int,), "planet_radius": (int, float), "latitude": (int, float),
     "longitude": (int, float), "heading": (int, float), "location_index": (int,),
     "commodity": (str,), "rigs": (int,), "amount": (str,), "density": (str,),
+    "terrain": (str,),
 }
 # A code without these is refused on import.
 REQUIRED = ("system", "planet_name", "planet_radius", "latitude", "longitude", "commodity")
@@ -38,7 +39,7 @@ RANGES = {"system_address": (0, 2 ** 62), "body_id": (0, 10_000),
           "longitude": (-180.0, 180.0), "heading": (0, 360), "location_index": (0, 999),
           "rigs": (0, 99)}
 CHOICES = {"commodity": spotmark.MATERIALS, "amount": deposit.AMOUNTS,
-           "density": deposit.DENSITIES}
+           "density": deposit.DENSITIES, "terrain": cards.TERRAINS[1:]}
 MAX_TEXT = 64
 
 # Longest code accepted, in characters. A shared bookmark is ~250.
