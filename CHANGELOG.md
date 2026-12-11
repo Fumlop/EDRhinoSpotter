@@ -10,6 +10,7 @@
 
 **Changed**
 
+- RhinoData: a terrain or note click redraws that icon, its row light and the card; Fold / Open all redraw the middle pane, the card only when its bookmark folds away; a failed Share map sets the status line. Was: the whole window rebuilt each time, rail and card map included.
 - Est. left cells drop the word "left" (the header has it): column 15 characters, frees the row width for the two icons. At 100 % default size 9 px left over, 0 cut labels.
 
 ## 7.3.0
