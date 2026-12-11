@@ -1303,18 +1303,17 @@ def _bookmark_card(box, register, sheet, body, record, maps):
                                           f"{density} density" if density else "") if part)
     tk.Label(box, text=read or "no HUD readings", bg=PANEL, fg=FG, anchor="w",
              font=("Consolas", 9)).pack(fill="x", padx=13)
-    # Terrain and note on one line under the readings: on the readings line "Medium amount  ·  Medium
-    # density  ·  hills" (42 characters) ran past the card; a NOTE field pushed MARKED off at 691 px.
+    # One line, cut to the card: "Medium amount  ·  Medium density  ·  hills" is 42 characters, wider than the card.
     terrain, note = TERRAIN_WORDS.get(record.get("terrain"), ""), record.get("note") or ""
     if terrain or note:
         font = tkfont.Font(family="Consolas", size=9)
         whole = "  ·  ".join(part for part in (terrain, " ".join(note.split())) if part)
-        # Card pane less box padx 14, label padx 2 x 13, box border 2 x 1: 42 px.
-        text = _clamped(whole, font, _grown(CARD_WIDTH) - 42)
+        # Card pane less box padx 14, label padx 2 x 13, box border 2 x 1, label bd + padx 2 x 2: 46 px.
+        text = _clamped(whole, font, _grown(CARD_WIDTH) - 46)
         line = tk.Label(box, text=text, bg=PANEL, fg=FG, anchor="w", font=font)
         line.pack(fill="x", padx=13)
         if text != whole:
-            widgets.tooltip(line, note)
+            widgets.tooltip(line, whole)
     left = deposit.describe(rigs, amount, density)
     left_label = tk.Label(box, text=_spent(record, "worked out") if dead
                           else (left or "tons left unknown"),
@@ -1363,7 +1362,6 @@ def _bookmark_card(box, register, sheet, body, record, maps):
                  font=("Consolas", 8)).pack(fill="x", padx=13)
 
 
-
 def _clamped(text, font, width):
     """`text` cut to `width` px in `font`, ending in '...' when cut."""
     if font.measure(text) <= width:
@@ -1374,7 +1372,7 @@ def _clamped(text, font, width):
 
 
 def _card_buttons(box, record, dead):
-    """Guide me there, then a 2 x 2 grid; Delete last, ALERT under the pointer. Packed at the bottom of `box`."""
+    """Guide me there, then a 2 x 2 grid; Delete last, ALERT under the pointer."""
     buttons = tk.Frame(box, bg=PANEL)
     buttons.pack(side="bottom", fill="x", padx=13, pady=(12, 13))
 
