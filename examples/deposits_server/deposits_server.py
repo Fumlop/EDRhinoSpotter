@@ -9,6 +9,7 @@ import threading
 import time
 
 import fastapi
+import fastapi.middleware.gzip
 import fastapi.responses
 import sqlalchemy
 
@@ -24,6 +25,7 @@ if deposits_orm.missing_columns():
 deposits_orm.Declarative_Base.metadata.create_all(deposits_orm.engine)      # new tables only (upload_token)
 
 app = fastapi.FastAPI()
+app.add_middleware(fastapi.middleware.gzip.GZipMiddleware, minimum_size=1000)
 
 # Serialises writes: next_rev() reads max(rev), two requests must not both get the same one.
 WRITE_LOCK = threading.Lock()
@@ -34,6 +36,7 @@ MAX_BODY = 256 * 1024           # bytes per request; 50 bookmarks are about 20 K
 RATE_PER_MIN = 120              # requests per key per 60 s; the plugin sends 9 for 448 bookmarks every 30 min
 _recent = collections.defaultdict(collections.deque)   # commander id -> monotonic times of the last 60 s
 _recent_lock = threading.Lock()
+PAGE = 200                      # deposits per download answer; 200 are about 60 KB JSON, 10 KB gzip
 
 REQUIRED_FIELDS = (
     'system',
@@ -112,6 +115,29 @@ def _state(deposit):
     return (deposit.system_id, deposit.location, deposit.latitude, deposit.longitude,
             deposit.planet_radius, deposit.rigs, deposit.density_id, deposit.amount_id,
             deposit.depleted, deposit.depleted_time, deposit.marked_time)
+
+
+def _iso(moment):
+    return None if moment is None else moment.isoformat() + 'Z'
+
+
+def changes(session, after):
+    """Deposits with rev > `after`, oldest change first, at most PAGE -> (rev to ask from next, list, more).
+    `after` above the highest rev (db replaced): from 0."""
+    top = session.scalar(sqlalchemy.select(sqlalchemy.func.max(deposits_orm.Deposit.rev))) or 0
+    if after > top:
+        after = 0
+    rows = session.scalars(sqlalchemy.select(deposits_orm.Deposit).where(deposits_orm.Deposit.rev > after)
+                           .order_by(deposits_orm.Deposit.rev).limit(PAGE)).all()
+    out = [{'system': d.system.name if d.system else None, 'body': d.body.name if d.body else None,
+            'material': d.material.name if d.material else None, 'location': d.location,
+            'latitude': d.latitude, 'longitude': d.longitude, 'planet_radius': d.planet_radius,
+            'rigs': d.rigs, 'density': d.density.name if d.density else None,
+            'amount': d.amount.name if d.amount else None, 'depleted': bool(d.depleted),
+            'depleted_at': _iso(d.depleted_time), 'marked_at': _iso(d.marked_time),
+            'spotted_by': d.commander.name if d.commander else None, 'rev': d.rev} for d in rows]
+    last = rows[-1].rev if rows else after
+    return last, out, last < top
 
 
 def store(session, commander, fields, now):
@@ -195,6 +221,9 @@ def submit(data: dict):
     """{"access_key", "deposits": [bookmark, ...]} -> {"status", "new", "changed", "same", "skipped"},
     plus "upload_token" and "expires" (ISO 8601 UTC) when the access key was sent or the upload token
     has under RENEW_DAYS left. "access_key" is the access key or an upload token.
+    "rev": the highest rev, which tells the plugin the server has downloads. With "after": <rev>
+    (int >= 0) "rev" is where the next page starts, plus "more" and "deposits": up to PAGE deposits
+    changed after that rev, the batch just stored included.
     401: key missing, unknown, expired or disabled. 400: deposits not a list. 413: over MAX_BATCH entries or
     MAX_BODY bytes. 429: over RATE_PER_MIN for this key. A bad entry is skipped and logged;
     the rest of the batch is stored."""
@@ -205,6 +234,9 @@ def submit(data: dict):
     deposits = data.get('deposits')
     if not isinstance(deposits, list):
         raise fastapi.HTTPException(status_code=400, detail="Missing required field: deposits (a list)")
+    after = data.get('after')
+    if after is not None and (not isinstance(after, int) or isinstance(after, bool) or after < 0):
+        raise fastapi.HTTPException(status_code=400, detail="after must be an integer >= 0")
     if len(deposits) > MAX_BATCH:
         raise fastapi.HTTPException(status_code=413, detail=f"Over {MAX_BATCH} deposits in one request")
 
@@ -249,4 +281,12 @@ def submit(data: dict):
     answer = {"status": "ok", **counts}
     if issued:
         answer.update(upload_token=issued.token, expires=issued.expires.isoformat() + 'Z')
+    with deposits_orm.SessionFactory() as session:
+        if after is None:
+            answer['rev'] = session.scalar(sqlalchemy.select(sqlalchemy.func.max(deposits_orm.Deposit.rev))) or 0
+        else:
+            rev, page, more = changes(session, after)
+            answer.update(rev=rev, more=more, deposits=page)
+            if page:
+                logger.info(f'submit: CMDR {commander.name} downloads {len(page)} after rev {after}')
     return answer

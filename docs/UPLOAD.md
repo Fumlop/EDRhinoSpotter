@@ -22,6 +22,9 @@ EDMC > File > Settings > RhinoSpotter, under the separator:
 |---|---|
 | `Uploading N of M bookmarks` | nothing; the bar below shows progress |
 | `N bookmarks uploaded` | nothing |
+| `N team bookmarks received` | nothing; they are on the map and cards, spotter as commander |
+| `N bookmarks uploaded, M team bookmarks received` | nothing |
+| `Team bookmarks not saved - details in the EDMC log` | send the log to the plugin author |
 | `Set the upload server URL and access key in Settings` | enter both; nothing runs until then |
 | `Set the upload server URL in Settings` | enter the URL |
 | `Set the upload access key in Settings` | enter the key |
@@ -70,9 +73,23 @@ Key it belongs to; a change of either drops it. A 401 to a token: the plugin
 drops it and resends the same batch once with the Access Key. A server that
 sends no token gets the Access Key on every request.
 
+Team download (optional, 7.4.0): a 200 body with `"rev"` (int) tells the
+plugin the server has downloads. After its uploads, each check then sends
+`{"access_key", "deposits": [], "after": <rev>}` until `"more"` is false
+(50 POSTs at most) and stores the last `"rev"` in `upload_data.json`. The
+answer's `"deposits"` hold `system`, `body`, `material`, `location`,
+`latitude`, `longitude`, `planet_radius`, `rigs`, `density`, `amount`,
+`depleted`, `depleted_at`, `marked_at`, `spotted_by`. Unknown deposit: new
+bookmark, commander = `spotted_by` (`@Team` when missing or over 64 characters). Known one (same body + material within
+100 m): depleted set (never cleared), amount taken unless depleted, rigs =
+max. A deposit that fails the share-code checks (material, ranges) is skipped
+and counted in the log. Downloaded bookmarks are not uploaded back until
+edited here. No `"rev"`: no download requests. With nothing to upload and no
+`"rev"` seen yet, the plugin sends one empty batch per EDMC start to ask.
+
 | Answer | Plugin |
 |---|---|
-| 200 | marks the bookmarks sent; keeps `upload_token` / `expires` if the body has them |
+| 200 | marks the bookmarks sent; keeps `upload_token` / `expires`, downloads when `rev` is there |
 | 401 | "check Access Key" |
 | 502 | "server offline" |
 | 429, 503 | "server busy"; next check in 30 min |

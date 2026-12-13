@@ -35,6 +35,8 @@ Output: `report.txt`. No grabs. Needs the live db at
 - Settings OK waits for the next check (up to 5 min) before the first upload.
 - Everything in one POST: no progress to show.
 - One failed round (3 attempts) stops uploads until EDMC restarts.
+- Team download (7.4.0): a server without `rev` in its answer gets empty
+  download POSTs or `after` fields, or a download state is stored for it.
 - Upload token (7.4.0): a server without tokens gets no access key; a stored
   token sent to another URL or after the Access Key changed; an expired token
   sent (a 401 round trip each batch) or a naive `expires` raising TypeError;
@@ -89,7 +91,8 @@ Output: `report.txt`. No grabs. Needs the live db at
     changed: new key sent; expires `2000-01-01T00:00:00` (no offset): key sent
     first; token `5` in the file: key sent; token refused (401): same batch
     resent with the key; URL changed: key sent. Check 4: a server without
-    tokens gets the key on every POST and nothing is stored.
+    tokens gets the key on every POST and nothing is stored; a server without
+    `rev` gets no empty POST, no `after`, no download state.
 
 ## Not covered
 

@@ -30,6 +30,10 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
 - Upload token: not stored by the plugin, never used, not renewed before it
   expires, an expired one leaves the plugin stuck on 401, a disabled
   commander's token still accepted; token rows piling up per request; an old plugin (access key only) refused.
+- Download: pages lost or stopped early, a teammate's deposit duplicated next
+  to an own bookmark, downloads sent back as uploads, depleted not reaching the
+  spotter's PC, deposits without radius dropped, a replaced server db (rev
+  reset) never downloading again, a commander without bookmarks never asking.
 - Unknown keys in an entry (`heading`, `terrain`, `system_address`) refused.
 - `/health` missing or needing a key.
 - A flood from one key, huge batches or bodies exhaust the server (no limits).
@@ -93,3 +97,14 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     (access key only): 200 with a token in the answer; 1 token row per
     commander. Bob disabled: the plugin's stored token refused, then his key,
     panel says check the Access Key.
+18. Download (7.4.0): Erin's PC (own db with 1 Monazite bookmark, own
+    `upload_data.json`): one round uploads hers and pages every surface
+    deposit down (200 a page); harness entries in Painite refused and counted
+    in the log; spotter as commander; deposits without radius imported.
+    Second round: nothing sent back, no download, stored rev = server top.
+    Stored rev set to 10^9 (server db replaced): plugin downloads from 0, no
+    duplicates. Alice's pull adds only Erin's bookmark.
+    Frank (empty db, no bookmarks): one empty POST asks, every surface deposit down. Erin marks one of Alice's
+    depleted: server row depleted, spotter Alice; Alice's next round marks her
+    own bookmark depleted, no second one. `after` above the top rev: from 0;
+    `after` "5": 400; the answer is gzip.

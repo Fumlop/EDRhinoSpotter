@@ -5,10 +5,13 @@ Needs examples/deposits_server/.venv with requirements.txt installed, and the li
 Writes rs_e2etest/out/<timestamp>/report.txt, server.log, upload.log. Exit code 1 on a failure.
 """
 
+import collections
 import json
 import logging
 import math
 import os
+import pathlib
+import re
 import shutil
 import socket
 import sqlite3
@@ -58,6 +61,8 @@ sys.modules["config"] = types.SimpleNamespace(config=Config())
 
 import rs_api                                            # noqa: E402
 from rs_core import database                             # noqa: E402
+from rs_core import spotcard                             # noqa: E402
+from rs_core import spotmark                             # noqa: E402
 from rs_core import upload                               # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
@@ -266,7 +271,7 @@ def main():
 
     # 4. CLI commanders.
     keys = {}
-    for name in ("Alice", "Bob", "Carol", "Dave"):
+    for name in ("Alice", "Bob", "Carol", "Dave", "Erin", "Frank"):
         code, said = cli("add", name, env=env)
         keys[name] = said.strip().rsplit(": ", 1)[-1]
         check(f"4 add {name}: 32-hex key", code == 0 and len(keys[name]) == 32
@@ -520,6 +525,98 @@ def main():
           f"200 x {codes.count(200)}, 429 x {codes.count(429)}")
     r = requests.post(url, json={"access_key": "f" * 32, "deposits": []}, timeout=10)
     check("16 unknown key still 401 while Dave is limited", r.status_code == 401, str(r.status_code))
+
+    # 18. Download: Erin's PC (own db, own upload_data.json) gets the team's deposits; her depleted
+    # mark reaches Alice's PC; nothing downloaded is sent back.
+    alice_db, alice_data = database.PATH, upload.UPLOAD_DATA_FILEPATH
+    erin_dir = os.path.join(OUT, "erin")
+    os.makedirs(erin_dir)
+    database.PATH = os.path.join(erin_dir, "rhinospotter.db")
+    upload.UPLOAD_DATA_FILEPATH = pathlib.Path(erin_dir, "upload_data.json")
+    spotcard.save({"system": "E2E Erin", "planet_name": "E2E Erin 1", "commodity": "Monazite",
+                   "latitude": 3.0, "longitude": 4.0, "planet_radius": 2_000_000.0, "rigs": 2,
+                   "amount": "High", "density": "High", "location_index": 1,
+                   "marked_at": "2026-12-13T10:00:00+00:00", "commander": "Erin"})
+    mark = len(server_log())
+    status = plugin_upload(url, keys["Erin"])
+    all_rows = rows(db)
+    # The harness's own entries use Painite, not a surface material: the plugin refuses them (share.check).
+    server_rows = [r for r in all_rows if r["material"] in spotmark.MATERIALS]
+    erin = rs_api.bookmarks()
+    pages = server_log()[mark:].count("CMDR Erin downloads")
+    erin_log = open(os.path.join(OUT, "upload.log"), encoding="utf-8").read()
+    refused = sum(int(n) for n in re.findall(r"team download: (\d+) deposits skipped", erin_log))
+    check("18 Erin's first round: her 1 bookmark up, every surface deposit down, in pages of 200",
+          len(erin) == len(server_rows) and pages == -(-len(all_rows) // 200)
+          and status == f"1 bookmarks uploaded, {len(server_rows) - 1} team bookmarks received",
+          f"{len(erin)} local, {len(server_rows)} of {len(all_rows)} on the server, {pages} pages, {status}")
+    check("18 non-surface materials refused and counted in the log",
+          refused >= len(all_rows) - len(server_rows) > 0, f"{refused} logged, {len(all_rows) - len(server_rows)} on the server")
+    by_spotter = collections.Counter(b["commander"] for b in erin)
+    spotters = collections.Counter(r["spotter"] for r in server_rows)
+    check("18 each imported bookmark carries its spotter as commander", by_spotter == spotters,
+          f"{dict(by_spotter)} vs {dict(spotters)}")
+    no_radius = sum(1 for r in server_rows if r["radius"] is None)
+    check("18 deposits without planet radius imported too", no_radius > 0
+          and sum(1 for b in erin if b["planet_radius"] is None) == no_radius, str(no_radius))
+    mark = len(server_log())
+    status = plugin_upload(url, keys["Erin"], fresh=False, timeout=3)
+    part = server_log()[mark:]
+    def stored_rev():
+        return json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))["download"]["rev"]
+
+    top = max(r["rev"] for r in rows(db))
+    check("18 second round: nothing sent back, one empty download, stored rev = server's top",
+          "CMDR Erin downloads" not in part and "submit: new " not in part and "submit: changed " not in part
+          and len(rows(db)) == len(all_rows) and stored_rev() == top, f"{status!r}, rev {stored_rev()} vs {top}")
+    data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+    data["download"]["rev"] = 10 ** 9
+    upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
+    mark = len(server_log())
+    plugin_upload(url, keys["Erin"], fresh=False, timeout=5)
+    check("18 stored rev above the server's (server db replaced): plugin downloads from 0, no duplicates",
+          f"CMDR Erin downloads 200 after rev {10 ** 9}" in server_log()[mark:]
+          and len(rs_api.bookmarks()) == len(erin) and stored_rev() <= top,
+          f"{len(rs_api.bookmarks())} local, rev {stored_rev()}")
+    target = next(b for b in erin if b["commander"] == "Alice" and not b["depleted"] and b["planet_radius"])
+    set_bookmark(target["id"], amount="Depleted", depleted_at="2026-12-13T11:00:00+00:00")
+    status = plugin_upload(url, keys["Erin"], fresh=False)
+    stored = next(r for r in rows(db) if r["body"] == target["body"] and r["lat"] == target["latitude"]
+                  and r["lon"] == target["longitude"])
+    check("18 Erin marks one of Alice's deposits depleted: server row depleted, spotter still Alice",
+          status.startswith("1 bookmarks uploaded") and stored["depleted"] and stored["spotter"] == "Alice", status)
+    database.PATH, upload.UPLOAD_DATA_FILEPATH = alice_db, alice_data
+    alice_before = len(rs_api.bookmarks())
+    status = plugin_upload(url, keys["Alice"], fresh=False, timeout=3)
+    alice_after = rs_api.bookmarks()
+    check("18 Alice's pull adds only Erin's bookmark, no duplicates of her own",
+          len(alice_after) == alice_before + 1
+          and sum(1 for b in alice_after if b["commander"] == "Erin" and b["body"] == "E2E Erin 1") == 1,
+          f"{alice_before} -> {len(alice_after)}")
+    mine = [b for b in rs_api.bookmarks() if b["body"] == target["body"] and b["material"] == target["material"]
+            and b["latitude"] == target["latitude"] and b["longitude"] == target["longitude"]]
+    check("18 Alice's next round: her own bookmark depleted, no second one",
+          len(mine) == 1 and mine[0]["depleted"], f"{len(mine)} found, {status!r}")
+    r = requests.post(url, json={"access_key": keys["Erin"], "deposits": [], "after": 10 ** 9}, timeout=10)
+    body = r.json() if r.status_code == 200 else {}
+    check("18 after above the highest rev (server db replaced): starts from 0",
+          r.status_code == 200 and len(body.get("deposits", [])) == 200 and body.get("more") is True, r.text[:80])
+    r = requests.post(url, json={"access_key": keys["Erin"], "deposits": [], "after": "5"}, timeout=10)
+    check("18 after not an integer: 400", r.status_code == 400, str(r.status_code))
+    r = requests.post(url, json={"access_key": keys["Erin"], "deposits": [], "after": 0},
+                      headers={"Accept-Encoding": "gzip"}, timeout=10, stream=True)
+    frank_dir = os.path.join(OUT, "frank")
+    os.makedirs(frank_dir)
+    database.PATH = os.path.join(frank_dir, "rhinospotter.db")
+    upload.UPLOAD_DATA_FILEPATH = pathlib.Path(frank_dir, "upload_data.json")
+    status = plugin_upload(url, keys["Frank"], timeout=5)
+    frank = rs_api.bookmarks()
+    surface = sum(1 for r in rows(db) if r["material"] in spotmark.MATERIALS)
+    check("18 Frank without bookmarks: one empty POST asks, then every surface deposit down",
+          len(frank) == surface and status == f"{surface} team bookmarks received", f"{len(frank)} of {surface}, {status!r}")
+    database.PATH, upload.UPLOAD_DATA_FILEPATH = alice_db, alice_data
+    check("18 download answer gzip-compressed", r.headers.get("Content-Encoding") == "gzip",
+          str(r.headers.get("Content-Encoding")))
 
     with open(os.path.join(OUT, "server.log"), encoding="utf-8") as f:
         log = f.read()

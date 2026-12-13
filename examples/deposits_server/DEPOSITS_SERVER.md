@@ -4,6 +4,8 @@ A small server your team runs to collect RhinoSpotter bookmarks. There is no
 global server: each team runs its own. Python 3.13, FastAPI, Uvicorn,
 SQLAlchemy, SQLite. Tested on Windows 10 and 11.
 
+How a bookmark gets there and back: [flow.html](flow.html) (open in a browser).
+
 ## Setup
 
 1. In this folder: `python -m pip install -r requirements.txt`
@@ -69,13 +71,21 @@ key; that still works.
 - Fields and amount/density names the server does not know are ignored.
 - Run one Uvicorn worker (the default).
 
+## Team download
+
+Every stored change raises the deposit's `rev` (a counter on the server, not
+a clock). Each answer carries the highest `rev`; plugins from 7.4.0 then ask
+with `"after": <their last rev>` and get the changed deposits, 200 per
+answer, gzip-compressed. Nothing changed: one small request per commander
+per 30 min. Teammates' deposits show in the plugin with the spotter's name.
+
 Browse the data with [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 ## Endpoints
 
 | | |
 |---|---|
-| `POST /submit` | `{"access_key": "<key or upload token>", "deposits": [...]}` from the plugin. 200: `{"status": "ok", "new", "changed", "same", "skipped"}`, plus `upload_token` and `expires` when a new token is due. 401: key or token missing, unknown, expired or disabled. 400: no `deposits` list. 413, 429: limits above. |
+| `POST /submit` | `{"access_key": "<key or upload token>", "deposits": [...]}` from the plugin. 200: `{"status": "ok", "new", "changed", "same", "skipped", "rev"}`, plus `upload_token` and `expires` when a new token is due. With `"after": <rev>`: `rev`, `more`, `deposits` (changed after that rev, 200 at most). 400 also for `after` not an integer >= 0. 401: key or token missing, unknown, expired or disabled. 400: no `deposits` list. 413, 429: limits above. |
 | `GET /health` | `{"status": "ok"}`, no key needed |
 
 What the plugin sends: [docs/UPLOAD.md](../../docs/UPLOAD.md).

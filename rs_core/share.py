@@ -68,6 +68,13 @@ def decode(text):
         data = json.loads(raw.decode("utf-8"))
     except (ValueError, zlib.error, UnicodeDecodeError):
         return None
+    spot = check(data)
+    return None if spot is None else (found.group(0), spot)
+
+
+def check(data, required=REQUIRED):
+    """The FIELDS of dict `data` that are set, or None when one is out of type, range or choice,
+    or one of `required` is missing. Also used for team server downloads (rs_core/team.py)."""
     if not isinstance(data, dict):
         return None
     spot = {}
@@ -86,9 +93,9 @@ def decode(text):
         if key in CHOICES and value not in CHOICES[key]:
             return None
         spot[key] = value
-    if any(spot.get(key) in (None, "") for key in REQUIRED):
+    if any(spot.get(key) in (None, "") for key in required):
         return None
-    return found.group(0), spot
+    return spot
 
 
 def shareable(record):
