@@ -82,7 +82,7 @@ answer's `"deposits"` hold `system`, `system_address`, `body`, `material`, `loca
 `latitude`, `longitude`, `planet_radius`, `rigs`, `density`, `amount`,
 `depleted`, `depleted_at`, `marked_at`, `spotted_by`. Unknown deposit: new
 bookmark, commander = `spotted_by` (`@Team` when missing or over 64 characters). Known one (same body + material within
-100 m): depleted set (never cleared), amount taken unless depleted, rigs =
+100 m): depleted set; cleared when `mined_again_at` is newer than the local mark; amount taken unless depleted, rigs =
 max. A deposit that fails the share-code checks (material, ranges) is skipped
 and counted in the log. Downloaded bookmarks are not uploaded back until
 edited here. No `"rev"`: no download requests. With nothing to upload and no

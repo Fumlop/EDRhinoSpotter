@@ -132,6 +132,7 @@ class Deposit(Declarative_Base):
 
     depleted:               Mapped[bool] = mapped_column(Boolean, nullable=True)
     depleted_time:          Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    mined_again_time:       Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=True)   # first ton that took depleted off
     rigs:   				Mapped[int] = mapped_column(Integer, nullable=True)
 
     commander_id:           Mapped[int | None] = mapped_column(ForeignKey("commander.id", ondelete="RESTRICT"), nullable=True, index=True)
@@ -164,7 +165,8 @@ class UploadToken(Declarative_Base):
 # Columns added after the first release of this example: (table, column, SQL type). upgrade() adds them.
 ADDED_COLUMNS = (('deposit', 'planet_radius', 'FLOAT'),
                  ('deposit', 'rev', 'INTEGER'),
-                 ('deposit', 'system_address', 'INTEGER'))
+                 ('deposit', 'system_address', 'INTEGER'),
+                 ('deposit', 'mined_again_time', 'DATETIME'))
 
 LOOKUPS = ((Amount, ('Depleted', 'Low', 'Medium', 'High')),
            (Density, ('Low', 'Medium', 'High')),

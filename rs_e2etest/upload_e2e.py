@@ -88,6 +88,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             code = 307
         if self.path.endswith("/huge"):                  # 3 MB answer, over MAX_ANSWER
             body = b'{"pad": "' + b"x" * 3_000_000 + b'"}'
+        if self.path.endswith("/again"):                 # E2E Evil 1 mined again by a teammate at AGAIN_AT
+            spot = {"system": "E2E Evil", "body": "E2E Evil 1", "material": "Monazite", "location": 1,
+                    "latitude": 1.0, "longitude": 2.0, "planet_radius": 2e6, "rigs": 2, "density": "High",
+                    "amount": None, "depleted": False, "depleted_at": None, "mined_again_at": AGAIN_AT[0],
+                    "marked_at": "2026-12-13T10:00:00Z", "spotted_by": "Mallory"}
+            body = json.dumps({"rev": 2, "more": False, "deposits": [spot]}).encode()
         if self.path.endswith("/evil"):                  # download with a folder-step name and a bad spotter
             spot = {"system": "E2E Evil", "body": "E2E Evil 1", "material": "Monazite", "location": 1,
                     "latitude": 1.0, "longitude": 2.0, "planet_radius": 2e6, "rigs": 2, "density": "High",
@@ -105,6 +111,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+AGAIN_AT = [None]          # mined_again_at the /again download sends
 
 
 def deposits():
@@ -447,7 +456,7 @@ try:
                   for b in marks),
           f"{len(sent)} sent, {len(with_address)} of {len(marks)} with an address")
     data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
-    old_fields = [f for f in upload.BOOKMARK_CHECKSUM_FIELDS if f != "system_address"]
+    old_fields = [f for f in upload.BOOKMARK_CHECKSUM_FIELDS if f not in ("system_address", "mined_again_at")]
     helper = upload.UploadCore.__new__(upload.UploadCore)
     old_sums = {}
     for b in marks:
@@ -459,7 +468,7 @@ try:
     upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
     again = one_round()
     after = one_round()
-    check("25 upload_data.json from 7.x (checksums without system_address): all re-sent once, then none",
+    check("25 upload_data.json from 7.x (checksums without system_address, mined_again_at): all re-sent once, then none",
           len(again) == len(marks) and after == [], f"{len(again)} re-sent of {len(marks)}, then {len(after)}")
     address = with_address[0]["system_address"]
     picked = rs_api.bookmarks(system_address=address)
@@ -492,6 +501,49 @@ try:
     check("24 download: '..' system and a bidi-override body refused, the valid one in, bad spotter -> @Team",
           len(rs_api.bookmarks()) == before + 1 and len(evil) == 1 and evil[0]["commander"] == "@Team",
           str([(b["system"], b["body"], b["commander"]) for b in evil]))
+    config.set(upload.UPLOAD_URL_KEY, URL)
+
+    # 26. Mined again: a ton 14 d+ after the Depleted mark takes it off, upload sends mined_again_at;
+    #     a team download with a newer mined_again_at takes the local mark off.
+    from rs_core import cards, yields                    # noqa: E402
+    now = datetime.datetime.now(datetime.timezone.utc)
+    target = next(b for b in rs_api.bookmarks() if b["system"] and b["material"] and not b["depleted"])
+    row = next(r for r in cards.for_system(target["system"]) if r["id"] == target["id"])
+    cards.set_depleted(row, True, when=(now - datetime.timedelta(days=20)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    with database.connect() as conn:
+        data = json.loads(conn.execute("SELECT data FROM bookmarks WHERE id = ?", (target["id"],)).fetchone()[0])
+        yields.add(data, {target["material"]: 1})
+        database.write_bookmark(conn, data, target["id"])
+    database.changed()
+    after_ton = next(b for b in rs_api.bookmarks() if b["id"] == target["id"])
+    posts.clear()
+    core = upload.UploadCore()
+    core.update(True)
+    wait_for(lambda: core.status_msg.endswith("uploaded"), 5.0)
+    core.stop()
+    sent = [d for d in deposits() if d["id"] == target["id"]]
+    check("26 a ton 20 d after the Depleted mark: active again, mined_again_at set and uploaded",
+          not after_ton["depleted"] and after_ton["mined_again_at"] and sent
+          and sent[0]["mined_again_at"] == after_ton["mined_again_at"] and sent[0]["depleted"] is False,
+          f"{after_ton['depleted']}, {after_ton['mined_again_at']}, {len(sent)} sent")
+    evil = next(b for b in rs_api.bookmarks() if b["body"] == "E2E Evil 1")
+    evil_row = next(r for r in cards.for_system("E2E Evil") if r["id"] == evil["id"])
+    cards.set_depleted(evil_row, True, when=(now - datetime.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    for label, when, active in (("older than the mark: stays depleted", now - datetime.timedelta(days=5), False),
+                                ("newer than the mark: active again", now - datetime.timedelta(days=1), True)):
+        AGAIN_AT[0] = when.strftime("%Y-%m-%dT%H:%M:%SZ")
+        config.set(upload.UPLOAD_URL_KEY, URL + "/again")
+        data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+        data["download_rev"] = 0
+        upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
+        core = upload.UploadCore()
+        core.update(True)
+        wait_for(lambda: "received" in core.status_msg or core.status_msg.endswith("uploaded"), 5.0)
+        time.sleep(0.3)
+        core.stop()
+        got = next(b for b in rs_api.bookmarks() if b["body"] == "E2E Evil 1")
+        check(f"26 team download, mined_again_at {label}", got["depleted"] is (not active)
+              and (got["mined_again_at"] is not None) is active, f"{got['depleted']}, {got['mined_again_at']}")
     config.set(upload.UPLOAD_URL_KEY, URL)
 
     # 8. _on_ui without an upload core

@@ -58,6 +58,7 @@ BOOKMARK_CHECKSUM_FIELDS = [
     'amount',
     'depleted',
     'depleted_at',
+    'mined_again_at',           # 8.0.0: added with system_address
     'marked_at',
 ]
 

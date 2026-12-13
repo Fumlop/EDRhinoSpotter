@@ -53,6 +53,7 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 | `amount`, `density` | str / None | HUD reading at marking |
 | `depleted` | bool | `depleted_at` is set |
 | `depleted_at` | str / None | ISO 8601; cleared automatically 40 days later (assumed return time) |
+| `mined_again_at` | str / None | ISO 8601; the first ton mined 14 days or more after a Depleted mark, which took the mark off |
 | `marked_at` | str | ISO 8601 |
 | `updated_at` | str / None | ISO 8601; last Edit or re-mark on the card. Tons mined, Mark depleted and the automatic lift leave it unchanged. `None`: never edited |
 | `commander` | str | |

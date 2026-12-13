@@ -148,10 +148,11 @@ def clean_entry(entry):
             return None, f'{field} not a string'
     try:
         depleted_at, marked_at = _time(entry['depleted_at']), _time(entry['marked_at'])
+        mined_again_at = _time(entry.get('mined_again_at'))
     except (ValueError, OverflowError) as exc:
         return None, f'bad date: {exc}'
     latest = _utc(datetime.datetime.now(datetime.timezone.utc)) + datetime.timedelta(days=1)
-    for moment in (depleted_at, marked_at):
+    for moment in (depleted_at, marked_at, mined_again_at):
         if moment is not None and not EARLIEST <= moment <= latest:
             return None, 'date before 2014-12-16 or in the future'
     return {'system': entry['system'].strip(), 'body': entry['body'].strip(),
@@ -159,7 +160,7 @@ def clean_entry(entry):
             'rigs': entry['rigs'], 'latitude': float(entry['latitude']),
             'longitude': float(entry['longitude']), 'planet_radius': radius, 'system_address': address,
             'amount': entry['amount'], 'density': entry['density'],
-            'depleted': entry['depleted'], 'depleted_at': depleted_at,
+            'depleted': entry['depleted'], 'depleted_at': depleted_at, 'mined_again_at': mined_again_at,
             'marked_at': marked_at}, ''
 
 
@@ -167,7 +168,7 @@ def _state(deposit):
     """The stored values whose change raises rev."""
     return (deposit.system_id, deposit.location, deposit.latitude, deposit.longitude,
             deposit.planet_radius, deposit.system_address, deposit.rigs, deposit.density_id, deposit.amount_id,
-            deposit.depleted, deposit.depleted_time, deposit.marked_time)
+            deposit.depleted, deposit.depleted_time, deposit.mined_again_time, deposit.marked_time)
 
 
 def _iso(moment):
@@ -191,7 +192,8 @@ def changes(session, after):
             'system_address': d.system_address,
             'rigs': d.rigs, 'density': d.density.name if d.density else None,
             'amount': d.amount.name if d.amount else None, 'depleted': bool(d.depleted),
-            'depleted_at': _iso(d.depleted_time), 'marked_at': _iso(d.marked_time),
+            'depleted_at': _iso(d.depleted_time), 'mined_again_at': _iso(d.mined_again_time),
+            'marked_at': _iso(d.marked_time),
             'spotted_by': d.commander.name if d.commander else None, 'rev': d.rev} for d in rows]
     last = rows[-1].rev if rows else after
     return last, out, last < top
@@ -201,7 +203,8 @@ def store(session, commander, fields, now):
     """Insert or update the one row for this deposit. Returns 'new', 'changed' or 'same'.
 
     The spotter (first uploader) may change location, rigs, density, marked_at, planet_radius.
-    Anyone: amount, a depleted mark, a missing planet_radius or system_address. depleted is set by an upload, never cleared.
+    Anyone: amount, a depleted mark, a missing planet_radius or system_address. depleted is cleared only by
+    `mined_again_at` newer than the mark; a depleted mark not newer than `mined_again_time` is ignored.
     """
     body = deposits_util.get_or_add(session, deposits_orm.Body, fields['body'])
     material = deposits_util.get_or_add(session, deposits_orm.Material, fields['material'])
@@ -229,7 +232,15 @@ def store(session, commander, fields, now):
     if fields['system_address'] is not None and deposit.system_address is None:
         deposit.system_address = fields['system_address']
     deposit.amount = deposits_util.lookup(session, deposits_orm.Amount, fields['amount']) or deposit.amount
-    if fields['depleted'] and not deposit.depleted:
+    again = fields['mined_again_at']
+    if (not fields['depleted'] and again and deposit.depleted
+            and (deposit.depleted_time is None or again > deposit.depleted_time)):
+        # Mined after the Depleted mark (plugin: a ton REGEN_DAYS+ after it): active again, from anyone.
+        deposit.depleted, deposit.depleted_time, deposit.mined_again_time = False, None, again
+        if deposit.amount is not None and deposit.amount.name == 'Depleted':
+            deposit.amount = None
+    elif (fields['depleted'] and not deposit.depleted
+            and (deposit.mined_again_time is None or (fields['depleted_at'] or now) > deposit.mined_again_time)):
         deposit.depleted = True
         deposit.depleted_time = fields['depleted_at'] or now
     elif created:

@@ -31,7 +31,7 @@
       <path d="M 1030 114 L 1030 140 L 135 140 L 135 118" stroke-dasharray="5 4" marker-end="url(#d)"/>
     </g>
     <text x="580" y="158" text-anchor="middle" font-size="12" opacity="0.8">while "more" is true</text>
-    <text x="20" y="190" font-size="12"><tspan font-weight="600">Known deposit</tspan> (same body + material within 100 m): depleted is set, never cleared; amount taken unless depleted; rigs = the higher one; a missing system_address filled.</text>
+    <text x="20" y="190" font-size="12"><tspan font-weight="600">Known deposit</tspan> (same body + material within 100 m): depleted set, cleared by a newer mined_again_at; amount taken unless depleted; rigs = the higher one; a missing system_address filled.</text>
     <text x="20" y="212" font-size="12"><tspan font-weight="600">Server without rev:</tspan> no download request. Downloaded bookmarks go back up only after an edit here.</text>
   </g>
 </svg>

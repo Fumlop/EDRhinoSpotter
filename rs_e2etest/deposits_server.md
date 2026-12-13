@@ -135,3 +135,8 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     address sent later fills a stored row, raises rev and comes down in the
     download. 2^63 stores the entry without an address. The db upgraded in
     step 2 has the column.
+23. Mined again (8.0.0): Gina's deposit depleted 12-01; Frank (not the
+    spotter) sends depleted false with mined_again_at 12-05: active, the
+    download carries it. Gina's old 12-01 mark again: stays active. A new mark
+    12-10, then depleted false without mined_again_at or with 12-08: stays
+    depleted.

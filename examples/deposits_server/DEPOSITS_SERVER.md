@@ -101,8 +101,10 @@ then copy `backups\` to another drive or a cloud folder.
   A missing `system_address` is filled by the first upload that has one.
 - The first commander to upload a deposit is its spotter. Only the spotter's
   uploads change rigs, density and location number; the position never moves.
-- Any commander can set the amount and mark a deposit depleted. An upload
-  never clears a depleted mark.
+- Any commander can set the amount and mark a deposit depleted. Any commander
+  who mines it again clears the mark: the plugin sends `mined_again_at` (first
+  ton 14 days or more after the Depleted mark) and the server takes the mark
+  off when that is newer than it. An older Depleted mark sent again is ignored.
 - Refused per entry: a material that is not a surface material, a date before
   2014-12-16 or after tomorrow, numbers out of range, names over 64 characters
   or with control characters.

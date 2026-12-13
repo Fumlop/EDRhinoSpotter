@@ -735,6 +735,35 @@ def main():
           f"{huge.text[:80]} {huge_addr}")
     check("22 upgraded pre-8.0.0 db has the system_address column", "system_address" in cols, str(sorted(cols)))
 
+    # 23. Mined again: mined_again_at newer than the Depleted mark clears it, from any commander.
+    def frank(*entries, **extra):
+        return requests.post(url, json={"access_key": keys["Frank"], "deposits": list(entries), **extra}, timeout=10)
+
+    def again_state():
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        got = conn.execute("SELECT d.depleted, d.depleted_time, d.mined_again_time FROM deposit d "
+                           "JOIN body b ON b.id = d.body_id WHERE b.name = 'E2E Again'").fetchall()
+        conn.close()
+        return got
+
+    spot = dict(depleted=True, depleted_at="2026-12-01T10:00:00Z")
+    gina(entry("E2E Again", 5.0, 9.0, **spot))
+    top = gina().json()["rev"]
+    r1 = frank(entry("E2E Again", 5.0, 9.0, depleted=False, mined_again_at="2026-12-05T10:00:00Z"))
+    s1 = again_state()
+    page = [d for d in gina(after=top).json().get("deposits", []) if d["body"] == "E2E Again"]
+    check("23 another commander's mined_again_at after the mark: active again, sent in the download",
+          r1.json().get("changed") == 1 and s1 and not s1[0][0] and s1[0][2]
+          and page and page[0]["depleted"] is False and page[0]["mined_again_at"] == "2026-12-05T10:00:00Z",
+          f"{r1.text[:60]} {s1} {page[:1]}")
+    gina(entry("E2E Again", 5.0, 9.0, **spot))
+    check("23 the old Depleted mark sent again (12-01, before 12-05): stays active", not again_state()[0][0], str(again_state()))
+    gina(entry("E2E Again", 5.0, 9.0, depleted=True, depleted_at="2026-12-10T10:00:00Z"))
+    frank(entry("E2E Again", 5.0, 9.0, depleted=False))
+    frank(entry("E2E Again", 5.0, 9.0, depleted=False, mined_again_at="2026-12-08T10:00:00Z"))
+    check("23 new mark 12-10; depleted false without mined_again_at, or with 12-08: stays depleted",
+          bool(again_state()[0][0]), str(again_state()))
+
     # 20. Fuzz: 110 requests with mutated entries (Frank's key), 100 junk bodies before the key check.
     rng = random.Random(20261213)
     junk_values = [None, True, -1, 0, 2 ** 70, -1e308, 1e308, "", " ", "..", "x" * 5000, "\u202e\x00\n",

@@ -109,3 +109,7 @@ Output: `report.txt`. No grabs. Needs the live db at
     equal to rs_api's; an upload_data.json with pre-8.0.0 checksums (without
     system_address) re-sends every bookmark once, the next round none;
     `rs_api.bookmarks(system_address=X)` returns exactly the bookmarks of X.
+26. Mined again (8.0.0): a ton 20 d after the Depleted mark (yields.add)
+    takes the mark off; rs_api `mined_again_at` is set and the upload sends
+    it with depleted false. A team download with `mined_again_at` older than
+    the local mark leaves it depleted; a newer one takes the mark off.

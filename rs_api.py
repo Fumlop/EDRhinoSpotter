@@ -139,11 +139,19 @@ def _bookmark(id, record):
         "density": record.get("density"),
         "depleted": bool(record.get("depleted_at")),
         "depleted_at": record.get("depleted_at"),
+        "mined_again_at": _mined_again(record),
         "marked_at": record.get("marked_at"),
         "updated_at": record.get("updated_at"),
         "commander": record.get("commander"),
         "id": id,
     }
+
+
+def _mined_again(record):
+    """regrown_at of the newest Depleted mark taken off by a ton mined there (yields.add), or None."""
+    taken = [entry.get("regrown_at") for entry in record.get("regrown") or []
+             if isinstance(entry, dict) and entry.get("by") == "ton" and isinstance(entry.get("regrown_at"), str)]
+    return max(taken) if taken else None
 
 
 def _record(data):

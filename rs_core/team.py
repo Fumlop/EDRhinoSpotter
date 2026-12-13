@@ -6,7 +6,7 @@ No tkinter.
 import sqlite3
 from datetime import datetime, timezone
 
-from rs_core import cards, database, share
+from rs_core import cards, database, share, yields
 from rs_core.logging import logger
 
 # Server name -> local record key.
@@ -53,8 +53,8 @@ def _match(spot, records):
 def apply(deposits, db=None):
     """Write server deposits into the bookmarks. Returns (set of ids written, new count, skipped count).
 
-    Unknown deposit: new bookmark, `commander` = its `spotted_by`. Known one: depleted is set
-    (never cleared), amount taken from the server unless depleted, rigs = max(local, server), a missing system_address filled;
+    Unknown deposit: new bookmark, `commander` = its `spotted_by`. Known one: depleted is set; cleared
+    only when the server sends `mined_again_at` newer than the local mark, amount taken from the server unless depleted, rigs = max(local, server), a missing system_address filled;
     nothing else changes.
     One connection and commit for the call; each system's bookmarks read once.
     Raises sqlite3.Error / OSError when a write fails (nothing of the call is kept).
@@ -98,6 +98,11 @@ def _write(conn, deposit, spot, records):
         records.append({**spot, "id": id})
         return id, 1
     changed = {}
+    again = _time(deposit.get("mined_again_at"))
+    if (deposit.get("depleted") is False and again and record.get("depleted_at")
+            and _time(record["depleted_at"]) and again > _time(record["depleted_at"])):
+        yields.take_off(record, record["depleted_at"], again, by="ton")      # mined there by a teammate
+        changed["amount"] = record.get("amount")
     if depleted_at and not record.get("depleted_at"):
         changed["depleted_at"] = depleted_at
     depleted = record.get("depleted_at") or changed.get("depleted_at")
