@@ -21,6 +21,8 @@ plan/
 
 # Instructions for Claude Code, not part of the plugin.
 CLAUDE.md
+PERMISSIONS.md
+.claude/
 rs_e2etest/out/
 
 # Standalone installer build output.
