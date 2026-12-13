@@ -27,6 +27,6 @@
     <text x="88" y="52" font-size="12"><tspan font-weight="600">first upload</tspan> sends the access key, the 200 answer brings token 1</text>
     <text x="948" y="196" font-size="12">expired: key once, token 2</text>
     <text x="20" y="196" font-size="12"><tspan font-weight="600">Token expired or refused (401):</tspan> the plugin sends the same batch again with the access key.</text>
-    <text x="20" y="220" font-size="12"><tspan font-weight="600">Server without tokens:</tspan> the plugin sends the access key every time, as before 8.0.0.  <tspan font-weight="600">disable:</tspan> key and all tokens refused.</text>
+    <text x="20" y="220" font-size="12"><tspan font-weight="600">Server before 8.0.0</tspan> (access key only, no upload tokens): the plugin sends the access key every time. A key is always needed.  <tspan font-weight="600">disable:</tspan> key and all tokens refused.</text>
   </g>
 </svg>
