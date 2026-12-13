@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="230" viewBox="0 0 1140 230" role="img" aria-label="Team download: after its uploads the plugin posts an empty batch with after set to its last rev; the server answers with up to 200 deposits changed since then; the plugin adds new ones as bookmarks with the spotter's name, updates known ones, stores the rev and asks again while more is true.">
+  <style>
+    svg { color: #1f2937; --bg: #ffffff; --page: #ffffff; --lane: #f3f4f6; --accent: #2563eb; --ok: #059669; --bad: #dc2626; }
+    @media (prefers-color-scheme: dark) { svg { color: #e5e7eb; --bg: #0d1117; --page: #0d1117; --lane: #1a1d24; --accent: #60a5fa; --ok: #34d399; --bad: #f87171; } }
+  </style>
+  <rect width="100%" height="100%" rx="10" style="fill: var(--page)"/>
+  <defs>
+    <marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, Segoe UI, sans-serif" font-size="13" fill="currentColor">
+    <text x="20" y="26" font-size="12" font-weight="600" letter-spacing="1.5" opacity="0.6">TEAM DOWNLOAD, AFTER THE UPLOADS</text>
+    <g fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="20" y="50" width="230" height="64" rx="8"/>
+      <rect x="320" y="50" width="230" height="64" rx="8"/>
+      <rect x="620" y="50" width="250" height="64" rx="8"/>
+      <rect x="940" y="50" width="180" height="64" rx="8"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="135" y="76" font-weight="600">9 ask for changes</text><text x="135" y="96">deposits: [ ], after: last rev</text>
+      <text x="435" y="76" font-weight="600">10 rev &gt; after</text><text x="435" y="96">200 per answer, gzip</text>
+      <text x="745" y="76" font-weight="600" style="fill: var(--accent)">11 into the bookmarks</text><text x="745" y="96">new: spotter as commander</text>
+      <text x="1030" y="76" font-weight="600" style="fill: var(--ok)">12 store rev</text><text x="1030" y="96">more? ask again</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.3" fill="none">
+      <line x1="250" y1="82" x2="316" y2="82" marker-end="url(#d)"/>
+      <line x1="550" y1="82" x2="616" y2="82" marker-end="url(#d)"/>
+      <line x1="870" y1="82" x2="936" y2="82" marker-end="url(#d)"/>
+      <path d="M 1030 114 L 1030 140 L 135 140 L 135 118" stroke-dasharray="5 4" marker-end="url(#d)"/>
+    </g>
+    <text x="580" y="158" text-anchor="middle" font-size="12" opacity="0.8">while "more" is true</text>
+    <text x="20" y="190" font-size="12"><tspan font-weight="600">Known deposit</tspan> (same body + material within 100 m): depleted is set, never cleared; amount taken unless depleted; rigs = the higher one; a missing system_address filled.</text>
+    <text x="20" y="212" font-size="12"><tspan font-weight="600">Server without rev:</tspan> no download request. Downloaded bookmarks go back up only after an edit here.</text>
+  </g>
+</svg>

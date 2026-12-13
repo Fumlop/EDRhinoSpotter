@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="620" viewBox="0 0 1180 620" role="img" aria-label="Swimlanes for admin, commander's PC, https proxy, deposits server and SQLite. The admin adds a commander, the commander enters the key, the plugin posts bookmarks through the proxy, the server checks and stores them and answers.">
+  <style>
+    svg { color: #1f2937; --bg: #ffffff; --page: #ffffff; --lane: #f3f4f6; --accent: #2563eb; --ok: #059669; --bad: #dc2626; }
+    @media (prefers-color-scheme: dark) { svg { color: #e5e7eb; --bg: #0d1117; --page: #0d1117; --lane: #1a1d24; --accent: #60a5fa; --ok: #34d399; --bad: #f87171; } }
+  </style>
+  <rect width="100%" height="100%" rx="10" style="fill: var(--page)"/>
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, Segoe UI, sans-serif" font-size="13" fill="currentColor">
+    <!-- lanes: y 20, 130, 240, 350, 460; height 104 -->
+    <g style="fill: var(--lane)">
+      <rect x="0" y="20" width="1180" height="104" rx="8"/>
+      <rect x="0" y="130" width="1180" height="104" rx="8"/>
+      <rect x="0" y="240" width="1180" height="104" rx="8"/>
+      <rect x="0" y="350" width="1180" height="104" rx="8"/>
+      <rect x="0" y="460" width="1180" height="104" rx="8"/>
+    </g>
+    <g font-weight="600" font-size="13">
+      <text x="18" y="66">Admin</text><text x="18" y="84" font-weight="400" font-size="11" opacity="0.7">server machine</text>
+      <text x="18" y="176">Commander's PC</text><text x="18" y="194" font-weight="400" font-size="11" opacity="0.7">EDMC + RhinoSpotter</text>
+      <text x="18" y="286">https proxy</text><text x="18" y="304" font-weight="400" font-size="11" opacity="0.7">e.g. Cloudflare</text>
+      <text x="18" y="396">Deposits server</text><text x="18" y="414" font-weight="400" font-size="11" opacity="0.7">uvicorn + FastAPI</text>
+      <text x="18" y="506">SQLite</text><text x="18" y="524" font-weight="400" font-size="11" opacity="0.7">ed_deposits.db</text>
+    </g>
+    <line x1="400" y1="10" x2="400" y2="574" stroke="currentColor" stroke-opacity="0.25" stroke-dasharray="4 4"/>
+    <text x="270" y="600" text-anchor="middle" font-size="12" opacity="0.7">once per commander</text>
+    <text x="790" y="600" text-anchor="middle" font-size="12" opacity="0.7">every 30 min while the plugin runs</text>
+
+    <!-- step boxes -->
+    <g stroke="currentColor" stroke-width="1.3" style="fill: var(--bg)">
+      <rect x="150" y="44" width="150" height="56" rx="8"/>
+      <rect x="150" y="482" width="150" height="56" rx="8"/>
+      <rect x="250" y="154" width="130" height="56" rx="8"/>
+      <rect x="430" y="154" width="150" height="56" rx="8"/>
+      <rect x="430" y="264" width="150" height="56" rx="8"/>
+      <rect x="610" y="374" width="160" height="56" rx="8"/>
+      <rect x="800" y="374" width="160" height="56" rx="8"/>
+      <rect x="800" y="482" width="160" height="56" rx="8"/>
+      <rect x="990" y="154" width="170" height="56" rx="8"/>
+    </g>
+    <g stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 4" style="fill: var(--bg)">
+      <rect x="610" y="44" width="180" height="56" rx="8"/>
+      <rect x="610" y="482" width="160" height="56" rx="8"/>
+    </g>
+    <g font-size="12" text-anchor="middle">
+      <text x="225" y="68" font-weight="600">1 add commander</text>
+      <text x="225" y="86" font-family="Consolas, monospace" font-size="11">deposits_cli.py add</text>
+      <text x="225" y="506" font-weight="600">commander row</text>
+      <text x="225" y="524">name, key, active</text>
+      <text x="315" y="178" font-weight="600">2 enter key</text>
+      <text x="315" y="196">Settings tab</text>
+      <text x="505" y="178" font-weight="600">3 send batch</text>
+      <text x="505" y="196">50 + upload token</text>
+      <text x="505" y="288" font-weight="600">4 forward</text>
+      <text x="505" y="306">DDoS shield, TLS</text>
+      <text x="690" y="398" font-weight="600">5 check request</text>
+      <text x="690" y="416">size, key, rate</text>
+      <text x="880" y="398" font-weight="600">6 each entry</text>
+      <text x="880" y="416">plausible, 100 m match</text>
+      <text x="880" y="506" font-weight="600" style="fill: var(--accent)">7 one row / deposit</text>
+      <text x="880" y="524">insert or update, rev+1</text>
+      <text x="700" y="68" font-weight="600">cron, nightly</text>
+      <text x="700" y="86">copy backups/ off the machine</text>
+      <text x="690" y="506" font-weight="600">backups/</text>
+      <text x="690" y="524">start + every 24 h, 14 kept</text>
+      <text x="1075" y="178" font-weight="600" style="fill: var(--ok)">8 marked sent</text>
+      <text x="1075" y="196">keeps token + rev</text>
+    </g>
+
+    <!-- arrows -->
+    <g stroke="currentColor" stroke-width="1.5" fill="none">
+      <line x1="190" y1="100" x2="190" y2="478" marker-end="url(#b)" stroke-dasharray="4 4"/>
+      <line x1="280" y1="100" x2="280" y2="150" marker-end="url(#b)" stroke-dasharray="4 4"/>
+      <line x1="505" y1="210" x2="505" y2="260" marker-end="url(#b)"/>
+      <path d="M 580 292 L 690 292 L 690 370" marker-end="url(#b)"/>
+      <line x1="770" y1="402" x2="796" y2="402" marker-end="url(#b)"/>
+      <line x1="880" y1="430" x2="880" y2="478" marker-end="url(#b)"/>
+      <path d="M 960 510 L 1075 510 L 1075 214" style="stroke: var(--ok)" marker-end="url(#b)"/>
+    </g>
+    <g font-size="11">
+      <text x="288" y="128">key via DM</text>
+      <text x="512" y="240">POST /submit</text>
+      <text x="596" y="284">:9000</text>
+      <text x="1083" y="380" style="fill: var(--ok)">200 + counts</text><text x="1083" y="394" style="fill: var(--ok)">+ token, rev</text>
+      <text x="197" y="472" opacity="0.7">stores key</text>
+    </g>
+    <!-- refusals -->
+    <g font-size="11" style="fill: var(--bad)">
+      <text x="612" y="446">413 too big · 401 key / token</text>
+      <text x="612" y="461">429 too many / min</text>
+      <text x="968" y="398">bad entry:</text>
+      <text x="968" y="413">skipped</text>
+      <text x="968" y="452">over 250 fresh</text>
+      <text x="968" y="467">new / 24 h: 429</text>
+    </g>
+  </g>
+</svg>

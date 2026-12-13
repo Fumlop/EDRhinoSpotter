@@ -4,7 +4,17 @@ A small server your team runs to collect RhinoSpotter bookmarks. There is no
 global server: each team runs its own. Python 3.13, FastAPI, Uvicorn,
 SQLAlchemy, SQLite. Tested on Windows 10 and 11.
 
-How a bookmark gets there and back: [flow.html](flow.html) (open in a browser).
+How a bookmark gets there and back:
+
+![Upload: who does what](flow_upload.svg)
+
+![Team download](flow_download.svg)
+
+![Access key and upload token](flow_token.svg)
+
+Plausible: surface material, dates 2014-12-16 to tomorrow, numbers in range,
+names up to 64 characters. Dashed boxes: setup and backups. Red: answers that
+stop a request or an entry. All three on one page: [flow.html](flow.html).
 
 ## Setup
 
