@@ -124,7 +124,8 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     100 junk bodies (invalid JSON, wrong shapes, random bytes). No 500, the
     server answers `/health`, no new ERROR line in its log.
 21. Plausibility (8.0.0): Painite (not a surface material), a 2010 date, a
-    2030 depleted date: skipped with the reason. Server start writes a backup
+    2030 depleted date: skipped with the reason. Times without offset are UTC:
+    +20 h kept, +30 h skipped; +30 h local written with +14:00 (+16 h UTC) kept. Server start writes a backup
     to `backups/`; `cli backup` x15 keeps the newest 14, each a readable db.
     250 fresh deposits of Frank's in 24 h (inserted by the harness): his next
     fresh new one 429; a new one marked 12 days ago (backlog) 200, new 1, nothing stored, the log names it; a resend of one of his known

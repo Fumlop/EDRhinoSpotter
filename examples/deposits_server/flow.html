@@ -21,7 +21,7 @@
 <p class="lead">One lane per party. Read left to right: setup once, then every upload and download.</p>
 <figure>
 <img src="flow_upload.svg" alt="Swimlanes for admin, commander's PC, https proxy, deposits server and SQLite. The admin adds a commander, the commander enters the key, the plugin posts bookmarks through the proxy, the server checks and stores them and answers." style="width:100%;height:auto">
-<figcaption>Dashed: setup and backups. Solid: the automatic upload. Red: answers that stop a request or an entry. Plausible: surface material, dates 2014-12-16 to tomorrow, numbers in range, names up to 64 characters; same body name with another system_address is another deposit.</figcaption>
+<figcaption>Dashed: setup and backups. Solid: the automatic upload. Red: answers that stop a request or an entry. Plausible: surface material, dates 2014-12-16 to 24 h ahead (UTC), numbers in range, names up to 64 characters; same body name with another system_address is another deposit.</figcaption>
 </figure>
 <figure>
 <img src="flow_download.svg" alt="Team download: after its uploads the plugin posts an empty batch with after set to its last rev; the server answers with up to 200 deposits changed since then; the plugin adds new ones as bookmarks with the spotter's name, updates known ones, stores the rev and asks again while more is true." style="width:100%;height:auto">

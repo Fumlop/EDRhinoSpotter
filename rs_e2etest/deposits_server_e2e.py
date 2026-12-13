@@ -676,7 +676,14 @@ def main():
     part = server_log()[mark:]
     check("21 Painite, a 2010 date, a 2030 date: skipped with the reason",
           r.status_code == 200 and r.json().get("skipped") == 3 and "material not a surface material" in part
-          and part.count("before 2014-12-16 or in the future") >= 2, r.text[:100])
+          and part.count("before 2014-12-16 or over 24 h ahead (UTC)") >= 2, r.text[:100])
+    soon = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=20)).strftime("%Y-%m-%dT%H:%M:%S")
+    late = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%S")
+    r = requests.post(url, json={"access_key": keys["Erin"], "deposits": [
+        entry("E2E Naive soon", 9.0, 4.0, marked_at=soon), entry("E2E Naive late", 9.0, 5.0, marked_at=late),
+        entry("E2E Offset", 9.0, 6.0, marked_at=late[:19] + "+14:00")]}, timeout=10)
+    check("21 no offset = UTC: +20 h kept, +30 h skipped; +30 h written as +14:00 (= +16 h UTC) kept",
+          r.status_code == 200 and r.json().get("new") == 2 and r.json().get("skipped") == 1, r.text[:120])
     made = sorted(os.listdir(backup_dir))
     check("21 server start made a backup in backups/", len(made) >= 2 and "backup: " in server_log(), str(made[-1:]))
     for _ in range(15):

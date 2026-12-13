@@ -12,7 +12,7 @@ How a bookmark gets there and back:
 
 ![Access key and upload token](flow_token.svg)
 
-Plausible: surface material, dates 2014-12-16 to tomorrow, numbers in range,
+Plausible: surface material, dates from 2014-12-16 to 24 h ahead of the server clock (UTC), numbers in range,
 names up to 64 characters. Dashed boxes: setup and backups. Red: answers that
 stop a request or an entry. All three on one page: [flow.html](flow.html).
 
@@ -116,7 +116,8 @@ then copy `backups\` to another drive or a cloud folder.
   ton 14 days or more after the Depleted mark) and the server takes the mark
   off when that is newer than it. An older Depleted mark sent again is ignored.
 - Refused per entry: a material that is not a surface material, a date before
-  2014-12-16 or after tomorrow, numbers out of range, names over 64 characters
+  2014-12-16 or more than 24 h ahead of the server clock (UTC; a time without
+  offset counts as UTC), numbers out of range, names over 64 characters
   or with control characters.
 - Over 250 fresh new deposits (marked in the last 48 h) from one commander in
   24 h: a batch with a fresh new one is refused whole (429), the plugin tries

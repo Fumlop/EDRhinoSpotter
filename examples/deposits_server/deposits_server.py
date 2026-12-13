@@ -108,12 +108,13 @@ def _utc(moment):
 
 
 def _time(value):
-    """ISO 8601 str -> naive UTC datetime; None -> None. Raises ValueError."""
+    """ISO 8601 str -> naive UTC datetime; without an offset read as UTC; None -> None. Raises ValueError."""
     if value is None:
         return None
     if not isinstance(value, str):
         raise ValueError('not a string')
-    return _utc(datetime.datetime.fromisoformat(value))
+    moment = datetime.datetime.fromisoformat(value)
+    return moment.replace(tzinfo=None) if moment.tzinfo is None else _utc(moment)
 
 
 def clean_entry(entry):
@@ -155,7 +156,7 @@ def clean_entry(entry):
     latest = _utc(datetime.datetime.now(datetime.timezone.utc)) + datetime.timedelta(days=1)
     for moment in (depleted_at, marked_at, mined_again_at):
         if moment is not None and not EARLIEST <= moment <= latest:
-            return None, 'date before 2014-12-16 or in the future'
+            return None, 'date before 2014-12-16 or over 24 h ahead (UTC)'
     return {'system': entry['system'].strip(), 'body': entry['body'].strip(),
             'material': entry['material'].strip(), 'location': entry['location'],
             'rigs': entry['rigs'], 'latitude': float(entry['latitude']),
