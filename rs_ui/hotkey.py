@@ -6,23 +6,14 @@
     Ctrl+Alt+D  open the RhinoData window over the game
     Ctrl+Alt+X  a Bookmark window with the panel's fields over the game (main.mark_key)
 
-Those are the defaults. Each can be changed in EDMC Settings, RhinoSpotter
-tab; label() says what a key is bound to now, and everything that names a key
-asks it rather than keeping a copy.
+Defaults; each is set in EDMC Settings, RhinoSpotter tab. label() returns the
+current binding.
 
-Windows hotkeys, registered with RegisterHotKey on a thread of their own: the
-game has the focus while you drive, so a key bound in Tk would never hear it.
-RegisterHotKey delivers WM_HOTKEY to the thread that registered, which then
-needs its own message loop - that is the whole of the thread.
-
-The combinations are taken system-wide while EDMC runs. Ctrl+Alt+Z and
-Ctrl+Alt+B: Ctrl+Alt+C, Ctrl+Shift+C and Ctrl+Shift+B were already held by
-other programs on the machine this was written on (RegisterHotKey error 1409),
-and the Ctrl keeps them clear of the NVIDIA overlay's Alt+Z. A combination
-something else already holds is logged and listed by taken(); main shows it
-in a popup and on the panel. The other keys still work. Ctrl+Alt+M was
-free here and is far less contested than those; a commander who has bound it
-in the game loses it to EDMC while EDMC runs, with nothing to say so.
+Windows: RegisterHotKey on an own thread with a message loop for WM_HOTKEY;
+Tk key bindings get no keys while the game has the focus. Combinations are
+held system-wide while EDMC runs. Ctrl+Alt is used: Ctrl+Alt+C, Ctrl+Shift+C,
+Ctrl+Shift+B were held elsewhere (error 1409), Alt+Z is the NVIDIA overlay.
+A refused combination is logged and listed by taken(); the other keys work.
 
 Callbacks run on this thread. The caller hands in something that bounces them
 to Tk, the way every other worker in the plugin does.
@@ -145,9 +136,8 @@ def label(key_id):
 
 
 def taken():
-    """The keys RegisterHotKey refused at the last start(): [(key_id, action
-    name, combo, holder)], holder the action name of another RhinoSpotter key
-    on the same combo, or None for another program. [] after stop() and off Windows."""
+    """[(key_id, action name, combo, holder)] refused at the last start(); holder: the other
+    RhinoSpotter action on that combo, None for another program. [] after stop(), off Windows."""
     return list(_taken)
 
 

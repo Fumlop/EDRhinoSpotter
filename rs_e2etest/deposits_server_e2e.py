@@ -317,7 +317,7 @@ def main():
     data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
     tok = data.get("upload_token") or {}
     check("6 upload_data.json keeps the upload token from the answer (64 hex, owner, expiry)",
-          len(tok.get("token", "")) == 64 and len(tok.get("for", "")) == 16 and tok.get("expires", "").endswith("Z"),
+          len(tok.get("token", "")) == 64 and len(data.get("owner") or "") == 16 and tok.get("expires", "").endswith("Z"),
           str({k: (v if k != "token" else f"{len(v)} chars") for k, v in tok.items()}))
     check("6 server log: Alice via access key, new upload token",
           "CMDR Alice via access key, new upload token" in server_log())
@@ -431,8 +431,9 @@ def main():
     toggle_z()
     status = plugin_upload(url, keys["Alice"], fresh=False)
     second = server_token()
-    check("17 token with 3 days left: accepted and replaced in the answer",
-          "CMDR Alice via upload token, new upload token" in server_log()[mark:] and second != first, status)
+    check("17 token with 3 days left: accepted, not renewed (a token never renews itself)",
+          "CMDR Alice via upload token\n" in server_log()[mark:] and "new upload token" not in server_log()[mark:]
+          and second == first, status)
     conn.execute("UPDATE upload_token SET expires = datetime('now', '-1 day') WHERE token = ?", (second,))
     conn.commit()
     mark = len(server_log())
@@ -563,14 +564,14 @@ def main():
     status = plugin_upload(url, keys["Erin"], fresh=False, timeout=3)
     part = server_log()[mark:]
     def stored_rev():
-        return json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))["download"]["rev"]
+        return json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))["download_rev"]
 
     top = max(r["rev"] for r in rows(db))
     check("18 second round: nothing sent back, one empty download, stored rev = server's top",
           "CMDR Erin downloads" not in part and "submit: new " not in part and "submit: changed " not in part
           and len(rows(db)) == len(all_rows) and stored_rev() == top, f"{status!r}, rev {stored_rev()} vs {top}")
     data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
-    data["download"]["rev"] = 10 ** 9
+    data["download_rev"] = 10 ** 9
     upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
     mark = len(server_log())
     plugin_upload(url, keys["Erin"], fresh=False, timeout=5)

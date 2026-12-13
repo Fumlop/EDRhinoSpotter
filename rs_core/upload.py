@@ -85,12 +85,11 @@ class UploadCore():
         self.progress = None
 
         self._uploaded_bookmarks_checksums = {}
-        # {'token', 'expires' (ISO 8601), 'for' (_token_owner)} from the server's last 200, or None.
-        self._upload_token = None
-        # {'rev' (int), 'for' (_token_owner)}: set once a 200 carries "rev" (server has downloads).
-        self._download = None
-        self._answer = None                # body of the last 200
-        self._probed = None                # owner asked once this run with an empty batch
+        # Token and rev belong to one server URL + Access Key (_owner); a change of either drops both.
+        self._owner_id = None
+        self._upload_token = None          # {'token', 'expires' (ISO 8601)} from a 200, or None
+        self._download_rev = None          # int once a 200 carried "rev" (server has downloads)
+        self._probed = False               # empty POST sent this run for _owner_id
         self._upload_thread = None
         self._stop = threading.Event()
         self._wake = threading.Event()     # set by update(): check now
@@ -100,8 +99,7 @@ class UploadCore():
     def _load_upload_data(self) -> None:
         """Checksums and upload token from UPLOAD_DATA_FILEPATH; {} and None on any read error."""
         self._uploaded_bookmarks_checksums = {}
-        self._upload_token = None
-        self._download = None
+        self._owner_id = self._upload_token = self._download_rev = None
         if not UPLOAD_DATA_FILEPATH.exists():
             return
         try:
@@ -114,21 +112,21 @@ class UploadCore():
             logger.error(f'Upload: upload_data.json unreadable, starting empty: {exc!r}')
             return
         self._uploaded_bookmarks_checksums = checksums
+        self._owner_id = data.get('owner')
         token = data.get('upload_token')
-        if isinstance(token, dict) and all(isinstance(token.get(k), str) for k in ('token', 'expires', 'for')):
+        if isinstance(token, dict) and all(isinstance(token.get(k), str) for k in ('token', 'expires')):
             self._upload_token = token
-        download = data.get('download')
-        if isinstance(download, dict) and isinstance(download.get('for'), str) \
-                and isinstance(download.get('rev'), int) and not isinstance(download.get('rev'), bool):
-            self._download = download
+        if isinstance(data.get('download_rev'), int):
+            self._download_rev = data['download_rev']
 
     def _save_upload_data(self) -> None:
         """Checksums to UPLOAD_DATA_FILEPATH."""
         data = {
             'version': UPLOAD_DATA_VERSION,
             'uploaded_bookmark_checksums': self._uploaded_bookmarks_checksums,
+            'owner': self._owner_id,
             'upload_token': self._upload_token,
-            'download': self._download,
+            'download_rev': self._download_rev,
         }
         os.makedirs(UPLOAD_DATA_FILEPATH.parent, exist_ok=True)
         atomic.write_text(str(UPLOAD_DATA_FILEPATH), json.dumps(data, indent=4))
@@ -156,14 +154,21 @@ class UploadCore():
         return bookmarks
 
     @staticmethod
-    def _token_owner(url, access_key) -> str:
-        """Which server URL and access key a stored upload token belongs to; a change of either drops it."""
-        return hashlib.sha256(f'{url}\n{access_key}'.encode('utf-8')).hexdigest()[:16]
+    def _settings():
+        """(Server URL, Access Key, owner id): sha256 of both, 16 hex."""
+        url = (config.get_str(UPLOAD_URL_KEY, default='') or '').strip()
+        key = config.get_str(UPLOAD_ACCESS_KEY_KEY, default='')
+        return url, key, hashlib.sha256(f'{url}\n{key}'.encode('utf-8')).hexdigest()[:16]
 
-    def _valid_token(self, owner):
-        """The stored upload token for `owner`, unexpired, or None."""
+    def _use_owner(self, owner) -> None:
+        """Drop token, rev and probe when Server URL or Access Key changed."""
+        if owner != self._owner_id:
+            self._owner_id, self._upload_token, self._download_rev, self._probed = owner, None, None, False
+
+    def _valid_token(self):
+        """The stored upload token, unexpired, or None."""
         token = self._upload_token
-        if not token or token['for'] != owner:
+        if not token:
             return None
         try:
             expires = datetime.datetime.fromisoformat(token['expires'].replace('Z', '+00:00'))
@@ -173,36 +178,26 @@ class UploadCore():
             expires = expires.replace(tzinfo=datetime.timezone.utc)
         return token['token'] if expires > datetime.datetime.now(datetime.timezone.utc) else None
 
-    def _take_token(self, response, owner) -> None:
-        """Keep "upload_token" / "expires" from a 200 body. Servers before 7.4.0 send none: nothing changes."""
-        try:
-            body = response.json()
-        except ValueError:
-            return
-        if isinstance(body, dict) and isinstance(body.get('upload_token'), str) and isinstance(body.get('expires'), str):
-            self._upload_token = {'token': body['upload_token'], 'expires': body['expires'], 'for': owner}
+    def _take_answer(self, body) -> None:
+        """Keep "upload_token" / "expires" and note "rev" from a 200 body. Servers before 7.4.0 send none."""
+        if isinstance(body.get('upload_token'), str) and isinstance(body.get('expires'), str):
+            self._upload_token = {'token': body['upload_token'], 'expires': body['expires']}
             logger.info(f'Upload: new upload token, valid until {body["expires"]}')
+        if 'rev' in body and self._download_rev is None:
+            self._download_rev = 0
+            logger.info('Upload: server has team downloads')
 
-    @staticmethod
-    def _owner() -> str:
-        """_token_owner of the Server URL and Access Key in Settings."""
-        return UploadCore._token_owner((config.get_str(UPLOAD_URL_KEY, default='') or '').strip(),
-                                       config.get_str(UPLOAD_ACCESS_KEY_KEY, default=''))
-
-    def _send_to_server(self, data, after=None) -> None:
-        """One POST; `after`: ask for team deposits changed after that rev. The 200 body goes to
-        self._answer. Raises UploadError or requests' ConnectionError / Timeout."""
-        self._answer = None
-
-        upload_url = (config.get_str(UPLOAD_URL_KEY, default='') or '').strip()
-        access_key = config.get_str(UPLOAD_ACCESS_KEY_KEY, default='')
+    def _send_to_server(self, data, after=None) -> dict:
+        """One POST; `after`: ask for team deposits changed after that rev. Returns the 200 body
+        ({} when not a JSON object). Raises UploadError or requests' ConnectionError / Timeout."""
+        upload_url, access_key, owner = self._settings()
 
         if not upload_url:
             logger.error('Upload: no URL set')
             raise UploadError('Set the upload server URL in Settings')
 
-        owner = self._token_owner(upload_url, access_key)
-        token = self._valid_token(owner)
+        self._use_owner(owner)
+        token = self._valid_token()
         json_data = {
             'access_key':   token or access_key,
             'deposits':     data,
@@ -224,16 +219,13 @@ class UploadCore():
                 key = self._get_bookmark_dict_key(bookmark)
                 self._uploaded_bookmarks_checksums[key] = self._get_bookmark_checksum(bookmark)
             logger.info(f'Bookmarks successfully uploaded: {len(data)}')
-            self._take_token(response, owner)
             try:
-                self._answer = response.json()
+                body = response.json()
             except ValueError:
-                self._answer = None
-            if isinstance(self._answer, dict) and 'rev' in self._answer \
-                    and not (self._download and self._download['for'] == owner):
-                self._download = {'rev': 0, 'for': owner}
-                logger.info('Upload: server has team downloads')
-            return
+                body = None
+            body = body if isinstance(body, dict) else {}
+            self._take_answer(body)
+            return body
 
         if response.status_code == 401 and token:
             logger.info('Upload: upload token refused, sending the access key instead')
@@ -249,9 +241,9 @@ class UploadCore():
             raise UploadError(f'Upload server busy - tries again in {int(NEW_BOOKMARKS_CHECK_INTERVAL // 60)} min')
         raise UploadError('Upload server error - Contact owner')
 
-    def _upload(self, bookmarks, stop):
+    def _upload(self, bookmarks, stop) -> bool:
         """UPLOAD_BATCH bookmarks per POST; `progress` is (sent, total) meanwhile, else None.
-        Returns the count sent, None when a batch failed (status_msg says why)."""
+        False when a batch failed (status_msg says why)."""
         if not config.get_bool(UPLOAD_INCLUDE_CMDR_NAME_KEY, default=True):
             for bookmark in bookmarks:
                 bookmark['commander'] = 'anonymous'
@@ -260,40 +252,41 @@ class UploadCore():
         for sent in range(0, total, UPLOAD_BATCH):
             self.progress = (sent, total)
             self.status_msg = f'Uploading {sent} of {total} bookmarks'
-            if not self._send_batch(bookmarks[sent:sent + UPLOAD_BATCH], stop):
+            if self._send_batch(bookmarks[sent:sent + UPLOAD_BATCH], stop) is None:
                 self.progress = None
-                return None
+                return False
         self.progress = None
-        return total
+        return True
 
-    def _send_batch(self, batch, stop, after=None) -> bool:
-        """True once sent. Retries connect errors and timeouts only."""
+    def _send_batch(self, batch, stop, after=None):
+        """The 200 body once sent, None on failure. Retries connect errors and timeouts only."""
         for attempt in range(1, MAX_UPLOAD_ATTEMPTS + 1):
             try:
-                self._send_to_server(batch, after)
+                body = self._send_to_server(batch, after)
                 self._save_upload_data()
-                return True
+                return body
             except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
                 msg = 'Upload server unreachable - check the URL in Settings'
                 logger.error(f'Upload attempt {attempt}/{MAX_UPLOAD_ATTEMPTS}: {type(exc).__name__}')
             except UploadError as exc:
                 self.status_msg = str(exc)
                 logger.error(f'Upload: {exc}; next try in {NEW_BOOKMARKS_CHECK_INTERVAL} s')
-                return False
+                return None
             except Exception as exc:
                 msg = 'Upload failed - details in the EDMC log'
                 logger.error(f'Upload attempt {attempt}/{MAX_UPLOAD_ATTEMPTS}: {exc!r}')
             self.status_msg = msg
             if attempt < MAX_UPLOAD_ATTEMPTS and stop.wait(UPLOAD_RETRY_WAIT):
-                return False
+                return None
 
         logger.error(f'Upload failed {MAX_UPLOAD_ATTEMPTS} times, next try in {NEW_BOOKMARKS_CHECK_INTERVAL} s')
-        return False
+        return None
 
     def _mark_uploaded(self, ids) -> None:
-        """Bookmarks `ids` as uploaded in their current state: downloads are not sent back."""
-        ids = set(ids)
-        for bookmark in rs_api.bookmarks() if ids else []:
+        """Bookmarks `ids` (a set) as uploaded in their current state: downloads are not sent back."""
+        if not ids:
+            return
+        for bookmark in rs_api.bookmarks():
             if bookmark['id'] in ids:
                 key = self._get_bookmark_dict_key(bookmark)
                 self._uploaded_bookmarks_checksums[key] = self._get_bookmark_checksum(bookmark)
@@ -302,14 +295,13 @@ class UploadCore():
         """Team deposits changed since the stored rev, MAX_DOWNLOAD_PAGES POSTs with an empty batch
         at most. Only once a 200 carried "rev". Returns (new bookmarks, failed); on a failure
         status_msg says what to do."""
-        owner = self._owner()
         received = 0
-        for _ in range(MAX_DOWNLOAD_PAGES):
-            if stop.is_set() or not (self._download and self._download['for'] == owner):
+        for _ in range(MAX_DOWNLOAD_PAGES if self._download_rev is not None else 0):
+            if stop.is_set():
                 break
-            if not self._send_batch([], stop, after=self._download['rev']):
+            answer = self._send_batch([], stop, after=self._download_rev)
+            if answer is None:
                 return received, True
-            answer = self._answer if isinstance(self._answer, dict) else {}
             rev = answer.get('rev')
             if not isinstance(rev, int) or isinstance(rev, bool):
                 logger.error('Download: answer without "rev", stopped')
@@ -322,7 +314,7 @@ class UploadCore():
                 return received, True
             self._mark_uploaded(ids)
             received += new
-            self._download = {'rev': rev, 'for': owner}
+            self._download_rev = rev
             self._save_upload_data()
             if ids:
                 logger.info(f'Download: {len(ids)} bookmarks written, {new} new, rev {rev}')
@@ -335,20 +327,24 @@ class UploadCore():
         logger.info('Starting _upload_worker...')
         while True:
             try:
+                self._use_owner(self._settings()[2])
                 bookmarks = self._get_new_bookmarks()
-                sent = 0
                 if bookmarks:
                     logger.info(f'Uploading {len(bookmarks)} bookmarks...')
-                    sent = self._upload(bookmarks, stop)
-                owner = self._owner()
-                if not bookmarks and not self._download and self._probed != owner:
-                    # Nothing to upload: one empty POST per run and server, so a commander without
-                    # bookmarks learns whether the server has downloads ("rev").
-                    self._probed = owner
-                    sent = 0 if self._send_batch([], stop) else None
-                if sent is not None:
+                    ok = self._upload(bookmarks, stop)
+                elif self._download_rev is None and not self._probed:
+                    # One empty POST per run and server: a commander without bookmarks learns "rev".
+                    self._probed = True
+                    ok = self._send_batch([], stop) is not None
+                else:
+                    ok = True
+                if ok:
                     received, failed = self._pull(stop)
-                    parts = [f'{sent} bookmarks uploaded'] * bool(sent) + [f'{received} team bookmarks received'] * bool(received)
+                    parts = []
+                    if bookmarks:
+                        parts.append(f'{len(bookmarks)} bookmarks uploaded')
+                    if received:
+                        parts.append(f'{received} team bookmarks received')
                     if parts and not failed:
                         self.status_msg = ', '.join(parts)
             except Exception as exc:

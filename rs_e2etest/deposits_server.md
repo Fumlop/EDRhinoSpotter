@@ -27,8 +27,8 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
   "check Access Key" line depends on 401).
 - A db error leaves a half-written batch (no rollback); a module-level ORM
   cache hands out objects of a closed session on the next request.
-- Upload token: not stored by the plugin, never used, not renewed before it
-  expires, an expired one leaves the plugin stuck on 401, a disabled
+- Upload token: not stored by the plugin, never used, renewed by itself (a stolen one
+  would never expire), an expired one leaves the plugin stuck on 401, a disabled
   commander's token still accepted; token rows piling up per request; an old plugin (access key only) refused.
 - Download: pages lost or stopped early, a teammate's deposit duplicated next
   to an own bookmark, downloads sent back as uploads, depleted not reaching the
@@ -92,7 +92,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     the answer's `upload_token` (64 hex) and `expires` land in
     `upload_data.json`; Bob's upload with his file kept goes in with his token.
     Next upload: token sent, no new one. Server sets it to 3 days left: still
-    accepted, replaced in the answer. Expired: 401, the plugin resends with the
+    accepted, not renewed. Expired: 401, the plugin resends with the
     access key in the same round, stored, new token. An old plugin's request
     (access key only): 200 with a token in the answer; 1 token row per
     commander. Bob disabled: the plugin's stored token refused, then his key,

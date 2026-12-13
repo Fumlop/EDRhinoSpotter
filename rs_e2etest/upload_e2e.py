@@ -166,8 +166,8 @@ try:
           all(p.get("access_key") == "e2e-key" for p in posts) and saved.get("upload_token") is None,
           f"{len(posts)} posts, upload_token {saved.get('upload_token')}")
     check("4 server without rev (no download): no empty or 'after' POST, no download state stored",
-          all(p["deposits"] and "after" not in p for p in posts) and saved.get("download") is None,
-          f"{[len(p['deposits']) for p in posts]}, download {saved.get('download')}")
+          all(p["deposits"] and "after" not in p for p in posts) and saved.get("download_rev") is None,
+          f"{[len(p['deposits']) for p in posts]}, download_rev {saved.get('download_rev')}")
     stored = [b.get("commander") for b in rs_api.bookmarks()]
     check("4 CMDR names sent as stored by default",
           bool(sent) and [b.get("commander") for b in sent] == stored)

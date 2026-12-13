@@ -124,7 +124,7 @@ def _iso(moment):
 def changes(session, after):
     """Deposits with rev > `after`, oldest change first, at most PAGE -> (rev to ask from next, list, more).
     `after` above the highest rev (db replaced): from 0."""
-    top = session.scalar(sqlalchemy.select(sqlalchemy.func.max(deposits_orm.Deposit.rev))) or 0
+    top = deposits_util.top_rev(session)
     if after > top:
         after = 0
     rows = session.scalars(sqlalchemy.select(deposits_orm.Deposit).where(deposits_orm.Deposit.rev > after)
@@ -218,15 +218,8 @@ def health():
 
 @app.post("/submit")
 def submit(data: dict):
-    """{"access_key", "deposits": [bookmark, ...]} -> {"status", "new", "changed", "same", "skipped"},
-    plus "upload_token" and "expires" (ISO 8601 UTC) when the access key was sent or the upload token
-    has under RENEW_DAYS left. "access_key" is the access key or an upload token.
-    "rev": the highest rev, which tells the plugin the server has downloads. With "after": <rev>
-    (int >= 0) "rev" is where the next page starts, plus "more" and "deposits": up to PAGE deposits
-    changed after that rev, the batch just stored included.
-    401: key missing, unknown, expired or disabled. 400: deposits not a list. 413: over MAX_BATCH entries or
-    MAX_BODY bytes. 429: over RATE_PER_MIN for this key. A bad entry is skipped and logged;
-    the rest of the batch is stored."""
+    """Store a batch, answer counts, a new upload token when the access key was sent, and "rev" or
+    with "after" a download page. Contract: docs/UPLOAD.md, DEPOSITS_SERVER.md."""
     access_key = data.get('access_key')
     if not access_key or not isinstance(access_key, str):
         raise fastapi.HTTPException(status_code=401, detail="Missing required field: access_key")
@@ -244,8 +237,6 @@ def submit(data: dict):
     now = _utc(datetime.datetime.now(datetime.timezone.utc))
     with deposits_orm.SessionFactory() as session:
         commander, token = deposits_util.authenticate(session, access_key, now)
-        renew = commander is not None and (
-            token is None or token.expires - now < datetime.timedelta(days=deposits_util.RENEW_DAYS))
     if commander is None:
         logger.warning('submit: refused, key unknown, expired or disabled')
         raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
@@ -269,7 +260,7 @@ def submit(data: dict):
                 counts[result] += 1
                 if result != 'same':
                     logger.info(f'submit: {result} {fields["body"]}, {fields["material"]}, CMDR {commander.name}')
-            issued = deposits_util.issue_token(session, commander, now) if renew else None
+            issued = deposits_util.issue_token(session, commander, now) if token is None else None
             session.commit()
         except Exception:
             session.rollback()
@@ -283,7 +274,7 @@ def submit(data: dict):
         answer.update(upload_token=issued.token, expires=issued.expires.isoformat() + 'Z')
     with deposits_orm.SessionFactory() as session:
         if after is None:
-            answer['rev'] = session.scalar(sqlalchemy.select(sqlalchemy.func.max(deposits_orm.Deposit.rev))) or 0
+            answer['rev'] = deposits_util.top_rev(session)
         else:
             rev, page, more = changes(session, after)
             answer.update(rev=rev, more=more, deposits=page)

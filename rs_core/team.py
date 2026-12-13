@@ -47,13 +47,13 @@ def _match(spot, db):
 
 
 def apply(deposits, db=None):
-    """Write server deposits into the bookmarks. Returns (ids written, new count, skipped count).
+    """Write server deposits into the bookmarks. Returns (set of ids written, new count, skipped count).
 
     Unknown deposit: new bookmark, `commander` = its `spotted_by`. Known one: depleted is set
     (never cleared), amount taken from the server unless depleted, rigs = max(local, server); nothing else changes.
     Raises sqlite3.Error / OSError when a write fails.
     """
-    ids, new, skipped = [], 0, 0
+    ids, new, skipped = set(), 0, 0
     for deposit in deposits if isinstance(deposits, list) else []:
         spot = share.check({KEYS[key]: value for key, value in deposit.items() if key in KEYS}
                            if isinstance(deposit, dict) else None, REQUIRED)
@@ -71,7 +71,7 @@ def apply(deposits, db=None):
             spot["commander"] = by if isinstance(by, str) and 0 < len(by) <= share.MAX_TEXT else "@Team"
             id = spotcard.save(spot, db=db)
             if id is not None:              # None: INSERT OR IGNORE kept an existing row
-                ids.append(id)
+                ids.add(id)
                 new += 1
             continue
         changed = {}
@@ -84,8 +84,8 @@ def apply(deposits, db=None):
             changed["rigs"] = spot["rigs"]
         if changed:
             id = record["id"]
-            ids.append(spotcard.save({**{k: v for k, v in record.items() if k not in ("id", "path", "distance_m")},
-                                      **changed}, id=id, db=db))
+            ids.add(spotcard.save({**{k: v for k, v in record.items() if k not in ("id", "path", "distance_m")},
+                                   **changed}, id=id, db=db))
     if skipped:
         logger.warning(f"team download: {skipped} deposits skipped, not a valid bookmark")
     return ids, new, skipped

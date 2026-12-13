@@ -23,7 +23,7 @@ MATCH_DECIMALS = 4
 
 def get_or_add(session, model, name):
     """The `model` row named `name`, added to the session when missing."""
-    obj = session.scalars(sa.select(model).where(model.name == name)).one_or_none()
+    obj = lookup(session, model, name)
     if obj is None:
         obj = model(name=name)
         session.add(obj)
@@ -47,8 +47,7 @@ def add_commander(session, name):
     return commander
 
 
-TOKEN_DAYS = 42        # upload token lifetime, d
-RENEW_DAYS = 7         # a token with less left is replaced in the next 200 answer, d
+TOKEN_DAYS = 42        # upload token lifetime, d; then the plugin sends the access key once for a new one
 
 
 def authenticate(session, key, now):
@@ -105,14 +104,24 @@ def find_deposit(session, body, material, latitude, longitude, planet_radius):
         if row.latitude is None or row.longitude is None:
             continue
         radius = planet_radius or row.planet_radius
-        if not same_spot(radius, latitude, longitude, row.latitude, row.longitude):
+        if radius:
+            metres = surface_distance(radius, latitude, longitude, row.latitude, row.longitude)
+            if metres > MATCH_DISTANCE_M:
+                continue
+        elif same_spot(None, latitude, longitude, row.latitude, row.longitude):
+            metres = 0.0
+        else:
             continue
-        metres = surface_distance(radius, latitude, longitude, row.latitude, row.longitude) if radius else 0.0
         if best is None or metres < best_m:
             best, best_m = row, metres
     return best
 
 
+def top_rev(session):
+    """max(deposit.rev), 0 for none."""
+    return session.scalar(sa.select(sa.func.max(deposits_orm.Deposit.rev))) or 0
+
+
 def next_rev(session):
-    """max(deposit.rev) + 1. Callers hold deposits_server.WRITE_LOCK so two requests cannot share one."""
-    return (session.scalar(sa.select(sa.func.max(deposits_orm.Deposit.rev))) or 0) + 1
+    """top_rev + 1. Callers hold deposits_server.WRITE_LOCK so two requests cannot share one."""
+    return top_rev(session) + 1
