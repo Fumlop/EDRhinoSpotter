@@ -18,19 +18,18 @@ stop a request or an entry. All three on one page: [flow.html](flow.html).
 
 ## Setup
 
-1. In this folder, a virtual environment with the packages:
-   - Linux / Raspberry Pi: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
-     (Debian 12 / Pi OS refuse a system-wide `pip install`); then use `.venv/bin/python` for the
-     commands below. `run_server.sh` finds `.venv` by itself.
-   - Windows: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`
-2. Optional: copy `example.env` to `.env` and change what you need (port,
-   database path, limits, backups). Without `.env` the defaults apply.
-3. Create the database: `python deposits_cli.py init`
-4. Add each commander: `python deposits_cli.py add "CMDR Name"` - prints their access key.
-5. Start the server: `./run_server.sh` (Linux) or `run_server.bat` (Windows).
+1. Install: `./install.sh` (Linux / Raspberry Pi) or `install.bat` (Windows).
+   It needs Python 3.13 or newer (Debian / Pi OS: `apt install python3 python3-venv`),
+   makes `.venv` with the packages, copies `example.env` to `.env` and creates
+   the database. Run it again after an update: it keeps `.env`, the database
+   and the keys, and upgrades an older database.
+2. Optional: change port, database path, limits or backups in `.env`.
+3. Add each commander: `.venv/bin/python deposits_cli.py add "CMDR Name"`
+   (Windows: `.venv\Scripts\python.exe ...`) - prints their access key.
+4. Start the server: `./run_server.sh` (Linux) or `run_server.bat` (Windows).
    Both read `HOST`, `PORT` and `LIMIT_CONCURRENCY` from `.env`
    (default 127.0.0.1, 9000, 20).
-6. Give each commander the server URL and their key. They enter both in
+5. Give each commander the server URL and their key. They enter both in
    EDMC > File > Settings > RhinoSpotter.
 
 Host it wherever you like: a VPS, a home PC, a Raspberry Pi. The plugin only
