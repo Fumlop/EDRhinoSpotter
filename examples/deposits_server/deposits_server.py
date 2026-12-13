@@ -59,7 +59,8 @@ _recent_lock = threading.Lock()
 PAGE = 200                      # deposits per download answer; 200 are about 60 KB JSON, 10 KB gzip
 MAX_NAME = 64                   # characters of a system/body/material name; the plugin's share.MAX_TEXT
 MAX_REV = 2 ** 62               # largest "after"; SQLite INTEGER is 64-bit signed
-NEW_PER_DAY = 5000              # new deposits per commander per 24 h; a batch with a new one over it: 429
+NEW_PER_DAY = 250               # fresh new deposits per commander per 24 h; a batch with a fresh new one over it: 429
+FRESH_HOURS = 48                # fresh: marked_at missing or within 48 h; older bookmarks (first sync) are not limited
 EARLIEST = datetime.datetime(2014, 12, 16)      # Elite Dangerous release; dates before it are refused
 # Surface materials, as rs_core/spotmark.MATERIALS; others are refused (the plugin drops them on download).
 MATERIALS = frozenset(m.lower() for m in (
@@ -304,8 +305,11 @@ def submit(data: dict):
             if commander is None or not commander.active:          # removed or disabled since the key check
                 raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
             since = now - datetime.timedelta(days=1)
+            fresh_since = now - datetime.timedelta(hours=FRESH_HOURS)
             new_today = session.scalar(sqlalchemy.select(sqlalchemy.func.count(deposits_orm.Deposit.id)).where(
-                deposits_orm.Deposit.commander_id == commander.id, deposits_orm.Deposit.uploaded_time > since))
+                deposits_orm.Deposit.commander_id == commander.id, deposits_orm.Deposit.uploaded_time > since,
+                sqlalchemy.or_(deposits_orm.Deposit.marked_time.is_(None), deposits_orm.Deposit.marked_time > fresh_since)))
+            fresh = 0
             try:
                 for index, entry in enumerate(deposits):
                     fields, reason = clean_entry(entry)
@@ -315,9 +319,11 @@ def submit(data: dict):
                         continue
                     result = store(session, commander, fields, now)
                     counts[result] += 1
+                    if result == 'new' and (fields['marked_at'] is None or fields['marked_at'] > fresh_since):
+                        fresh += 1
                     if result != 'same':
                         logger.info(f'submit: {result} {fields["body"]!r}, {fields["material"]!r}, CMDR {commander.name!r}')
-                if counts['new'] and new_today + counts['new'] > NEW_PER_DAY:
+                if fresh and new_today + fresh > NEW_PER_DAY:
                     session.rollback()
                     logger.warning(f'submit: CMDR {commander.name!r} over {NEW_PER_DAY} new deposits in 24 h, batch refused')
                     raise fastapi.HTTPException(status_code=429, detail="Daily limit of new deposits")

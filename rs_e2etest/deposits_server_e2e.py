@@ -687,18 +687,23 @@ def main():
     requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Frank Known", 9.0, 8.0)]}, timeout=10)
     conn = sqlite3.connect(db)
     frank_id = conn.execute("SELECT id FROM commander WHERE name = 'Frank'").fetchone()[0]
-    conn.executemany("INSERT INTO deposit (commander_id, uploaded_time, latitude, longitude) VALUES (?, datetime('now'), ?, 0)",
-                     [(frank_id, i / 1000) for i in range(5000)])
+    conn.executemany("INSERT INTO deposit (commander_id, uploaded_time, marked_time, latitude, longitude)"
+                     " VALUES (?, datetime('now'), datetime('now'), ?, 0)", [(frank_id, i / 1000) for i in range(250)])
     conn.commit()
     mark = len(server_log())
-    r = requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Limit", 9.0, 9.0)]}, timeout=10)
+    fresh = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    r = requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Limit", 9.0, 9.0, marked_at=fresh)]},
+                      timeout=10)
+    backlog = requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Backlog", 9.0, 7.0)]}, timeout=10)
     again = requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Frank Known", 9.0, 8.0)]}, timeout=10)
     conn.execute("DELETE FROM deposit WHERE commander_id = ? AND body_id IS NULL", (frank_id,))
     conn.commit()
     conn.close()
-    check("21 5000 new deposits in 24 h: the next new one 429, nothing stored",
+    check("21 250 fresh new deposits in 24 h: the next fresh one 429, nothing stored",
           r.status_code == 429 and not [x for x in rows(db) if x["body"] == "E2E Limit"]
-          and "CMDR 'Frank' over 5000 new deposits in 24 h" in server_log()[mark:], str(r.status_code))
+          and "CMDR 'Frank' over 250 new deposits in 24 h" in server_log()[mark:], str(r.status_code))
+    check("21 at the limit a new bookmark marked 12 days ago (backlog) still 200, new 1",
+          backlog.status_code == 200 and backlog.json().get("new") == 1, backlog.text[:120])
     check("21 at the limit a batch of a known deposit still 200, nothing new",
           again.status_code == 200 and again.json().get("new") == 0, again.text[:120])
 

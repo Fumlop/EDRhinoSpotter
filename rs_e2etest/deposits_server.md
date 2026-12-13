@@ -126,7 +126,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
 21. Plausibility (8.0.0): Painite (not a surface material), a 2010 date, a
     2030 depleted date: skipped with the reason. Server start writes a backup
     to `backups/`; `cli backup` x15 keeps the newest 14, each a readable db.
-    5000 deposits of Frank's in 24 h (inserted by the harness): his next new
-    one 429, nothing stored, the log names it; a resend of one of his known
+    250 fresh deposits of Frank's in 24 h (inserted by the harness): his next
+    fresh new one 429; a new one marked 12 days ago (backlog) 200, new 1, nothing stored, the log names it; a resend of one of his known
     deposits still 200 with new 0. The server's MATERIALS list equals
     rs_core/spotmark.MATERIALS.

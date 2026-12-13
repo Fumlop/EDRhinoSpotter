@@ -90,9 +90,10 @@ then copy `backups\` to another drive or a cloud folder.
 - Refused per entry: a material that is not a surface material, a date before
   2014-12-16 or after tomorrow, numbers out of range, names over 64 characters
   or with control characters.
-- Over 5000 new deposits from one commander in 24 h: a batch with a new one is
-  refused whole (429), the plugin tries again in 30 min. Batches of known
-  deposits still go through.
+- Over 250 fresh new deposits (marked in the last 48 h) from one commander in
+  24 h: a batch with a fresh new one is refused whole (429), the plugin tries
+  again in 30 min. Older bookmarks (first upload of a commander's backlog) and
+  known deposits still go through. 30 min of driving one spot gives under 100.
 - A bad entry is skipped and logged; the rest of the batch is stored. The plugin counts it as sent and does not
   send it again until it changes. A database error stores nothing of that batch (500); the plugin retries later.
 - Fields and amount/density names the server does not know are ignored.
