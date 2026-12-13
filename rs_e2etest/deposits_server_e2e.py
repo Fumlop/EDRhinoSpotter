@@ -1,7 +1,7 @@
-"""E2E harness: example deposits server (examples/deposits_server). Checks and blind spots: deposits_server.md.
+"""E2E harness: team server (github.com/Fumlop/EDRhinoSpotterTeamServer) driven by the plugin. Checks and blind spots: deposits_server.md.
 
 Run from the plugin folder:  python rs_e2etest/deposits_server_e2e.py
-Needs examples/deposits_server/.venv with requirements.txt installed, and the live db (copied, never written).
+Needs the server checked out in rs_e2etest/teamserver (TEAMSERVER_DIR: elsewhere) with .venv and requirements.txt, and the live db (copied, never written).
 Writes rs_e2etest/out/<timestamp>/report.txt, server.log, upload.log. Exit code 1 on a failure.
 """
 
@@ -26,7 +26,7 @@ import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-EXAMPLE = os.path.join(PLUGIN, "examples", "deposits_server")
+EXAMPLE = os.environ.get("TEAMSERVER_DIR") or os.path.join(PLUGIN, "rs_e2etest", "teamserver")
 VPY = os.environ.get("DEPOSITS_VPY") or os.path.join(EXAMPLE, ".venv", "Scripts", "python.exe")   # DEPOSITS_VPY: another server Python
 OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
 LIVE_ROOT = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter")
@@ -213,7 +213,7 @@ def entry(body, lat, lon, **over):
 def main():
     env = dict(os.environ)
     if not os.path.exists(VPY):
-        check("0 example venv present (premise)", False, VPY)
+        check("0 team server checkout with .venv present (premise): rs_e2etest/teamserver or TEAMSERVER_DIR", False, VPY)
         return
 
     # 1. The pre-8.0.0 example, run as shipped, collects duplicates.

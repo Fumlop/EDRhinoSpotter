@@ -1,7 +1,7 @@
-# E2E: example deposits server (examples/deposits_server), 8.0.0
+# E2E: team server (github.com/Fumlop/EDRhinoSpotterTeamServer), plugin 8.0.0
 
 Harness: `rs_e2etest/deposits_server_e2e.py`, run with the plugin's Python.
-Server side: the example's own venv (`examples/deposits_server/.venv`,
+Server side: a checkout in `rs_e2etest/teamserver` (gitignored; `TEAMSERVER_DIR` for another) with its venv (`.venv`,
 `pip install -r requirements.txt`), real `uvicorn` on 127.0.0.1, real
 `deposits_cli.py`, `DEPOSITS_DB` in the run folder. Client side: the real
 `rs_core.upload.UploadCore` on a copy of the live db (LOCALAPPDATA = run

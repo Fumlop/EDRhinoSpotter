@@ -37,7 +37,5 @@ examples/deposits_server/example_deposits_server.wpr
 examples/deposits_server/example_deposits_server.wpu
 
 # Example deposits server: admin venv and its data.
-examples/deposits_server/.venv/
-examples/deposits_server/ed_deposits.db*
-examples/deposits_server/backups/
-examples/deposits_server/.env
+# Team server checkout for rs_e2etest/deposits_server_e2e.py (github.com/Fumlop/EDRhinoSpotterTeamServer)
+rs_e2etest/teamserver/
