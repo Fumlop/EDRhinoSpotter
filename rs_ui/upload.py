@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 import rs_core.upload
+from rs_core import team
 
 try:
     import myNotebook as nb
@@ -20,8 +21,9 @@ _upload_access_key = None
 _data_warning_shown = False
 
 
-def prefs(frame: tk.Frame) -> tk.Frame:
-    """Add the upload rows under the rows already in `frame`; returns `frame`."""
+def prefs(frame: tk.Frame, core=None) -> tk.Frame:
+    """Add the upload rows under the rows already in `frame`; returns `frame`. `core`: the UploadCore
+    the Reload button resets."""
     global _upload_enabled, _upload_include_cmdr_name, _upload_url, _upload_access_key
 
     if nb is None:          # outside EDMC: no myNotebook
@@ -48,7 +50,32 @@ def prefs(frame: tk.Frame) -> tk.Frame:
     _upload_include_cmdr_name = tk.BooleanVar(value=val)
     nb.Checkbutton(frame, text='Send my CMDR name', variable=_upload_include_cmdr_name).grid(row=cur_row+4, column=0, sticky='w', padx=25, pady=2)
 
+    buttons = nb.Frame(frame)
+    buttons.grid(row=cur_row+5, column=0, columnspan=2, sticky='w', padx=25, pady=2)
+    nb.Button(buttons, text='Remove bookmarks deleted on server', command=lambda: _remove_deleted(frame)).pack(side='left')
+    nb.Button(buttons, text='Reload team bookmarks', command=lambda: _reload(frame, core)).pack(side='left', padx=(8, 0))
+
     return frame
+
+
+def _remove_deleted(parent):
+    """Ask, then delete every team bookmark the server reported deleted."""
+    count = len(team.deleted_on_server())
+    window = parent.winfo_toplevel()
+    if not count:
+        messagebox.showinfo('Team bookmarks', 'No team bookmarks are deleted on the server.', parent=window)
+        return
+    if messagebox.askyesno('Team bookmarks', f'Remove {count} bookmark{"s" if count != 1 else ""} deleted on the team server?',
+                           default='no', parent=window):
+        removed = team.remove_deleted()
+        messagebox.showinfo('Team bookmarks', f'{removed} removed.', parent=window)
+
+
+def _reload(parent, core):
+    """Empty the hide list; the next check downloads every team bookmark again."""
+    (core.reload_team if core else team.unhide_all)()
+    messagebox.showinfo('Team bookmarks', 'Team bookmarks download again after you press OK here, '
+                        'while "Upload bookmarks to a team server" is on.', parent=parent.winfo_toplevel())
 
 
 def prefs_changed() -> None:
@@ -76,7 +103,7 @@ def _upload_enabled_changed(parent):
     if _upload_enabled.get() and not _data_warning_shown:
         msg = (f"Every bookmark is uploaded to your team server, checked every {rs_core.upload.NEW_BOOKMARKS_CHECK_INTERVAL // 60} minutes. Data sent includes:\n\n"
                "  system, body, location number, latitude, longitude, heading,\n"
-               "  planet radius, material, rigs, density, amount,\n"
+               "  planet radius, material, rigs, density, amount, terrain,\n"
                "  when it was marked, edited and marked depleted.\n\n"
                "  Your CMDR name included if you enabled that option.\n\n"
                "The person running the server manages the shared data. Please ask them for info on how it is used.")

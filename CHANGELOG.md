@@ -1,5 +1,23 @@
 # Changelog
 
+## 8.1.0
+
+**Added**
+
+- Team bookmarks show who: the card says `spotted by <commander>` on a bookmark from the team download, and `depleted by <name>` while its Depleted mark is on (team server 1.2.0 sends `depleted_by`). #52
+- Terrain goes into the upload and its checksum; every bookmark is uploaded once more after the update. The spotter's terrain comes down in the download and replaces the local one on team bookmarks. #52
+- Deposits the team server's admin deleted (`"features": ["deleted"]`, team server 1.2.0): the bookmark stays, flagged; it moves to the end of its location, dimmed, the location line says `N deleted on server`, the card says `deleted on the team server - remove in Settings`. Settings button "Remove bookmarks deleted on server" asks with the count, then deletes them. #51
+- Hide list: a deleted bookmark with a server id is not downloaded again (db `meta` row `team_hidden`). Settings button "Reload team bookmarks" empties it and downloads from rev 0. #51
+- rs_api bookmark keys: `terrain`, `team`, `server_id`, `depleted_by`, `deleted_on_server` (docs/API.md).
+- Limit: team bookmarks downloaded by 8.0.0 are not marked as team (8.0.0 kept no mark); they get the server id but no "spotted by", no deleted flag and no hide-list entry. Delete them and press "Reload team bookmarks" to get them back as team bookmarks.
+
+**Changed**
+
+- A team bookmark is uploaded only when its amount or Depleted mark changes here; edits of rigs, density, terrain or note stay local (the server takes those from the spotter only). Was: any edit uploaded it.
+- `upload_data.json` version 2: the first check after the update downloads every team deposit once (from rev 0) to fill `server_id`, `terrain` and `depleted_by`.
+- Data sharing notice names terrain.
+- E2E: `rs_e2etest/team_e2e.py` (window, card, Settings); team server repo `e2e/deposits_server_e2e.py` check 27 (download, upload, hide list, reload).
+
 ## 8.0.0
 
 **Added**

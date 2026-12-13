@@ -674,7 +674,7 @@ def prefs(parent):
         return frame
 
     frame = minimap.prefs(parent, worth=_worth(), panel=not scan.hosted())
-    rs_ui.upload.prefs(frame)
+    rs_ui.upload.prefs(frame, _upload_core)
     return frame
 
 

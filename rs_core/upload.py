@@ -24,7 +24,7 @@ except ImportError:         # running outside EDMC
 
 
 UPLOAD_DATA_FILEPATH = pathlib.Path(database.ROOT, 'upload_data.json')
-UPLOAD_DATA_VERSION = 1
+UPLOAD_DATA_VERSION = 2         # 2 (8.1.0): download_rev from 1 read as 0, once: every deposit again with id, terrain, depleted_by
 
 NEW_BOOKMARKS_CHECK_INTERVAL        = 60 * 30   # s between checks
 UPLOAD_RETRY_WAIT                   = 5         # s between attempts
@@ -60,7 +60,11 @@ BOOKMARK_CHECKSUM_FIELDS = [
     'depleted_at',
     'mined_again_at',           # 8.0.0: added with system_address
     'marked_at',
+    'terrain',                  # 8.1.0: added; every bookmark is uploaded once more after the update
 ]
+# Team bookmarks (downloaded): only these count; the server ignores a teammate's position, rigs, density, terrain.
+TEAM_CHECKSUM_FIELDS = ['amount', 'depleted', 'depleted_at', 'mined_again_at']
+FEATURES = ['deleted']          # download: deleted deposits come with "deleted": true (team server 1.2.0)
 
 
 def missing_settings() -> str:
@@ -97,6 +101,7 @@ class UploadCore():
         self._upload_thread = None
         self._stop = threading.Event()
         self._wake = threading.Event()     # set by update(): check now
+        self._reload = threading.Event()   # set by reload_team(): the worker's next _pull starts at rev 0
 
         self._load_upload_data()
 
@@ -121,7 +126,7 @@ class UploadCore():
         if isinstance(token, dict) and all(isinstance(token.get(k), str) for k in ('token', 'expires')):
             self._upload_token = token
         if isinstance(data.get('download_rev'), int):
-            self._download_rev = data['download_rev']
+            self._download_rev = data['download_rev'] if data.get('version') == UPLOAD_DATA_VERSION else 0
 
     def _save_upload_data(self) -> None:
         """Checksums to UPLOAD_DATA_FILEPATH."""
@@ -136,9 +141,9 @@ class UploadCore():
         atomic.write_text(str(UPLOAD_DATA_FILEPATH), json.dumps(data, indent=4))
 
     def _get_bookmark_checksum(self, bookmark) -> str:
-        """MD5 hex of the BOOKMARK_CHECKSUM_FIELDS values, in that order."""
+        """MD5 hex of the BOOKMARK_CHECKSUM_FIELDS values, in that order; TEAM_CHECKSUM_FIELDS for a team bookmark."""
         md5 = hashlib.md5()
-        for field_name in BOOKMARK_CHECKSUM_FIELDS:
+        for field_name in TEAM_CHECKSUM_FIELDS if bookmark.get('team') else BOOKMARK_CHECKSUM_FIELDS:
             md5.update(str(bookmark[field_name]).encode('utf-8'))
         return md5.hexdigest()
 
@@ -165,8 +170,11 @@ class UploadCore():
         return url, key, hashlib.sha256(f'{url}\n{key}'.encode('utf-8')).hexdigest()[:16]
 
     def _use_owner(self, owner) -> None:
-        """Drop token, rev and probe when Server URL or Access Key changed."""
+        """Drop token, rev and probe when Server URL or Access Key changed; the hide list too (server ids
+        are per server)."""
         if owner != self._owner_id:
+            if self._owner_id is not None:
+                team.unhide_all()
             self._owner_id, self._upload_token, self._download_rev, self._probed = owner, None, None, False
 
     def _valid_token(self):
@@ -217,6 +225,7 @@ class UploadCore():
         }
         if after is not None:
             json_data['after'] = after
+            json_data['features'] = FEATURES
 
         host = urllib.parse.urlsplit(upload_url).hostname
         if not upload_url.lower().startswith('https://') and host not in LOOPBACK_HOSTS:
@@ -318,6 +327,9 @@ class UploadCore():
         at most. Only once a 200 carried "rev". Returns (new bookmarks, failed); on a failure
         status_msg says what to do."""
         received = 0
+        if self._reload.is_set() and self._download_rev is not None:
+            self._reload.clear()
+            self._download_rev = 0
         for _ in range(MAX_DOWNLOAD_PAGES if self._download_rev is not None else 0):
             if stop.is_set():
                 break
@@ -375,6 +387,17 @@ class UploadCore():
             self._wake.clear()
             if stop.is_set():
                 return
+
+    def reload_team(self) -> None:
+        """Settings button: hide list emptied, next check downloads every team deposit (rev 0).
+        Tk thread: a running worker takes the reset in _pull; a stopped one gets rev 0 saved now."""
+        team.unhide_all()
+        if self.running():
+            self._reload.set()
+            self._wake.set()
+        elif self._download_rev is not None:
+            self._download_rev = 0
+            self._save_upload_data()
 
     def running(self) -> bool:
         return bool(self._upload_thread and self._upload_thread.is_alive())
