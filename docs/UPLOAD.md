@@ -29,6 +29,7 @@ EDMC > File > Settings > RhinoSpotter, under the separator:
 | `Upload server unreachable - check the URL in Settings` | fix the URL, or the server is down |
 | `Upload server URL must start with https:// - fix it in Settings` | fix the URL |
 | `Upload server offline - Contact owner` | server answered 502 |
+| `Upload server busy - tries again in 30 min` | nothing; server answered 429 or 503 |
 | `Upload server error - Contact owner` | any other answer; code in the EDMC log |
 | `Upload failed - details in the EDMC log` | send the log to whoever runs the server |
 
@@ -67,6 +68,7 @@ Content-Type: application/json
 | 200 | marks the bookmarks sent; body ignored |
 | 401 | "check Access Key" |
 | 502 | "server offline" |
+| 429, 503 | "server busy"; next check in 30 min |
 | other | "server error"; code and first 200 chars of the body to the log |
 
 Timeout 20 s. The same bookmark can arrive again after an edit; key it on

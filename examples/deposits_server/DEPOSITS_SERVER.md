@@ -9,15 +9,21 @@ SQLAlchemy, SQLite. Tested on Windows 10 and 11.
 1. In this folder: `python -m pip install -r requirements.txt`
 2. Create the database: `python deposits_cli.py init`
 3. Add each commander: `python deposits_cli.py add "CMDR Name"` - prints their access key.
-4. Start the server: `run_server.bat`, or
-   `uvicorn deposits_server:app --host 127.0.0.1 --port 9000`
+4. Start the server: `run_server.bat` (Windows), `./run_server.sh` (Linux), or
+   `uvicorn deposits_server:app --host 127.0.0.1 --port 9000 --limit-concurrency 20`
 5. Give each commander the server URL and their key. They enter both in
    EDMC > File > Settings > RhinoSpotter.
 
-The plugin only sends to `https://` addresses (plain `http://` only to
-localhost). To reach the server from outside, put it behind a
-[Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/): no port
-forwarding, your IP stays hidden, TLS included, free (needs your own domain).
+Host it wherever you like: a VPS, a home PC, a Raspberry Pi. The plugin only
+sends to `https://` addresses (plain `http://` only to localhost), so put an
+https proxy in front: Caddy, nginx, or for example a
+[Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) (no port
+forwarding, works with a dynamic IP, your IP stays hidden, DDoS protection
+and TLS included, free with your own domain).
+
+The server itself only has rudimentary limits: 50 deposits and 256 KB per
+request (413), 120 requests per minute per key (429), 20 connections at once
+(`--limit-concurrency` in `run_server.bat` / `run_server.sh`).
 
 ## Admin commands
 

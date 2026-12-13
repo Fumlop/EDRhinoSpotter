@@ -174,6 +174,8 @@ class UploadCore():
             raise UploadError('Upload refused - check Access Key in Settings')
         if response.status_code == 502:
             raise UploadError('Upload server offline - Contact owner')
+        if response.status_code in (429, 503):
+            raise UploadError(f'Upload server busy - tries again in {int(NEW_BOOKMARKS_CHECK_INTERVAL // 60)} min')
         raise UploadError('Upload server error - Contact owner')
 
     def _upload(self, bookmarks, stop) -> None:

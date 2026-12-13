@@ -29,6 +29,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
   cache hands out objects of a closed session on the next request.
 - Unknown keys in an entry (`heading`, `terrain`, `system_address`) refused.
 - `/health` missing or needing a key.
+- A flood from one key, huge batches or bodies exhaust the server (no limits).
 - Live db or live upload data touched.
 
 ## Isolation: what is replaced, and what that hides
@@ -76,3 +77,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
 15. A SQLite trigger aborts the second insert of a 2-entry batch: 500, neither
     row nor body stored; trigger dropped, the first entry again: 200, new 1
     (no stale object from the failed session). Server log: that one traceback.
+16. Flood limits: 51 entries -> 413, nothing stored; a 300 KB body -> 413;
+    Dave: 121 requests in 60 s -> 120 x 200, the 121st 429 (the 413s are
+    refused before the key check and not counted); Alice still 200; an
+    unknown key still 401.

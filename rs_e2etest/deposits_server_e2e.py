@@ -261,7 +261,7 @@ def main():
 
     # 4. CLI commanders.
     keys = {}
-    for name in ("Alice", "Bob", "Carol"):
+    for name in ("Alice", "Bob", "Carol", "Dave"):
         code, said = cli("add", name, env=env)
         keys[name] = said.strip().rsplit(": ", 1)[-1]
         check(f"4 add {name}: 32-hex key", code == 0 and len(keys[name]) == 32
@@ -428,6 +428,23 @@ def main():
                       timeout=10)
     check("15 next request with the rolled-back body: 200, new 1",
           r.status_code == 200 and r.json().get("new") == 1 and len(rows(db)) == n + 1, r.text[:200])
+
+    # 16. Flood limits.
+    r = requests.post(url, json={"access_key": keys["Dave"],
+                                 "deposits": [entry("E2E Flood", float(i), 0.0) for i in range(51)]}, timeout=10)
+    check("16 51 entries in one request: 413, nothing stored", r.status_code == 413
+          and not [x for x in rows(db) if x["body"] == "E2E Flood"], str(r.status_code))
+    big = json.dumps({"access_key": keys["Dave"], "deposits": [], "pad": "x" * 300_000})
+    r = requests.post(url, data=big, headers={"Content-Type": "application/json"}, timeout=10)
+    check("16 300 KB body: 413", r.status_code == 413, str(r.status_code))
+    codes = [requests.post(url, json={"access_key": keys["Dave"], "deposits": []}, timeout=10).status_code
+             for _ in range(121)]
+    check("16 Dave: 121 requests in a minute -> 120 x 200, the 121st 429, Alice unaffected",
+          codes.count(200) == 120 and codes[-1] == 429
+          and requests.post(url, json={"access_key": keys["Alice"], "deposits": []}, timeout=10).status_code == 200,
+          f"200 x {codes.count(200)}, 429 x {codes.count(429)}")
+    r = requests.post(url, json={"access_key": "f" * 32, "deposits": []}, timeout=10)
+    check("16 unknown key still 401 while Dave is limited", r.status_code == 401, str(r.status_code))
 
     with open(os.path.join(OUT, "server.log"), encoding="utf-8") as f:
         log = f.read()

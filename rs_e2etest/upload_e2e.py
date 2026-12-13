@@ -74,7 +74,7 @@ posts = []
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-        code = 401 if self.path.endswith("/401") else 200
+        code = next((c for c in (401, 429, 503) if self.path.endswith(f"/{c}")), 200)
         if self.path.endswith("/slow"):
             time.sleep(0.1)                              # s per POST, so progress can be sampled
         body = b'{"detail": "Invalid access key"}' if code == 401 else b'{"detail": "ok"}'
@@ -217,6 +217,16 @@ try:
     check("12 401: says check the access key in Settings",
           said and "check Access Key in Settings" in denied.status_msg, denied.status_msg)
     check("12 401: no HTTP code on the panel line", "401" not in denied.status_msg)
+    for code in (429, 503):
+        config.set(upload.UPLOAD_URL_KEY, URL + f"/{code}")
+        busy = upload.UploadCore()
+        busy.update(True)
+        said = wait_for(lambda: "busy" in busy.status_msg, 3.0)
+        busy.stop()
+        # The run's check interval is 0.5 s, so the minutes read 0 here; 30 at the default 1800 s.
+        check(f"12 {code}: says the server is busy and when it tries again, no HTTP code",
+              said and busy.status_msg == f"Upload server busy - tries again in {int(upload.NEW_BOOKMARKS_CHECK_INTERVAL // 60)} min"
+              and str(code) not in busy.status_msg, busy.status_msg)
 
     # 13. 401: one POST per check, no retries; once the server takes it, the next check uploads
     upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)

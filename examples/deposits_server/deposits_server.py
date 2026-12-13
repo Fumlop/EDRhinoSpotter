@@ -2,11 +2,14 @@
 Simple server for collecting Elite Dangerous surface mining deposits data,
 storing it in a SQLite database. Run with one uvicorn worker (WRITE_LOCK is per process).
 """
+import collections
 import datetime
 import logging
 import threading
+import time
 
 import fastapi
+import fastapi.responses
 import sqlalchemy
 
 import deposits_orm
@@ -23,6 +26,13 @@ app = fastapi.FastAPI()
 
 # Serialises writes: next_rev() reads max(rev), two requests must not both get the same one.
 WRITE_LOCK = threading.Lock()
+
+# Rudimentary flood limits; volume attacks are left to the https proxy in front.
+MAX_BATCH = 50                  # entries per request; the plugin sends UPLOAD_BATCH = 50
+MAX_BODY = 256 * 1024           # bytes per request; 50 bookmarks are about 20 KB
+RATE_PER_MIN = 120              # requests per key per 60 s; the plugin sends 9 for 448 bookmarks every 30 min
+_recent = collections.defaultdict(collections.deque)   # commander id -> monotonic times of the last 60 s
+_recent_lock = threading.Lock()
 
 REQUIRED_FIELDS = (
     'system',
@@ -148,6 +158,31 @@ def store(session, commander, fields, now):
     return 'new' if created else 'changed'
 
 
+@app.middleware("http")
+async def limit_body(request, call_next):
+    """413 for a POST over MAX_BODY bytes, 411 for one without Content-Length, before the body is read."""
+    if request.method == 'POST':
+        length = request.headers.get('content-length')
+        if length is None or not (length.isascii() and length.isdigit()):    # also blocks chunked bodies
+            return fastapi.responses.JSONResponse({'detail': 'Content-Length required'}, status_code=411)
+        if int(length) > MAX_BODY:
+            return fastapi.responses.JSONResponse({'detail': f'Body over {MAX_BODY} bytes'}, status_code=413)
+    return await call_next(request)
+
+
+def _over_rate(commander_id):
+    """True when this key sent RATE_PER_MIN requests in the last 60 s; counts this one otherwise."""
+    now = time.monotonic()
+    with _recent_lock:
+        times = _recent[commander_id]
+        while times and now - times[0] > 60:
+            times.popleft()
+        if len(times) >= RATE_PER_MIN:
+            return True
+        times.append(now)
+        return False
+
+
 @app.get("/health")
 def health():
     """Liveness for the admin or a monitor: no key, no data."""
@@ -157,7 +192,8 @@ def health():
 @app.post("/submit")
 def submit(data: dict):
     """{"access_key", "deposits": [bookmark, ...]} -> {"status", "new", "changed", "same", "skipped"}.
-    401: key missing, unknown or disabled. 400: deposits not a list. A bad entry is skipped and logged;
+    401: key missing, unknown or disabled. 400: deposits not a list. 413: over MAX_BATCH entries or
+    MAX_BODY bytes. 429: over RATE_PER_MIN for this key. A bad entry is skipped and logged;
     the rest of the batch is stored."""
     access_key = data.get('access_key')
     if not access_key or not isinstance(access_key, str):
@@ -166,15 +202,25 @@ def submit(data: dict):
     deposits = data.get('deposits')
     if not isinstance(deposits, list):
         raise fastapi.HTTPException(status_code=400, detail="Missing required field: deposits (a list)")
+    if len(deposits) > MAX_BATCH:
+        raise fastapi.HTTPException(status_code=413, detail=f"Over {MAX_BATCH} deposits in one request")
+
+    # Key check before WRITE_LOCK: a request with a wrong key never waits for or blocks a write.
+    with deposits_orm.SessionFactory() as session:
+        commander = session.scalars(sqlalchemy.select(deposits_orm.Commander)
+                                    .where(deposits_orm.Commander.access_key == access_key)).one_or_none()
+    if commander is None or not commander.active:
+        logger.warning('submit: refused, key unknown or disabled')
+        raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
+    if _over_rate(commander.id):
+        logger.warning(f'submit: CMDR {commander.name} over {RATE_PER_MIN} requests/min, refused')
+        raise fastapi.HTTPException(status_code=429, detail="Too many requests")
 
     counts = {'new': 0, 'changed': 0, 'same': 0, 'skipped': 0}
     with WRITE_LOCK, deposits_orm.SessionFactory() as session:
-        commander = session.scalars(sqlalchemy.select(deposits_orm.Commander)
-                                    .where(deposits_orm.Commander.access_key == access_key)).one_or_none()
-        if commander is None or not commander.active:
-            logger.warning('submit: refused, key unknown or disabled')
+        commander = session.get(deposits_orm.Commander, commander.id)
+        if commander is None or not commander.active:          # removed or disabled since the key check
             raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
-
         now = _utc(datetime.datetime.now(datetime.timezone.utc))
         try:
             for index, entry in enumerate(deposits):
