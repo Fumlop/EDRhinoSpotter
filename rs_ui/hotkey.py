@@ -19,8 +19,8 @@ The combinations are taken system-wide while EDMC runs. Ctrl+Alt+Z and
 Ctrl+Alt+B: Ctrl+Alt+C, Ctrl+Shift+C and Ctrl+Shift+B were already held by
 other programs on the machine this was written on (RegisterHotKey error 1409),
 and the Ctrl keeps them clear of the NVIDIA overlay's Alt+Z. A combination
-something else already holds is logged as a warning rather than silently
-leaving a key that does nothing; the other one still works. Ctrl+Alt+M was
+something else already holds is logged and listed by taken(); main shows it
+in a popup and on the panel. The other keys still work. Ctrl+Alt+M was
 free here and is far less contested than those; a commander who has bound it
 in the game loses it to EDMC while EDMC runs, with nothing to say so.
 
@@ -86,6 +86,7 @@ MODIFIERS = {"Ctrl": MOD_CONTROL, "Alt": MOD_ALT, "Shift": MOD_SHIFT}
 _thread = None
 _thread_id = None
 _callbacks = {}
+_taken = []              # (key_id, action name, combo, holder) RegisterHotKey refused; taken()
 
 
 def parse(combo):
@@ -143,6 +144,13 @@ def label(key_id):
     return _combo(key_id)
 
 
+def taken():
+    """The keys RegisterHotKey refused at the last start(): [(key_id, action
+    name, combo, holder)], holder the action name of another RhinoSpotter key
+    on the same combo, or None for another program. [] after stop() and off Windows."""
+    return list(_taken)
+
+
 def restart():
     """Settings changed a key: drop the old combinations, take the new ones."""
     stop()
@@ -177,6 +185,7 @@ def stop():
     """Unregister by ending the listening thread's message loop."""
     global _thread, _thread_id
     hotkey_x11.stop()
+    _taken.clear()
     if _thread_id is not None:
         try:
             import ctypes
@@ -196,14 +205,18 @@ def _listen(callbacks, ready):
     kernel32 = ctypes.windll.kernel32
     _thread_id = kernel32.GetCurrentThreadId()
     registered = []
+    names = {kid: name for kid, name, _, _ in ACTIONS}
+    _taken.clear()
     for key_id in callbacks:
         combo = label(key_id)
         flags, vk = parse(combo)
         if user32.RegisterHotKey(None, key_id, flags | MOD_NOREPEAT, vk):
             registered.append(key_id)
         else:
-            logger.warning(f"hotkey: {combo} is taken by another program or another "
-                           f"RhinoSpotter key, it does nothing here")
+            holder = next((names[kid] for kid in registered if label(kid) == combo), None)
+            _taken.append((key_id, names[key_id], combo, holder))
+            logger.warning(f"hotkey: {combo} is taken by "
+                           f"{holder or 'another program'}, it does nothing here")
     ready.set()
     if not registered:
         _thread_id = None

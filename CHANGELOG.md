@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.4.0
+
+**Added**
+
+- Hotkeys: a combo RegisterHotKey refuses (error 1409, held by another program or by a second RhinoSpotter key) is told once in a popup: action, combo, who holds it, and "File > Settings > RhinoSpotter > Hotkeys". The panel line says `<action> key <combo> taken - change it in Settings` while it stays taken and no status, upload or honk/FSS line is shown. Shown combos are kept in the EDMC config key `rhinospotter_hotkey_warned`; a combo that registers again is dropped from it and warns again when taken later. Was: one log line. Report: Ctrl+Alt+M dead after switching accounts on one PC.
+
 ## 7.3.2
 
 **Fixed**

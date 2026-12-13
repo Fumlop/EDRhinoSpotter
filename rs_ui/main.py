@@ -12,7 +12,7 @@ worker fails minutes later somewhere unrelated.
 import threading
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from datetime import datetime, timezone
 
 from rs_core import (bodies, cards, coverage, database, deposit, grounds, instance, migrate,
@@ -75,6 +75,9 @@ _hint_label = None       # the hint's Label, in _status's grid cell
 _hint = ""               # honk, or FSS when the honk brought nothing; shown by _show_line
 _status_text = ""        # notes and errors; shown by _show_line
 _upload_text = ""        # upload state while uploads are on; shown by _show_line
+_hotkey_text = ""        # a hotkey RegisterHotKey refused; shown by _show_line while _hint is empty
+# EDMC config: combos already shown in the taken-hotkey popup; one that registers again is dropped.
+HOTKEY_WARNED_KEY = "rhinospotter_hotkey_warned"
 
 _frame = None
 _status = None           # the one line under the buttons: _status_text > _upload_text > _hint
@@ -241,6 +244,7 @@ def build(parent, updates=True, docked=False):
                   hotkey.TRACE: lambda: _on_ui(tracelog.toggle, _frame),
                   hotkey.PLACED: lambda: _on_ui(tracelog.placed),
                   hotkey.MARK: lambda: _on_ui(mark_key)})
+    _check_hotkeys()
     # winfo_toplevel() on the Tk thread, inside the posted call, not on the press thread.
     press.start(lambda *release: _on_ui(lambda: press.released(_frame.winfo_toplevel(), *release)))
     scan.dock_with(_dock_panel)
@@ -678,6 +682,7 @@ def prefs_changed():
     if _refused is not None:
         return
     minimap.prefs_changed()
+    _check_hotkeys()
     rs_ui.upload.prefs_changed()
     _theme_fields()
     _show_fields()
@@ -1184,17 +1189,48 @@ def _refresh_hint():
     _show_line()
 
 
+def _check_hotkeys():
+    """After hotkey.start() / restart(): one popup for taken combos not shown
+    before (HOTKEY_WARNED_KEY), and the panel line while any is taken."""
+    global _hotkey_text
+    taken = hotkey.taken()
+    lines = [f"{name} ({combo}) is already used by {holder}, so it does nothing." if holder else
+             f"{name} ({combo}) is taken by another program, so it does nothing."
+             for _, name, combo, holder in taken]
+    if not taken:
+        _hotkey_text = ""
+    elif len(taken) == 1:
+        _hotkey_text = f"{taken[0][1]} key {taken[0][2]} taken - change it in Settings"
+    else:
+        _hotkey_text = f"{len(taken)} hotkeys taken - change them in Settings"
+    _show_line()
+    if config is None:
+        return
+    combos = [combo for _, _, combo, _ in taken]
+    warned = [combo for combo in config.get_list(HOTKEY_WARNED_KEY) or [] if combo in combos]
+    new = [line for line, combo in zip(lines, combos) if combo not in warned]
+    if combos:
+        config.set(HOTKEY_WARNED_KEY, list(dict.fromkeys(combos)))
+    else:
+        config.delete(HOTKEY_WARNED_KEY, suppress=True)
+    if new and _frame is not None:
+        text = "\n".join(new) + "\n\nPick another key: File > Settings > RhinoSpotter > Hotkeys."
+        _frame.after_idle(lambda: messagebox.showwarning("RhinoSpotter hotkeys", text,
+                                                         parent=_frame.winfo_toplevel()))
+
+
 def _show_line():
     """The line under the buttons, panel and RhinoData copy: _status_text, else
-    _upload_text, else _hint; off the grid while all three are empty."""
+    _upload_text, else _hint, else _hotkey_text; off the grid while all are empty."""
     said = _status_text or _upload_text
+    hinted = _hint or _hotkey_text
     for status, hint in ((_status, _hint_label), (_docked.get("status"), _docked.get("hint"))):
         if status is None or not status.winfo_exists():
             continue
         status.config(text=said)
-        hint.config(text=_hint)
+        hint.config(text=hinted)
         status.grid() if said else status.grid_remove()
-        hint.grid() if _hint and not said else hint.grid_remove()
+        hint.grid() if hinted and not said else hint.grid_remove()
 
 
 def _set_status(text):
