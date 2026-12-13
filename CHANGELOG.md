@@ -6,6 +6,11 @@
 
 - Hotkeys: a combo RegisterHotKey refuses (error 1409, held by another program or by a second RhinoSpotter key) is told once in a popup: action, combo, who holds it, and "File > Settings > RhinoSpotter > Hotkeys". The panel line says `<action> key <combo> taken - change it in Settings` while it stays taken and no status, upload or honk/FSS line is shown. Shown combos are kept in the EDMC config key `rhinospotter_hotkey_warned`; a combo that registers again is dropped from it and warns again when taken later. Was: one log line. Report: Ctrl+Alt+M dead after switching accounts on one PC.
 
+**Fixed**
+
+- Example deposits server (`examples/deposits_server`): one row per deposit (same body + material within 100 m, great-circle over `planet_radius`; without a radius the same lat/lon to 4 decimals). Was: a new row on every upload, edit and resend. The first uploader is the spotter: only the spotter's uploads change rigs, density, location number; the position stays the first upload's. Any commander sets amount and a depleted mark; no upload clears it. `rev` raised on insert and change only (for the download). A bad entry (bad date, missing field, wrong type) is skipped and logged, the rest of the batch stored; was: 400 or 500 for the whole batch. One session per request with rollback; the module-level ORM cache is gone. Disabled keys get 401. Unknown fields and unknown amount/density names are ignored.
+- Example server admin: `deposits_cli.py` `init` (refuses an existing db, `--force`), `upgrade` (backup, new columns, merges duplicates of a pre-7.4.0 db), `add`, `list`, `disable`; replaces `create_tables.py` (dropped all data on a second run) and `add_new_commander.py`. The server refuses to start on a pre-7.4.0 db until `upgrade` ran. `GET /health`, `requirements.txt`, short English DEPOSITS_SERVER.md. E2E `rs_e2etest/deposits_server_e2e.py` 47/47.
+
 ## 7.3.2
 
 **Fixed**

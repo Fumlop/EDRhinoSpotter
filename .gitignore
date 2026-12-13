@@ -35,3 +35,7 @@ rs_uicheck/out/
 
 examples/deposits_server/example_deposits_server.wpr
 examples/deposits_server/example_deposits_server.wpu
+
+# Example deposits server: admin venv and its data.
+examples/deposits_server/.venv/
+examples/deposits_server/ed_deposits.db*

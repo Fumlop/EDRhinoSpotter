@@ -1,0 +1,78 @@
+# E2E: example deposits server (examples/deposits_server), 7.4.0
+
+Harness: `rs_e2etest/deposits_server_e2e.py`, run with the plugin's Python.
+Server side: the example's own venv (`examples/deposits_server/.venv`,
+`pip install -r requirements.txt`), real `uvicorn` on 127.0.0.1, real
+`deposits_cli.py`, `DEPOSITS_DB` in the run folder. Client side: the real
+`rs_core.upload.UploadCore` on a copy of the live db (LOCALAPPDATA = run
+folder), EDMC's `config` stood in by a dict. Old schema: the pre-7.4.0 example
+(`git show 13fa24c:examples/deposits_server/*`) run as shipped.
+Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
+
+## Ways it can fail
+
+- `init` on an existing db drops the team's data (old `create_tables.py` did).
+- `upgrade` on the old db: columns not added, the server then 500s on every
+  submit; data lost without a backup; duplicates left; rows without `rev`.
+- The old commander key stops working after the upgrade.
+- Same deposit uploaded again (edit, resend, a teammate): a second row.
+- A teammate's upload moves the spotter's position, rigs or density, or takes
+  over "spotted by".
+- A teammate's depleted mark not stored; a later "not depleted" upload clears it.
+- `rev` not raised on a change, raised on an unchanged resend, or two rows
+  with one `rev` under concurrent posts.
+- One bad entry (bad date, missing field, wrong type) 400s or 500s the whole
+  batch of 50; the plugin then resends the good 49 forever.
+- A disabled key still accepted; an unknown key not 401 (the plugin's
+  "check Access Key" line depends on 401).
+- A db error leaves a half-written batch (no rollback); a module-level ORM
+  cache hands out objects of a closed session on the next request.
+- Unknown keys in an entry (`heading`, `terrain`, `system_address`) refused.
+- `/health` missing or needing a key.
+- Live db or live upload data touched.
+
+## Isolation: what is replaced, and what that hides
+
+| Replaced | By | Failures it cannot see |
+|---|---|---|
+| Cloudflare tunnel, https | http on 127.0.0.1 (the plugin allows http only to loopback) | TLS, tunnel timeouts, Cloudflare 502/524 |
+| EDMC config | a dict with `get_str` / `get_bool` / `set` | EDMC type coercion |
+| two commanders on two PCs | one process, a new `UploadCore` per commander on the same bookmark copy, `upload_data.json` deleted between | commanders whose bookmarks differ by a few m for one deposit; clock skew |
+| vScourge's live `ed_deposits.db` | a db written by the old example code with duplicates posted through the old `/submit` | rows his private importer wrote; a schema he changed by hand |
+| several uvicorn workers | one worker | `WRITE_LOCK` is per process: two workers can hand out one `rev` twice |
+
+## Checks
+
+1. Old example: `create_tables.py`, `add_new_commander.py`, old server,
+   one bookmark posted 3 times plus one other: 4 rows (the bug).
+2. The new server on the old db exits and names `deposits_cli.py upgrade`.
+   `deposits_cli.py upgrade`: backup file holding the 4 old rows, `planet_radius` and `rev` added,
+   2 rows left, every row a distinct `rev`; the old key accepted by the new server;
+   a second `upgrade` changes no `rev`.
+3. `init` on that db refuses (exit != 0, rows still there); `init --force` on
+   a new path creates the lookups.
+4. CLI `add` Alice, Bob, Carol prints 32-hex keys; `disable` Carol; `list`
+   shows it.
+5. `/health` 200 without a key.
+6. Alice's plugin uploads the live bookmark copy in batches of 50: panel
+   status "N bookmarks uploaded"; every bookmark has a row on the same body +
+   material within 100 m; no two rows of one body + material within 100 m;
+   every row spotted by Alice; revs distinct.
+7. Alice resends everything (upload_data.json deleted): row count and
+   max(rev) unchanged.
+8. Bob uploads the same bookmarks: row count unchanged, spotter still Alice.
+9. Bob marks X depleted, changes Y's rigs and density and moves it 50 m,
+   uploads: X depleted with a new rev; Y's rigs, density, position and rev
+   unchanged; no new row.
+10. Alice (spotter) uploads Y: rigs and density stored, position kept, new rev;
+    Z's amount-only change stored, new rev; X as not depleted stays depleted;
+    max rev + 2 exactly.
+11. Carol (disabled): plugin line "Upload refused - check Access Key in Settings".
+12. Raw POST of 4 entries: one with a bad date, one missing `latitude`, one with
+    `depleted` "yes", one good with unknown keys: 200, skipped 3, the good one
+    stored; the server log names each skipped entry and its reason.
+13. 2 threads x 20 new deposits posted at once: 40 rows, 40 distinct revs.
+14. Live db and live `upload_data.json` untouched.
+15. A SQLite trigger aborts the second insert of a 2-entry batch: 500, neither
+    row nor body stored; trigger dropped, the first entry again: 200, new 1
+    (no stale object from the failed session). Server log: that one traceback.

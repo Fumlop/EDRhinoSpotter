@@ -1,5 +1,5 @@
 """
-Object Relational Mapper (ORM) classes for our SQLite database used by the deposits_server example.
+Object Relational Mapper (ORM) classes for the SQLite database used by the deposits_server example.
 
 For more information on SQLAlchemy and its ORM features:
 https://docs.sqlalchemy.org/en/21/orm/
@@ -13,23 +13,19 @@ import os
 import sqlalchemy
 from sqlalchemy import ForeignKey, DateTime, Boolean, Integer, Float, String
 import sqlalchemy.orm
-import sqlalchemy.orm.collections
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
- 
-DEBUG = False
 
-DB_FILEPATH = os.path.join(os.path.dirname(__file__), 'ed_deposits.db')
-print(DB_FILEPATH)
+# DEPOSITS_DB overrides the db path (E2E runs, a second server).
+DB_FILEPATH = os.environ.get('DEPOSITS_DB') or os.path.join(os.path.dirname(__file__), 'ed_deposits.db')
 
 ### SQLALCHEMY SETUP ###
 
 engine = sqlalchemy.create_engine(f'sqlite:///{DB_FILEPATH}', echo=False, connect_args={'timeout': 60})
 
-# Create declarative base class, session
 Declarative_Base = sqlalchemy.orm.declarative_base()
+# One session per request or CLI command: `with SessionFactory() as session:`.
 SessionFactory = sqlalchemy.orm.sessionmaker(bind=engine, expire_on_commit=False)
-Session = sqlalchemy.orm.scoped_session(SessionFactory)
 
 
 ## ORM CLASSES ###
@@ -107,6 +103,8 @@ class ImportState(Declarative_Base):
 
 
 class Deposit(Declarative_Base):
+    """One row per deposit: same body + material within MATCH_DISTANCE_M is the same row.
+    `commander` is the spotter (first uploader)."""
     __tablename__ = 'deposit'
 
     id:						Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True, unique=True)
@@ -123,6 +121,7 @@ class Deposit(Declarative_Base):
     location:				Mapped[int] = mapped_column(Integer, nullable=True)
     latitude:               Mapped[float] = mapped_column(Float, nullable=True)
     longitude:              Mapped[float] = mapped_column(Float, nullable=True)
+    planet_radius:          Mapped[float] = mapped_column(Float, nullable=True)     # m; None on old uploads
 
     density_id:             Mapped[int | None] = mapped_column(ForeignKey("density.id", ondelete="RESTRICT"), nullable=True, index=True)
     density:                Mapped["Density | None"] = relationship("Density", foreign_keys=[density_id])
@@ -131,74 +130,51 @@ class Deposit(Declarative_Base):
     amount:                 Mapped["Amount | None"] = relationship("Amount", foreign_keys=[amount_id])
 
     depleted:               Mapped[bool] = mapped_column(Boolean, nullable=True)
-    depleted_time:          Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    depleted_time:          Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     rigs:   				Mapped[int] = mapped_column(Integer, nullable=True)
 
     commander_id:           Mapped[int | None] = mapped_column(ForeignKey("commander.id", ondelete="RESTRICT"), nullable=True, index=True)
     commander:              Mapped["Commander | None"] = relationship("Commander", foreign_keys=[commander_id])
 
-    marked_time:            Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
-    
+    marked_time:            Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
     import_state_id:        Mapped[int | None] = mapped_column(ForeignKey("import_state.id", ondelete="RESTRICT"), nullable=True, index=True)
     import_state:           Mapped["ImportState | None"] = relationship("ImportState", foreign_keys=[import_state_id])
 
-    uploaded_time:          Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    uploaded_time:          Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=True)   # first upload
+    # Raised to max(rev) + 1 on insert and on every change; a client asks for rev > its last.
+    rev:                    Mapped[int] = mapped_column(Integer, nullable=True, index=True)
 
     def __repr__(self):
         return f'<{self.__class__.__name__} "{self.body.name}" loc:{self.location} ({self.latitude}, {self.longitude}) {self.material.name}>'
 
 
-    
+# Columns added after the first release of this example: (table, column, SQL type). upgrade() adds them.
+ADDED_COLUMNS = (('deposit', 'planet_radius', 'FLOAT'),
+                 ('deposit', 'rev', 'INTEGER'))
+
+LOOKUPS = ((Amount, ('Depleted', 'Low', 'Medium', 'High')),
+           (Density, ('Low', 'Medium', 'High')),
+           (ImportState, ('pending', 'imported', 'rejected')))
+
+
 ### FUNCTIONS ###
 
-def get_db_session():
-    """
-    A session is the primary way to interact with the database using the ORM.
-    """
-    return Session
-
-
-def create_tables():	
-    # Base.metadata.create_all(engine) checks for all tables defined within the Base
-    # and creates them in the database if they do not already exist.
+def create_tables():
+    """Create every table and fill the lookup tables. Drops existing tables first."""
     Declarative_Base.metadata.drop_all(engine)
     Declarative_Base.metadata.create_all(engine)
-
-    names = [
-        'Depleted',
-        'Low',
-        'Medium',
-        'High',
-    ]
-
-    for name in names:
-        entry = Amount(name=name)
-        Session.add(entry)
-
-    names = [
-        'Low',
-        'Medium',
-        'High',
-    ]
-
-    for name in names:
-        entry = Density(name=name)
-        Session.add(entry)
-
-    names = [
-        'pending',
-        'imported',
-        'rejected',
-    ]
-
-    for name in names:
-        entry = ImportState(name=name)
-        Session.add(entry)
-
-    Session.commit()
+    with SessionFactory() as session:
+        for model, names in LOOKUPS:
+            session.add_all(model(name=name) for name in names)
+        session.commit()
 
 
-### MAIN ###
-
-if __name__ == '__main__':
-    pass
+def missing_columns():
+    """ADDED_COLUMNS entries the db file does not have yet. Raises SystemExit when the db has no tables."""
+    inspector = sqlalchemy.inspect(engine)
+    tables = {table for table, _, _ in ADDED_COLUMNS}
+    if not tables <= set(inspector.get_table_names()):
+        raise SystemExit(f'{DB_FILEPATH} has no deposit table: run "python deposits_cli.py init" first')
+    have = {table: {column['name'] for column in inspector.get_columns(table)} for table in tables}
+    return [entry for entry in ADDED_COLUMNS if entry[1] not in have[entry[0]]]

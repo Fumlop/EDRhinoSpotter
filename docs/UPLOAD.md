@@ -51,6 +51,8 @@ longitude, rigs, density, amount, depleted, depleted_at, marked_at, kept in
 
 ## Server contract
 
+A server to start from: [examples/deposits_server](../examples/deposits_server/DEPOSITS_SERVER.md).
+
 One request per 50 bookmarks:
 
 ```

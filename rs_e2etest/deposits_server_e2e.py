@@ -1,0 +1,461 @@
+"""E2E harness: example deposits server (examples/deposits_server). Checks and blind spots: deposits_server.md.
+
+Run from the plugin folder:  python rs_e2etest/deposits_server_e2e.py
+Needs examples/deposits_server/.venv with requirements.txt installed, and the live db (copied, never written).
+Writes rs_e2etest/out/<timestamp>/report.txt, server.log, upload.log. Exit code 1 on a failure.
+"""
+
+import json
+import logging
+import math
+import os
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import types
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.dirname(HERE)
+EXAMPLE = os.path.join(PLUGIN, "examples", "deposits_server")
+VPY = os.path.join(EXAMPLE, ".venv", "Scripts", "python.exe")
+OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+LIVE_ROOT = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter")
+LIVE_DB = os.path.join(LIVE_ROOT, "db", "rhinospotter.db")
+LIVE_UPLOAD = os.path.join(LIVE_ROOT, "upload_data.json")
+OLD_REV = "13fa24c"                     # the example as merged from #46
+os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
+shutil.copy(LIVE_DB, os.path.join(OUT, "RhinoSpotter", "db", "rhinospotter.db"))
+live_before = {p: os.stat(p) for p in (LIVE_DB, LIVE_UPLOAD) if os.path.exists(p)}
+os.environ["LOCALAPPDATA"] = OUT
+sys.path.insert(0, PLUGIN)
+sys.stdout.reconfigure(encoding="utf-8")
+
+import requests                                          # noqa: E402
+
+
+class Config:
+    """EDMC's config as far as rs_core.upload reads it."""
+
+    def __init__(self):
+        self.values = {}
+
+    def get_str(self, key, default=None):
+        return self.values.get(key, default)
+
+    def get_bool(self, key, default=False):
+        return self.values.get(key, default)
+
+    def set(self, key, value):
+        self.values[key] = value
+
+
+sys.modules["config"] = types.SimpleNamespace(config=Config())
+
+import rs_api                                            # noqa: E402
+from rs_core import database                             # noqa: E402
+from rs_core import upload                               # noqa: E402
+
+assert database.PATH.startswith(OUT), database.PATH
+logging.getLogger().handlers.clear()
+logging.getLogger().addHandler(logging.FileHandler(os.path.join(OUT, "upload.log"), encoding="utf-8"))
+logging.getLogger().setLevel(logging.INFO)
+config = upload.config
+upload.NEW_BOOKMARKS_CHECK_INTERVAL = 0.5    # s
+lines, failed = [], 0
+servers = []
+
+
+def check(name, ok, detail=""):
+    global failed
+    failed += not ok
+    line = f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  [{detail}]" if detail else "")
+    lines.append(line)
+    print(line, flush=True)
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_for(cond, timeout):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.05)
+    return cond()
+
+
+def start_server(cwd, env, log_name):
+    """uvicorn deposits_server:app from `cwd` on a free port; the base URL once /health or / answers."""
+    port = free_port()
+    log = open(os.path.join(OUT, log_name), "a", encoding="utf-8")
+    proc = subprocess.Popen([VPY, "-m", "uvicorn", "deposits_server:app", "--host", "127.0.0.1",
+                             "--port", str(port)], cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT)
+    servers.append(proc)
+    base = f"http://127.0.0.1:{port}"
+
+    def up():
+        try:
+            requests.get(base + "/docs", timeout=0.5)
+            return True
+        except requests.RequestException:
+            return False
+    if not wait_for(up, 20):
+        raise RuntimeError(f"server in {cwd} did not start, see {log_name}")
+    return proc, base
+
+
+def stop_server(proc):
+    proc.terminate()
+    proc.wait(10)
+
+
+def cli(*args, env):
+    """deposits_cli.py with the venv; (exit code, stdout + stderr)."""
+    done = subprocess.run([VPY, "deposits_cli.py", *args], cwd=EXAMPLE, env=env,
+                          capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+def rows(db):
+    """Server deposits: dicts with body, material, lat, lon, radius, rigs, depleted, spotter, density, amount, rev."""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    cols = {c[1] for c in conn.execute("PRAGMA table_info(deposit)")}
+    extra = ", d.planet_radius, d.rev" if "rev" in cols else ", NULL, NULL"
+    found = [dict(zip(("id", "body", "material", "lat", "lon", "rigs", "depleted", "spotter", "density",
+                       "amount", "radius", "rev"), r))
+             for r in conn.execute(
+                 "SELECT d.id, b.name, m.name, d.latitude, d.longitude, d.rigs, d.depleted, c.name, dn.name, a.name"
+                 + extra + " FROM deposit d JOIN body b ON b.id = d.body_id JOIN material m ON m.id = d.material_id"
+                 " LEFT JOIN commander c ON c.id = d.commander_id LEFT JOIN density dn ON dn.id = d.density_id"
+                 " LEFT JOIN amount a ON a.id = d.amount_id ORDER BY d.id")]
+    conn.close()
+    return found
+
+
+def metres(radius, a_lat, a_lon, b_lat, b_lon):
+    """Haversine, written here independently of deposits_util."""
+    p1, p2 = math.radians(a_lat), math.radians(b_lat)
+    h = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b_lon - a_lon) / 2) ** 2)
+    return 2 * radius * math.asin(math.sqrt(h))
+
+
+def near(radius, a_lat, a_lon, b_lat, b_lon):
+    if radius:
+        return metres(radius, a_lat, a_lon, b_lat, b_lon) <= 100.0
+    return (round(a_lat, 4), round(a_lon, 4)) == (round(b_lat, 4), round(b_lon, 4))
+
+
+def row_of(bookmark, table):
+    """The server rows a bookmark maps to: same body + material within 100 m."""
+    return [r for r in table if r["body"] == bookmark["body"] and r["material"] == bookmark["material"]
+            and near(bookmark["planet_radius"] or r["radius"], bookmark["latitude"], bookmark["longitude"],
+                     r["lat"], r["lon"])]
+
+
+def plugin_upload(url, key, fresh=True, timeout=60):
+    """One plugin upload round as `key`; fresh: upload_data.json deleted first. The panel status line."""
+    if fresh and upload.UPLOAD_DATA_FILEPATH.exists():
+        upload.UPLOAD_DATA_FILEPATH.unlink()
+    config.set(upload.UPLOAD_URL_KEY, url)
+    config.set(upload.UPLOAD_ACCESS_KEY_KEY, key)
+    core = upload.UploadCore()
+    core.update(True)
+    wait_for(lambda: core.status_msg.endswith("uploaded") or "Settings" in core.status_msg
+             or "Contact" in core.status_msg or "log" in core.status_msg, timeout)
+    time.sleep(0.8)                             # one more check interval: a second round would show here
+    status = core.status_msg                    # update(False) clears it
+    core.update(False)
+    return status
+
+
+def set_bookmark(bookmark_id, **fields):
+    """Edit one bookmark in the run's db copy: JSON data and the mirrored columns."""
+    conn = sqlite3.connect(database.PATH)
+    data = json.loads(conn.execute("SELECT data FROM bookmarks WHERE id = ?", (bookmark_id,)).fetchone()[0])
+    data.update(fields)
+    conn.execute("UPDATE bookmarks SET data = ?, rigs = ?, depleted_at = ? WHERE id = ?",
+                 (json.dumps(data), data.get("rigs"), data.get("depleted_at"), bookmark_id))
+    conn.commit()
+    conn.close()
+
+
+def entry(body, lat, lon, **over):
+    base = {"system": "E2E System", "body": body, "location": 1, "material": "Painite", "rigs": 3,
+            "latitude": lat, "longitude": lon, "planet_radius": 2_000_000.0, "amount": "High",
+            "density": "Medium", "depleted": False, "depleted_at": None,
+            "marked_at": "2026-12-01T10:00:00Z", "commander": "x"}
+    base.update(over)
+    return base
+
+
+def main():
+    env = dict(os.environ)
+    if not os.path.exists(VPY):
+        check("0 example venv present (premise)", False, VPY)
+        return
+
+    # 1. The pre-7.4.0 example, run as shipped, collects duplicates.
+    old = os.path.join(OUT, "old_example")
+    os.makedirs(old)
+    for name in ("deposits_orm.py", "deposits_util.py", "deposits_server.py", "create_tables.py",
+                 "add_new_commander.py"):
+        src = subprocess.run(["git", "show", f"{OLD_REV}:examples/deposits_server/{name}"], cwd=PLUGIN,
+                             capture_output=True, text=True, encoding="utf-8").stdout
+        with open(os.path.join(old, name), "w", encoding="utf-8") as f:
+            f.write(src)
+    old_env = {k: v for k, v in env.items() if k != "DEPOSITS_DB"}
+    subprocess.run([VPY, "create_tables.py"], cwd=old, env=old_env, capture_output=True)
+    added = subprocess.run([VPY, "add_new_commander.py"], cwd=old, env=old_env, capture_output=True, text=True).stdout
+    old_key = added.split("key:")[1].split(">")[0] if "key:" in added else ""
+    proc, base = start_server(old, old_env, "server_old.log")
+    one = entry("E2E Old 1", 10.0, 20.0)
+    other = entry("E2E Old 2", -5.0, 7.0)
+    for batch in ([one], [one], [one, other]):
+        requests.post(base + "/submit", json={"access_key": old_key, "deposits": batch}, timeout=10)
+    stop_server(proc)
+    old_db = os.path.join(old, "ed_deposits.db")
+    check("1 old example: one bookmark posted 3 times + one other -> 4 rows", len(rows(old_db)) == 4,
+          f"{len(rows(old_db))} rows")
+
+    # 2. upgrade in place.
+    db = os.path.join(OUT, "server", "ed_deposits.db")
+    os.makedirs(os.path.dirname(db))
+    shutil.copy(old_db, db)
+    env["DEPOSITS_DB"] = db
+    early = subprocess.run([VPY, "-c", "import deposits_server"], cwd=EXAMPLE, env=env, capture_output=True, text=True)
+    check("2 new server on the old db refuses to start and says upgrade",
+          early.returncode != 0 and "deposits_cli.py upgrade" in early.stdout + early.stderr,
+          (early.stdout + early.stderr).strip()[-160:])
+    code, said = cli("upgrade", env=env)
+    upgraded = rows(db)
+    backups = [n for n in os.listdir(os.path.dirname(db)) if n.endswith(".bak")]
+    check("2 upgrade: exit 0", code == 0, said.strip().replace("\n", " | "))
+    check("2 upgrade: a backup beside the db holding the 4 old rows",
+          len(backups) == 1 and len(rows(os.path.join(os.path.dirname(db), backups[0]))) == 4, str(backups))
+    check("2 upgrade: 2 rows left, one per deposit", len(upgraded) == 2, f"{len(upgraded)} rows")
+    revs = [r["rev"] for r in upgraded]
+    check("2 upgrade: every row a distinct rev", None not in revs and len(set(revs)) == len(revs), str(revs))
+    cli("upgrade", env=env)
+    check("2 second upgrade: revs unchanged", [r["rev"] for r in rows(db)] == revs, str([r["rev"] for r in rows(db)]))
+
+    # 3. init refuses an existing db.
+    code, said = cli("init", env=env)
+    check("3 init on an existing db refuses, rows kept", code != 0 and len(rows(db)) == 2, said.strip()[:120])
+    fresh_env = dict(env, DEPOSITS_DB=os.path.join(OUT, "server", "fresh.db"))
+    code, said = cli("init", env=fresh_env)
+    conn = sqlite3.connect(fresh_env["DEPOSITS_DB"])
+    amounts = [r[0] for r in conn.execute("SELECT name FROM amount ORDER BY id")]
+    conn.close()
+    check("3 init on a new path: tables and lookups", code == 0 and amounts == ["Depleted", "Low", "Medium", "High"],
+          str(amounts))
+
+    # 4. CLI commanders.
+    keys = {}
+    for name in ("Alice", "Bob", "Carol"):
+        code, said = cli("add", name, env=env)
+        keys[name] = said.strip().rsplit(": ", 1)[-1]
+        check(f"4 add {name}: 32-hex key", code == 0 and len(keys[name]) == 32
+              and all(c in "0123456789abcdef" for c in keys[name]), said.strip())
+    code, said = cli("add", "Alice", env=env)
+    check("4 add an existing name refuses", code != 0, said.strip())
+    cli("disable", "Carol", env=env)
+    code, said = cli("list", env=env)
+    check("4 list shows Carol disabled", "disabled  Carol" in said, said.strip().replace("\n", " | "))
+
+    proc, base = start_server(EXAMPLE, env, "server.log")
+    url = base + "/submit"
+    r = requests.post(url, json={"access_key": old_key, "deposits": [one]}, timeout=10)
+    check("2 old key accepted by the new server; resend fills planet_radius, no new row",
+          r.status_code == 200 and r.json().get("changed") == 1 and len(rows(db)) == 2, r.text[:200])
+    r = requests.post(url, json={"access_key": old_key, "deposits": [one]}, timeout=10)
+    check("2 second resend: same", r.status_code == 200 and r.json().get("same") == 1, r.text[:200])
+
+    # 5. /health.
+    r = requests.get(base + "/health", timeout=5)
+    check("5 /health 200 without a key", r.status_code == 200 and r.json() == {"status": "ok"}, r.text[:100])
+
+    # 6. Alice uploads the live bookmark copy through the plugin.
+    marks = rs_api.bookmarks()
+    before = len(rows(db))
+    status = plugin_upload(url, keys["Alice"])
+    table = [r for r in rows(db) if r["spotter"] != "Jack Sparrow"]
+    check("6 Alice: plugin status", status == f"{len(marks)} bookmarks uploaded", status)
+    unmatched = [m["id"] for m in marks if not row_of(m, table)]
+    check("6 every bookmark has a row on its body + material within 100 m", not unmatched,
+          f"{len(marks)} bookmarks, {len(table)} rows, unmatched ids {unmatched[:10]}")
+    close = [(a["id"], b["id"]) for i, a in enumerate(table) for b in table[i + 1:]
+             if a["body"] == b["body"] and a["material"] == b["material"]
+             and near(a["radius"] or b["radius"], a["lat"], a["lon"], b["lat"], b["lon"])]
+    check("6 no two rows of one body + material within 100 m", not close, str(close[:10]))
+    check("6 every new row spotted by Alice", all(r["spotter"] == "Alice" for r in table),
+          str({r["spotter"] for r in table}))
+    all_revs = [r["rev"] for r in rows(db)]
+    check("6 revs distinct", len(set(all_revs)) == len(all_revs), f"{len(all_revs)} rows")
+    check("6 rows = bookmarks less merged ones", len(table) <= len(marks) and len(rows(db)) == before + len(table),
+          f"{len(table)} rows for {len(marks)} bookmarks")
+
+    # 7. Alice resends everything.
+    n_rows, max_rev = len(rows(db)), max(r["rev"] for r in rows(db))
+    status = plugin_upload(url, keys["Alice"])
+    check("7 Alice resend: same rows, max rev unchanged",
+          len(rows(db)) == n_rows and max(r["rev"] for r in rows(db)) == max_rev,
+          f"{status}; rows {len(rows(db))}/{n_rows}, max rev {max(r['rev'] for r in rows(db))}/{max_rev}")
+
+    # 8. Bob uploads the same bookmarks.
+    status = plugin_upload(url, keys["Bob"])
+    table = [r for r in rows(db) if r["spotter"] != "Jack Sparrow"]
+    check("8 Bob: same rows, spotter still Alice",
+          len(rows(db)) == n_rows and all(r["spotter"] == "Alice" for r in table), status)
+
+    # 9. Bob marks X depleted; changes Y's rigs, density and moves it 50 m. X, Y, Z: bookmarks alone on
+    # their row, not depleted, with a planet radius (50 m must stay inside the 100 m match).
+    single = [m for m in marks if len(row_of(m, table)) == 1 and not m["depleted"] and m["planet_radius"]
+              and sum(1 for o in marks if row_of(o, table) == row_of(m, table)) == 1]
+    if len(single) < 3:
+        check("9 three bookmarks alone on their row (premise)", False, f"{len(single)}")
+        return
+    x, y, z = single[0], single[1], single[2]
+    x_row, y_row, z_row = (row_of(m, table)[0] for m in (x, y, z))
+    new_rigs = 6 if (y["rigs"] or 0) != 6 else 2
+    new_density = "Low" if y["density"] != "Low" else "High"
+    moved_lat = y["latitude"] + math.degrees(50.0 / y["planet_radius"])
+    set_bookmark(x["id"], depleted_at="2026-12-13T10:00:00Z")
+    set_bookmark(y["id"], rigs=new_rigs, density=new_density, latitude=moved_lat)
+    status = plugin_upload(url, keys["Bob"], fresh=False)
+    now = {r["id"]: r for r in rows(db)}
+    check("9 Bob's upload: 2 changed bookmarks sent", status == "2 bookmarks uploaded", status)
+    check("9 Bob's depleted mark stored, new rev", now[x_row["id"]]["depleted"] == 1
+          and now[x_row["id"]]["rev"] > max_rev, str(now[x_row["id"]]))
+    y_now = now[y_row["id"]]
+    check("9 Bob's rigs, density and 50 m move on Alice's row ignored, rev unchanged",
+          (y_now["rigs"], y_now["density"], y_now["lat"], y_now["lon"], y_now["rev"])
+          == (y_row["rigs"], y_row["density"], y_row["lat"], y_row["lon"], y_row["rev"]),
+          f"{y_now} vs {y_row}")
+    check("9 the moved bookmark made no new row", len(rows(db)) == n_rows, f"{len(rows(db))} vs {n_rows}")
+
+    # 10. Alice (spotter): Y's rigs and density stored, position kept; Z's amount stored;
+    # X uploaded not depleted stays depleted.
+    set_bookmark(x["id"], depleted_at=None)
+    new_amount = "Low" if z["amount"] != "Low" else "Medium"
+    set_bookmark(z["id"], amount=new_amount)
+    rev_before = max(r["rev"] for r in rows(db))
+    status = plugin_upload(url, keys["Alice"])
+    now = {r["id"]: r for r in rows(db)}
+    y_now = now[y_row["id"]]
+    check("10 Alice's rigs and density stored with a new rev, position kept",
+          (y_now["rigs"], y_now["density"], y_now["lat"], y_now["lon"]) == (new_rigs, new_density, y_row["lat"],
+                                                                            y_row["lon"])
+          and y_now["rev"] > rev_before, f"{status}; {y_now}")
+    check("10 Alice's amount-only change stored with a new rev",
+          now[z_row["id"]]["amount"] == new_amount and now[z_row["id"]]["rev"] > rev_before, str(now[z_row["id"]]))
+    check("10 Alice's 'not depleted' does not clear the mark", now[x_row["id"]]["depleted"] == 1,
+          str(now[x_row["id"]]))
+    check("10 only Y and Z changed: max rev + 2", max(r["rev"] for r in rows(db)) == rev_before + 2,
+          f"{max(r['rev'] for r in rows(db))} vs {rev_before}")
+
+    # 11. Carol is disabled.
+    status = plugin_upload(url, keys["Carol"])
+    check("11 Carol (disabled): plugin says check Access Key", status == "Upload refused - check Access Key in Settings",
+          status)
+
+    # 12. Bad entries skipped, the good one stored.
+    n = len(rows(db))
+    good = entry("E2E Bad batch", 1.0, 1.0, heading=90.0, terrain="flat", system_address=123)
+    batch = [entry("E2E Bad batch", 2.0, 2.0, marked_at="13.12.2026"),
+             {k: v for k, v in entry("E2E Bad batch", 3.0, 3.0).items() if k != "latitude"},
+             entry("E2E Bad batch", 4.0, 4.0, depleted="yes"), good]
+    r = requests.post(url, json={"access_key": keys["Alice"], "deposits": batch}, timeout=10)
+    body = r.json() if r.status_code == 200 else {}
+    check("12 batch with 3 bad entries: 200, skipped 3, new 1, unknown keys ignored",
+          r.status_code == 200 and body.get("skipped") == 3 and body.get("new") == 1 and len(rows(db)) == n + 1,
+          r.text[:200])
+    r = requests.post(url, json={"access_key": "0" * 32, "deposits": []}, timeout=10)
+    check("12 unknown key: 401", r.status_code == 401, str(r.status_code))
+    r = requests.post(url, json={"access_key": keys["Alice"], "deposits": []}, timeout=10)
+    check("12 empty list: 200", r.status_code == 200, r.text[:100])
+    r = requests.post(url, json={"access_key": keys["Alice"]}, timeout=10)
+    check("12 no deposits list: 400", r.status_code == 400, str(r.status_code))
+
+    # 13. Concurrent posts.
+    n = len(rows(db))
+    codes = []
+
+    def poster(t):
+        for i in range(20):
+            res = requests.post(url, json={"access_key": keys["Alice"],
+                                           "deposits": [entry(f"E2E Concurrent {t}", float(i), float(t))]},
+                                timeout=20)
+            codes.append(res.status_code)
+    threads = [threading.Thread(target=poster, args=(t,)) for t in (1, 2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    after = rows(db)
+    new_revs = [r["rev"] for r in after if r["body"].startswith("E2E Concurrent")]
+    check("13 2 threads x 20 posts: all 200, 40 rows, 40 distinct revs",
+          codes.count(200) == 40 and len(after) == n + 40 and len(set(new_revs)) == 40,
+          f"codes {set(codes)}, rows {len(after) - n}, revs {len(set(new_revs))}")
+    all_revs = [r["rev"] for r in after]
+    check("13 all revs distinct over the table", len(set(all_revs)) == len(all_revs))
+
+    # 15. A db error mid-batch: whole batch rolled back, the next request works (no stale ORM objects).
+    n = len(rows(db))
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TRIGGER e2e_boom BEFORE INSERT ON deposit WHEN NEW.body_id ="
+                 " (SELECT id FROM body WHERE name = 'E2E Boom') BEGIN SELECT RAISE(ABORT, 'e2e boom'); END")
+    conn.commit()
+    r = requests.post(url, json={"access_key": keys["Alice"],
+                                 "deposits": [entry("E2E Rollback", 30.0, 30.0), entry("E2E Boom", 31.0, 31.0)]},
+                      timeout=10)
+    bodies = [b for (b,) in conn.execute("SELECT name FROM body WHERE name IN ('E2E Rollback', 'E2E Boom')")]
+    check("15 db error mid-batch: 500, no row and no body of the batch stored",
+          r.status_code == 500 and len(rows(db)) == n and not bodies, f"{r.status_code}, bodies {bodies}")
+    conn.execute("DROP TRIGGER e2e_boom")
+    conn.commit()
+    conn.close()
+    r = requests.post(url, json={"access_key": keys["Alice"], "deposits": [entry("E2E Rollback", 30.0, 30.0)]},
+                      timeout=10)
+    check("15 next request with the rolled-back body: 200, new 1",
+          r.status_code == 200 and r.json().get("new") == 1 and len(rows(db)) == n + 1, r.text[:200])
+
+    with open(os.path.join(OUT, "server.log"), encoding="utf-8") as f:
+        log = f.read()
+    reasons = ("entry 0 skipped: bad date", "entry 1 skipped: missing latitude",
+               "entry 2 skipped: depleted not true/false")
+    check("12 server log names each skipped entry and why", log.count("skipped:") == 3
+          and all(reason in log for reason in reasons), f"{log.count('skipped:')} skipped lines")
+    check("15 server log: one error, the injected one, batch rolled back",
+          log.count(" ERROR ") == 1 and "batch of 2 rolled back" in log and "e2e boom" in log,
+          f"{log.count(' ERROR ')} ERROR lines")
+
+
+try:
+    main()
+except Exception:
+    check("harness ran to the end", False, traceback.format_exc()[-400:])
+finally:
+    for proc in servers:
+        if proc.poll() is None:
+            stop_server(proc)
+
+for path, st in live_before.items():
+    now = os.stat(path)
+    check(f"14 live {os.path.basename(path)} untouched", (st.st_size, st.st_mtime_ns) == (now.st_size, now.st_mtime_ns))
+check("14 harness db is the run copy", database.PATH.startswith(OUT), database.PATH)
+
+with open(os.path.join(OUT, "report.txt"), "w", encoding="utf-8") as report:
+    report.write(f"deposits server E2E  {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+    report.write(f"{len(lines) - failed}/{len(lines)} passed\n\n" + "\n".join(lines) + "\n")
+print(f"{len(lines) - failed}/{len(lines)} passed  ->  {OUT}")
+sys.exit(1 if failed else 0)

@@ -1,72 +1,70 @@
 # Deposits Server Example
 
-## Overview
-RhinoSpotter has an optional feature allowing CMDRs to upload their deposit bookmarks to a central server. This allows CMDRs to share deposit locations & data with others on their ED "team" or community. There is no global server. A server must be run and managed by an individual ED team. This explains how to set up a simple server compatible with the upload feature in RhinoSpotter.
+A small server your team runs to collect RhinoSpotter bookmarks. There is no
+global server: each team runs its own. Python 3.13, FastAPI, Uvicorn,
+SQLAlchemy, SQLite. Tested on Windows 10 and 11.
 
-This deposits server does the following:
-1. Authenticates the client
-2. Validates the data
-3. Writes to a SQLite database
-4. Returns a response to client
+## Setup
 
-## Architecture
-The structure of this example is pretty simple. Here is a needlessly-detailed overview of how it works:
+1. In this folder: `python -m pip install -r requirements.txt`
+2. Create the database: `python deposits_cli.py init`
+3. Add each commander: `python deposits_cli.py add "CMDR Name"` - prints their access key.
+4. Start the server: `run_server.bat`, or
+   `uvicorn deposits_server:app --host 127.0.0.1 --port 9000`
+5. Give each commander the server URL and their key. They enter both in
+   EDMC > File > Settings > RhinoSpotter.
 
-1. The RhinoSpotter EDMC plugin sends a POST request to your server URL.
-2. Cloudflare receives the HTTPS request.
-3. Cloudflare forwards it through your tunnel.
-4. cloudflared.exe passes the request to Uvicorn on your specified port.
-5. Uvicorn passes the request to FastAPI in your Python server script.
-6. FastAPI executes your /submit handler.
-7. Python code validates and processes the submission.
-8. Python code uses SQLAlchemy to create ORM objects and write their data into SQLite tables.
-9. FastAPI generates a response.
-10. Uvicorn sends the response back through Cloudflare to the client.
+The plugin only sends to `https://` addresses (plain `http://` only to
+localhost). To reach the server from outside, put it behind a
+[Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/): no port
+forwarding, your IP stays hidden, TLS included, free (needs your own domain).
 
-## Requirements
-This has been tested only on Windows 10, but should be compatible with other OS. Parts of this are not strictly necessary to run a deposits server, so YMMV.
+## Admin commands
 
-### Python
-This example is written in Python, tested on 3.13, but earlier 3.x releases may work fine. The following extension packages are required for the example:
+| Command | Does |
+|---|---|
+| `python deposits_cli.py init` | Creates `ed_deposits.db`. Refuses if it exists; `--force` deletes its data. |
+| `python deposits_cli.py add "CMDR Name"` | New commander, prints the key |
+| `python deposits_cli.py list` | All commanders, active or disabled, with keys |
+| `python deposits_cli.py disable "CMDR Name"` | That key is refused from now on |
+| `python deposits_cli.py upgrade` | Updates a database from the example before 7.4.0 (see below) |
 
-- [SQLAlchemy](https://pypi.org/project/SQLAlchemy/) - I often use this when working with any database in Python. The Object Relational Mapper (ORM) features are great, and allow you to work with database records like they are regular Python objects. For this example, it's only used to store the uploaded deposits. You can use straight `sqlite` or any other DB interface if you prefer
-- [FastAPI](https://pypi.org/project/fastapi/) - Creats an easy API for RhinoSpotter clients to use
+`DEPOSITS_DB` sets another database path.
 
-### Uvicorn
-For this I assume Uvicord is installed, which is a web server exposing the FastAPI to external clients. This is what listens to HTTP requests and passes them on to the Python code.
+## Upgrading from the example before 7.4.0
 
-You could use Python's built-in HTTP server instead, but Uvicorn supports asychronous request handling. This can be useful when multiple EDMC RhinoSpotter clients submit data simultaneously.
+Stop the server, run `python deposits_cli.py upgrade`, start it again. The server refuses to start on an
+old database until then. It
+first copies the database to `ed_deposits.db.<time>.bak`, then adds the new
+columns and merges duplicate rows into one per deposit. Existing keys keep
+working.
 
-### Cloudflare Tunnel
-The deposits server I run for my community, [FLC Federal United Command](https://discord.com/invite/fuc), runs on a home PC, but clients don't connect directly to it. Instead I use a [tunnel hosted by Cloudflare](https://developers.cloudflare.com/tunnel/). Advantages of a tunnel:
+## What the server stores
 
-- No port forwarding
-- IP address of server PC stays hidden
-- DDoS protection
-- TLS included
-- Cloudflare tunnels are free
+- One row per deposit. An upload on the same body, same material, within
+  100 m of a stored deposit updates that row.
+- The first commander to upload a deposit is its spotter. Only the spotter's
+  uploads change rigs, density and location number; the position never moves.
+- Any commander can set the amount and mark a deposit depleted. An upload
+  never clears a depleted mark.
+- A bad entry is skipped and logged; the rest of the batch is stored. The plugin counts it as sent and does not
+  send it again until it changes. A database error stores nothing of that batch (500); the plugin retries later.
+- Fields and amount/density names the server does not know are ignored.
+- Run one Uvicorn worker (the default).
 
-Using a tunnel is optional, but I recommend it if you're running something like this from a local home network. Cloudflare tunnels require the use of a custom domain, but those are cheap. See the [Cloudflare Tunnel page](https://developers.cloudflare.com/tunnel/) for details on setting one up.
+Browse the data with [DB Browser for SQLite](https://sqlitebrowser.org/).
 
-## Setup Instructions
-To run this example server...
+## Endpoints
 
-1. Set up a Cloudflare tunnel, including installation of `cloudflared.exe`. See Cloudflare tunnel docs for details on setting this up.
-2. Install FastAPI + Uvicorn for Python:  
-`python -m pip install fastapi "uvicorn[standard]"`
-3. Install SQLAlchemy for Python:  
-`python -m pip install SQLAlchemy`
-4. Create the SQLite database tables. To do this, open a command prompt, go to the examples folder and run `create_tables.py`. It will create a new SQLite file named `ed_deposits.db'. NOTE: Running this again will delete existing data in your DB!
-5. Add one or more commanders using the `add_new_commander.py`` script. See its docstrings for details.
-6. Run the server using uvicorn. Change port number to match what your tunnel expects. An example `run_server.bat` is included here.
-`uvicorn deposits_server:app --host 127.0.0.1 --port 9000`
+| | |
+|---|---|
+| `POST /submit` | `{"access_key": "...", "deposits": [...]}` from the plugin. 200: `{"status": "ok", "new", "changed", "same", "skipped"}`. 401: key missing, unknown or disabled. 400: no `deposits` list. |
+| `GET /health` | `{"status": "ok"}`, no key needed |
 
-As a final step, contact your teammates and give them your server's URL, and their individual access keys generated by the script in #5 above. They need to add the URL and their key in EDMC File / Settings, under the RhinoSpotter tab.
-
-## What Next?
-Now that you're collecting RhinoSpotter deposit bookmarks for your team, it's up to you to use it! You can browse records in your SQLite DB using a tool like [DB Browser for SQLite](https://sqlitebrowser.org/).
-
-An easy way to share it would be to write another script that queries `deposit` records from your MySQL database and populates a Google Sheet you share with teammembers.
+What the plugin sends: [docs/UPLOAD.md](../../docs/UPLOAD.md).
 
 ## Contact
-If you have problems please log an issue on the [RhinoSpotter Github repo](https://github.com/Fumlop/EDRhinoSpotter). You can also find me on Discord as vScourge.
+
+Problems: open an issue on the [RhinoSpotter GitHub repo](https://github.com/Fumlop/EDRhinoSpotter),
+or find vScourge on Discord. vScourge runs this example for
+[FLC Federal United Command](https://discord.com/invite/fuc).
