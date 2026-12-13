@@ -4,9 +4,13 @@ caller's session; nothing is cached between sessions.
 """
 
 # Python std lib
+import contextlib
 import datetime
 import math
+import os
 import secrets
+import sqlite3
+import sys
 
 import sqlalchemy as sa
 
@@ -19,7 +23,29 @@ MATCH_DISTANCE_M = 100.0
 MATCH_DECIMALS = 4
 
 
+BACKUPS_KEPT = 14      # newest copies kept in backups/ beside the db; 14 d at one a day
+
+
 ### FUNCTIONS ###
+
+def backup(keep=BACKUPS_KEPT):
+    """Copy the db into backups/ beside it with the sqlite3 backup API (consistent while the server
+    writes); the newest `keep` copies stay. Returns the copy's path."""
+    source = deposits_orm.DB_FILEPATH
+    folder = os.path.join(os.path.dirname(os.path.abspath(source)), 'backups')
+    stem = os.path.splitext(os.path.basename(source))[0]
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, f'{stem}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M%S-%f}.db')   # UTC: sorts by time across DST
+    with contextlib.closing(sqlite3.connect(source)) as src, contextlib.closing(sqlite3.connect(target)) as dst:
+        src.backup(dst)
+    copies = sorted(n for n in os.listdir(folder) if n.startswith(stem + '-') and n.endswith('.db'))
+    for name in copies[:-keep]:
+        try:
+            os.remove(os.path.join(folder, name))
+        except OSError as exc:                  # locked on Windows: the new copy is made, the old one stays
+            print(f'backup: {name} not removed: {exc}', file=sys.stderr)
+    return target
+
 
 def get_or_add(session, model, name):
     """The `model` row named `name`, added to the session when missing."""

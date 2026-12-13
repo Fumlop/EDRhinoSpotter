@@ -33,9 +33,10 @@ request (413), 120 requests per minute per key (429), 20 connections at once
 |---|---|
 | `python deposits_cli.py init` | Creates `ed_deposits.db`. Refuses if it exists; `--force` deletes its data. |
 | `python deposits_cli.py add "CMDR Name"` | New commander, prints the key |
-| `python deposits_cli.py list` | All commanders, active or disabled, with keys |
+| `python deposits_cli.py list` | All commanders, active or disabled, with the first 4 characters of each key |
 | `python deposits_cli.py disable "CMDR Name"` | That key is refused from now on |
 | `python deposits_cli.py upgrade` | Updates a database from the example before 8.0.0 (see below) |
+| `python deposits_cli.py backup` | Copies the database into `backups/` now |
 
 `DEPOSITS_DB` sets another database path.
 
@@ -43,7 +44,7 @@ request (413), 120 requests per minute per key (429), 20 connections at once
 
 Stop the server, run `python deposits_cli.py upgrade`, start it again. The server refuses to start on an
 old database until then. It
-first copies the database to `ed_deposits.db.<time>.bak`, then adds the new
+first copies the database into `backups/`, then adds the new
 columns and merges duplicate rows into one per deposit. Existing keys keep
 working.
 
@@ -57,6 +58,27 @@ nothing for the commander to do. A new token ends the old one. `disable` stops b
 every token of that commander. Plugins before 8.0.0 keep sending the access
 key; that still works.
 
+## Backups
+
+The server copies the database into `backups/` beside it at start and every
+24 h, and keeps the newest 14 copies. The copy is consistent while the server
+writes (SQLite backup API). To restore: stop the server, copy one file from
+`backups/` over `ed_deposits.db`, start the server. Each copy is the whole
+database (14 copies = 14 x its size) and holds every access key: keep
+`backups/` as private as the database.
+
+**Strongly recommended: copy backups off the machine.** `backups/` sits on the
+same disk as the database; a dead disk or a lost Pi takes both. A daily cron
+job (Linux, Pi) that makes a copy and moves it elsewhere:
+
+```
+# crontab -e   (03:30 every night; adjust the paths)
+30 3 * * * cd /home/pi/deposits_server && .venv/bin/python deposits_cli.py backup && rsync -a backups/ backuphost:deposits_backups/
+```
+
+On Windows the same with Task Scheduler: `.venv\Scripts\python.exe deposits_cli.py backup`,
+then copy `backups\` to another drive or a cloud folder.
+
 ## What the server stores
 
 - One row per deposit. An upload on the same body, same material, within
@@ -65,6 +87,12 @@ key; that still works.
   uploads change rigs, density and location number; the position never moves.
 - Any commander can set the amount and mark a deposit depleted. An upload
   never clears a depleted mark.
+- Refused per entry: a material that is not a surface material, a date before
+  2014-12-16 or after tomorrow, numbers out of range, names over 64 characters
+  or with control characters.
+- Over 5000 new deposits from one commander in 24 h: a batch with a new one is
+  refused whole (429), the plugin tries again in 30 min. Batches of known
+  deposits still go through.
 - A bad entry is skipped and logged; the rest of the batch is stored. The plugin counts it as sent and does not
   send it again until it changes. A database error stores nothing of that batch (500); the plugin retries later.
 - Fields and amount/density names the server does not know are ignored.

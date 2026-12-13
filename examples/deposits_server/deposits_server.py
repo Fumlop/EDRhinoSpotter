@@ -6,6 +6,7 @@ import collections
 import datetime
 import logging
 import math
+import os
 import unicodedata
 import threading
 import time
@@ -27,6 +28,22 @@ if deposits_orm.missing_columns():
     raise SystemExit(f'{deposits_orm.DB_FILEPATH} is from an older example: run "python deposits_cli.py upgrade" first')
 deposits_orm.Declarative_Base.metadata.create_all(deposits_orm.engine)      # new tables only (upload_token)
 
+BACKUP_HOURS = 24
+
+
+def _backups():
+    """deposits_util.backup() at start and every BACKUP_HOURS h; after a failure the next try is in 1 h."""
+    while True:
+        try:
+            logger.info(f'backup: {os.path.basename(deposits_util.backup())}')
+            time.sleep(BACKUP_HOURS * 3600)
+        except Exception:
+            logger.exception('backup failed')
+            time.sleep(3600)
+
+
+threading.Thread(target=_backups, name='backup', daemon=True).start()
+
 app = fastapi.FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(fastapi.middleware.gzip.GZipMiddleware, minimum_size=1000)
 
@@ -42,6 +59,18 @@ _recent_lock = threading.Lock()
 PAGE = 200                      # deposits per download answer; 200 are about 60 KB JSON, 10 KB gzip
 MAX_NAME = 64                   # characters of a system/body/material name; the plugin's share.MAX_TEXT
 MAX_REV = 2 ** 62               # largest "after"; SQLite INTEGER is 64-bit signed
+NEW_PER_DAY = 5000              # new deposits per commander per 24 h; a batch with a new one over it: 429
+EARLIEST = datetime.datetime(2014, 12, 16)      # Elite Dangerous release; dates before it are refused
+# Surface materials, as rs_core/spotmark.MATERIALS; others are refused (the plugin drops them on download).
+MATERIALS = frozenset(m.lower() for m in (
+    "Alexandrite", "Bastnasite", "Bromellite", "Copper", "Deuterium",
+    "Diamond", "Gold", "Grandidierite", "Haematite", "Helium", "Helium-3",
+    "Iridium", "Jadeite", "Lithium", "Low Temp Diamonds", "Magnesite",
+    "Methanol Monohydrate Crystals", "Monazite", "Olivine", "Osmium",
+    "Palladium", "Periclase Dunite", "Platinum", "Quartz Pyroxenite",
+    "Rhodplumsite", "Ruby", "Samarium", "Sapphire", "Serendibite", "Silver",
+    "Tantalum", "Thorium", "Thortveitite", "Titanium", "Tritium",
+    "Uraninite", "Uranium", "Water"))
 
 REQUIRED_FIELDS = (
     'system',
@@ -94,6 +123,8 @@ def clean_entry(entry):
     for field in ('system', 'body', 'material'):
         if not _name(entry[field]):
             return None, f'{field} not a name'
+    if entry['material'].strip().lower() not in MATERIALS:
+        return None, 'material not a surface material'
     if not _number(entry['latitude']) or not -90 <= entry['latitude'] <= 90:
         return None, 'latitude not in -90..90'
     if not _number(entry['longitude']) or not -180 <= entry['longitude'] <= 180:
@@ -114,6 +145,10 @@ def clean_entry(entry):
         depleted_at, marked_at = _time(entry['depleted_at']), _time(entry['marked_at'])
     except (ValueError, OverflowError) as exc:
         return None, f'bad date: {exc}'
+    latest = _utc(datetime.datetime.now(datetime.timezone.utc)) + datetime.timedelta(days=1)
+    for moment in (depleted_at, marked_at):
+        if moment is not None and not EARLIEST <= moment <= latest:
+            return None, 'date before 2014-12-16 or in the future'
     return {'system': entry['system'].strip(), 'body': entry['body'].strip(),
             'material': entry['material'].strip(), 'location': entry['location'],
             'rigs': entry['rigs'], 'latitude': float(entry['latitude']),
@@ -268,6 +303,9 @@ def submit(data: dict):
             commander = session.get(deposits_orm.Commander, commander.id)
             if commander is None or not commander.active:          # removed or disabled since the key check
                 raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
+            since = now - datetime.timedelta(days=1)
+            new_today = session.scalar(sqlalchemy.select(sqlalchemy.func.count(deposits_orm.Deposit.id)).where(
+                deposits_orm.Deposit.commander_id == commander.id, deposits_orm.Deposit.uploaded_time > since))
             try:
                 for index, entry in enumerate(deposits):
                     fields, reason = clean_entry(entry)
@@ -279,8 +317,14 @@ def submit(data: dict):
                     counts[result] += 1
                     if result != 'same':
                         logger.info(f'submit: {result} {fields["body"]!r}, {fields["material"]!r}, CMDR {commander.name!r}')
+                if counts['new'] and new_today + counts['new'] > NEW_PER_DAY:
+                    session.rollback()
+                    logger.warning(f'submit: CMDR {commander.name!r} over {NEW_PER_DAY} new deposits in 24 h, batch refused')
+                    raise fastapi.HTTPException(status_code=429, detail="Daily limit of new deposits")
                 issued = deposits_util.issue_token(session, commander, now) if token is None else None
                 session.commit()
+            except fastapi.HTTPException:
+                raise
             except Exception:
                 session.rollback()
                 logger.exception(f'submit: CMDR {commander.name}, batch of {len(deposits)} rolled back')

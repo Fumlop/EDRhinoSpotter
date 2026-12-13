@@ -177,7 +177,7 @@ def plugin_upload(url, key, fresh=True, timeout=60):
     config.set(upload.UPLOAD_ACCESS_KEY_KEY, key)
     core = upload.UploadCore()
     core.update(True)
-    wait_for(lambda: core.status_msg.endswith("uploaded") or "Settings" in core.status_msg
+    wait_for(lambda: core.status_msg.endswith(("uploaded", "received")) or "Settings" in core.status_msg
              or "Contact" in core.status_msg or "log" in core.status_msg, timeout)
     time.sleep(0.8)                             # one more check interval: a second round would show here
     status = core.status_msg                    # update(False) clears it
@@ -202,7 +202,7 @@ def server_log():
 
 
 def entry(body, lat, lon, **over):
-    base = {"system": "E2E System", "body": body, "location": 1, "material": "Painite", "rigs": 3,
+    base = {"system": "E2E System", "body": body, "location": 1, "material": "Monazite", "rigs": 3,
             "latitude": lat, "longitude": lon, "planet_radius": 2_000_000.0, "amount": "High",
             "density": "Medium", "depleted": False, "depleted_at": None,
             "marked_at": "2026-12-01T10:00:00Z", "commander": "x"}
@@ -250,10 +250,11 @@ def main():
           (early.stdout + early.stderr).strip()[-160:])
     code, said = cli("upgrade", env=env)
     upgraded = rows(db)
-    backups = [n for n in os.listdir(os.path.dirname(db)) if n.endswith(".bak")]
+    backup_dir = os.path.join(os.path.dirname(db), "backups")
+    backups = sorted(os.listdir(backup_dir)) if os.path.isdir(backup_dir) else []
     check("2 upgrade: exit 0", code == 0, said.strip().replace("\n", " | "))
-    check("2 upgrade: a backup beside the db holding the 4 old rows",
-          len(backups) == 1 and len(rows(os.path.join(os.path.dirname(db), backups[0]))) == 4, str(backups))
+    check("2 upgrade: a backup in backups/ holding the 4 old rows",
+          len(backups) == 1 and len(rows(os.path.join(backup_dir, backups[0]))) == 4, str(backups))
     check("2 upgrade: 2 rows left, one per deposit", len(upgraded) == 2, f"{len(upgraded)} rows")
     revs = [r["rev"] for r in upgraded]
     check("2 upgrade: every row a distinct rev", None not in revs and len(set(revs)) == len(revs), str(revs))
@@ -273,7 +274,7 @@ def main():
 
     # 4. CLI commanders.
     keys = {}
-    for name in ("Alice", "Bob", "Carol", "Dave", "Erin", "Frank"):
+    for name in ("Alice", "Bob", "Carol", "Dave", "Erin", "Frank", "Gina"):   # Gina: raw requests of 12-15
         code, said = cli("add", name, env=env)
         keys[name] = said.strip().rsplit(": ", 1)[-1]
         check(f"4 add {name}: 64-hex key", code == 0 and len(keys[name]) == 64
@@ -301,7 +302,7 @@ def main():
     before = len(rows(db))
     status = plugin_upload(url, keys["Alice"])
     table = [r for r in rows(db) if r["spotter"] != "Jack Sparrow"]
-    check("6 Alice: plugin status", status == f"{len(marks)} bookmarks uploaded", status)
+    check("6 Alice: plugin status", status.startswith(f"{len(marks)} bookmarks uploaded"), status)
     unmatched = [m["id"] for m in marks if not row_of(m, table)]
     check("6 every bookmark has a row on its body + material within 100 m", not unmatched,
           f"{len(marks)} bookmarks, {len(table)} rows, unmatched ids {unmatched[:10]}")
@@ -399,16 +400,16 @@ def main():
     batch = [entry("E2E Bad batch", 2.0, 2.0, marked_at="13.12.2026"),
              {k: v for k, v in entry("E2E Bad batch", 3.0, 3.0).items() if k != "latitude"},
              entry("E2E Bad batch", 4.0, 4.0, depleted="yes"), good]
-    r = requests.post(url, json={"access_key": keys["Alice"], "deposits": batch}, timeout=10)
+    r = requests.post(url, json={"access_key": keys["Gina"], "deposits": batch}, timeout=10)
     body = r.json() if r.status_code == 200 else {}
     check("12 batch with 3 bad entries: 200, skipped 3, new 1, unknown keys ignored",
           r.status_code == 200 and body.get("skipped") == 3 and body.get("new") == 1 and len(rows(db)) == n + 1,
           r.text[:200])
     r = requests.post(url, json={"access_key": "0" * 32, "deposits": []}, timeout=10)
     check("12 unknown key: 401", r.status_code == 401, str(r.status_code))
-    r = requests.post(url, json={"access_key": keys["Alice"], "deposits": []}, timeout=10)
+    r = requests.post(url, json={"access_key": keys["Gina"], "deposits": []}, timeout=10)
     check("12 empty list: 200", r.status_code == 200, r.text[:100])
-    r = requests.post(url, json={"access_key": keys["Alice"]}, timeout=10)
+    r = requests.post(url, json={"access_key": keys["Gina"]}, timeout=10)
     check("12 no deposits list: 400", r.status_code == 400, str(r.status_code))
 
     # 17. Upload token: renewal, expiry, an old plugin's request, a disabled commander.
@@ -476,7 +477,7 @@ def main():
 
     def poster(t):
         for i in range(20):
-            res = requests.post(url, json={"access_key": keys["Alice"],
+            res = requests.post(url, json={"access_key": keys["Gina"],
                                            "deposits": [entry(f"E2E Concurrent {t}", float(i), float(t))]},
                                 timeout=20)
             codes.append(res.status_code)
@@ -499,7 +500,7 @@ def main():
     conn.execute("CREATE TRIGGER e2e_boom BEFORE INSERT ON deposit WHEN NEW.body_id ="
                  " (SELECT id FROM body WHERE name = 'E2E Boom') BEGIN SELECT RAISE(ABORT, 'e2e boom'); END")
     conn.commit()
-    r = requests.post(url, json={"access_key": keys["Alice"],
+    r = requests.post(url, json={"access_key": keys["Gina"],
                                  "deposits": [entry("E2E Rollback", 30.0, 30.0), entry("E2E Boom", 31.0, 31.0)]},
                       timeout=10)
     bodies = [b for (b,) in conn.execute("SELECT name FROM body WHERE name IN ('E2E Rollback', 'E2E Boom')")]
@@ -508,7 +509,7 @@ def main():
     conn.execute("DROP TRIGGER e2e_boom")
     conn.commit()
     conn.close()
-    r = requests.post(url, json={"access_key": keys["Alice"], "deposits": [entry("E2E Rollback", 30.0, 30.0)]},
+    r = requests.post(url, json={"access_key": keys["Gina"], "deposits": [entry("E2E Rollback", 30.0, 30.0)]},
                       timeout=10)
     check("15 next request with the rolled-back body: 200, new 1",
           r.status_code == 200 and r.json().get("new") == 1 and len(rows(db)) == n + 1, r.text[:200])
@@ -544,7 +545,7 @@ def main():
     mark = len(server_log())
     status = plugin_upload(url, keys["Erin"])
     all_rows = rows(db)
-    # The harness's own entries use Painite, not a surface material: the plugin refuses them (share.check).
+    # Rows in materials the plugin refuses (share.check); none since the server checks materials too.
     server_rows = [r for r in all_rows if r["material"] in spotmark.MATERIALS]
     erin = rs_api.bookmarks()
     pages = server_log()[mark:].count("CMDR Erin downloads")
@@ -554,8 +555,8 @@ def main():
           len(erin) == len(server_rows) and pages == -(-len(all_rows) // 200)
           and status == f"1 bookmarks uploaded, {len(server_rows) - 1} team bookmarks received",
           f"{len(erin)} local, {len(server_rows)} of {len(all_rows)} on the server, {pages} pages, {status}")
-    check("18 non-surface materials refused and counted in the log",
-          refused >= len(all_rows) - len(server_rows) > 0, f"{refused} logged, {len(all_rows) - len(server_rows)} on the server")
+    check("18 server holds only surface materials, the plugin refused none",
+          len(server_rows) == len(all_rows) and refused == 0, f"{refused} refused, {len(all_rows) - len(server_rows)} non-surface on the server")
     by_spotter = collections.Counter(b["commander"] for b in erin)
     spotters = collections.Counter(r["spotter"] for r in server_rows)
     check("18 each imported bookmark carries its spotter as commander", by_spotter == spotters,
@@ -590,13 +591,24 @@ def main():
     check("18 Erin marks one of Alice's deposits depleted: server row depleted, spotter still Alice",
           status.startswith("1 bookmarks uploaded") and stored["depleted"] and stored["spotter"] == "Alice", status)
     database.PATH, upload.UPLOAD_DATA_FILEPATH = alice_db, alice_data
-    alice_before = len(rs_api.bookmarks())
+    alice_before = rs_api.bookmarks()
     status = plugin_upload(url, keys["Alice"], fresh=False, timeout=3)
     alice_after = rs_api.bookmarks()
-    check("18 Alice's pull adds only Erin's bookmark, no duplicates of her own",
-          len(alice_after) == alice_before + 1
-          and sum(1 for b in alice_after if b["commander"] == "Erin" and b["body"] == "E2E Erin 1") == 1,
-          f"{alice_before} -> {len(alice_after)}")
+    known = {b["id"] for b in alice_before}
+
+    def within_100m(a, b):
+        radius = a["planet_radius"] or b["planet_radius"]
+        if a["body"] != b["body"] or a["material"] != b["material"] or not radius:
+            return False
+        p1, p2 = math.radians(a["latitude"]), math.radians(b["latitude"])
+        h = (math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2)
+             * math.sin(math.radians(b["longitude"] - a["longitude"]) / 2) ** 2)
+        return 2 * radius * math.asin(math.sqrt(h)) <= 100
+
+    dupes = [b for b in alice_after if b["id"] not in known and any(within_100m(b, o) for o in alice_before)]
+    check("18 Alice's pull: Erin's bookmark in once, no new bookmark within 100 m of one she had",
+          not dupes and sum(1 for b in alice_after if b["commander"] == "Erin" and b["body"] == "E2E Erin 1") == 1,
+          f"{len(alice_before)} -> {len(alice_after)}, {len(dupes)} dupes")
     mine = [b for b in rs_api.bookmarks() if b["body"] == target["body"] and b["material"] == target["material"]
             and b["latitude"] == target["latitude"] and b["longitude"] == target["longitude"]]
     check("18 Alice's next round: her own bookmark depleted, no second one",
@@ -651,6 +663,44 @@ def main():
     code, said = cli("list", env=env)
     check("19 list shows no full access key", keys["Alice"] not in said and keys["Alice"][:4] in said,
           said.strip().splitlines()[0] if said.strip() else "")
+
+    # 21. Plausibility, backups, daily limit.
+    server_src = open(os.path.join(EXAMPLE, "deposits_server.py"), encoding="utf-8").read()
+    listed = set(re.findall(r'"([A-Z][A-Za-z0-9 -]+)"', server_src.split("MATERIALS = frozenset", 1)[1].split("))", 1)[0]))
+    check("21 server material list equals rs_core/spotmark.MATERIALS", listed == set(spotmark.MATERIALS),
+          str(listed ^ set(spotmark.MATERIALS)))
+    mark = len(server_log())
+    r = requests.post(url, json={"access_key": keys["Erin"], "deposits": [
+        entry("E2E Painite", 9.0, 1.0, material="Painite"), entry("E2E Old date", 9.0, 2.0, marked_at="2010-01-01T00:00:00Z"),
+        entry("E2E Future", 9.0, 3.0, depleted=True, depleted_at="2030-01-01T00:00:00Z")]}, timeout=10)
+    part = server_log()[mark:]
+    check("21 Painite, a 2010 date, a 2030 date: skipped with the reason",
+          r.status_code == 200 and r.json().get("skipped") == 3 and "material not a surface material" in part
+          and part.count("before 2014-12-16 or in the future") >= 2, r.text[:100])
+    made = sorted(os.listdir(backup_dir))
+    check("21 server start made a backup in backups/", len(made) >= 2 and "backup: " in server_log(), str(made[-1:]))
+    for _ in range(15):
+        cli("backup", env=env)
+    kept = os.listdir(backup_dir)
+    check("21 cli backup x15: the newest 14 kept, each a readable db with rows",
+          len(kept) == 14 and len(rows(os.path.join(backup_dir, sorted(kept)[-1]))) == len(rows(db)), str(len(kept)))
+    requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Frank Known", 9.0, 8.0)]}, timeout=10)
+    conn = sqlite3.connect(db)
+    frank_id = conn.execute("SELECT id FROM commander WHERE name = 'Frank'").fetchone()[0]
+    conn.executemany("INSERT INTO deposit (commander_id, uploaded_time, latitude, longitude) VALUES (?, datetime('now'), ?, 0)",
+                     [(frank_id, i / 1000) for i in range(5000)])
+    conn.commit()
+    mark = len(server_log())
+    r = requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Limit", 9.0, 9.0)]}, timeout=10)
+    again = requests.post(url, json={"access_key": keys["Frank"], "deposits": [entry("E2E Frank Known", 9.0, 8.0)]}, timeout=10)
+    conn.execute("DELETE FROM deposit WHERE commander_id = ? AND body_id IS NULL", (frank_id,))
+    conn.commit()
+    conn.close()
+    check("21 5000 new deposits in 24 h: the next new one 429, nothing stored",
+          r.status_code == 429 and not [x for x in rows(db) if x["body"] == "E2E Limit"]
+          and "CMDR 'Frank' over 5000 new deposits in 24 h" in server_log()[mark:], str(r.status_code))
+    check("21 at the limit a batch of a known deposit still 200, nothing new",
+          again.status_code == 200 and again.json().get("new") == 0, again.text[:120])
 
     # 20. Fuzz: 110 requests with mutated entries (Frank's key), 100 junk bodies before the key check.
     rng = random.Random(20261213)

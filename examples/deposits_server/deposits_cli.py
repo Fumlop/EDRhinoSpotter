@@ -4,13 +4,12 @@ Admin commands for the deposits server db (DEPOSITS_DB, default ed_deposits.db b
     python deposits_cli.py init [--force]   create the tables; --force drops an existing db's data
     python deposits_cli.py upgrade          older db: add new columns, merge duplicate rows (backup first)
     python deposits_cli.py add NAME         new commander, prints the access key
-    python deposits_cli.py list             commanders, active flag, keys
+    python deposits_cli.py list             commanders, active flag, first 4 characters of each key
     python deposits_cli.py disable NAME     key refused from now on (401)
+    python deposits_cli.py backup           copy the db into backups/ now (the server does it daily)
 """
 import argparse
-import datetime
 import os
-import shutil
 import sys
 
 import sqlalchemy as sa
@@ -47,9 +46,7 @@ def upgrade():
     if not os.path.exists(deposits_orm.DB_FILEPATH):
         sys.exit(f'{deposits_orm.DB_FILEPATH} not found. Use "init" for a new db.')
     missing = deposits_orm.missing_columns()
-    backup = f'{deposits_orm.DB_FILEPATH}.{datetime.datetime.now():%Y%m%d-%H%M%S}.bak'
-    shutil.copyfile(deposits_orm.DB_FILEPATH, backup)
-    print(f'Backup: {backup}')
+    print(f'Backup: {deposits_util.backup()}')
     with deposits_orm.engine.begin() as conn:
         for table, column, sql_type in missing:
             conn.execute(sa.text(f'ALTER TABLE {table} ADD COLUMN {column} {sql_type}'))
@@ -126,6 +123,7 @@ def main(argv=None):
     commands.add_parser('add').add_argument('name')
     commands.add_parser('list')
     commands.add_parser('disable').add_argument('name')
+    commands.add_parser('backup')
     args = parser.parse_args(argv)
     if args.command == 'init':
         init(args.force)
@@ -137,6 +135,10 @@ def main(argv=None):
         list_commanders()
     elif args.command == 'disable':
         disable(args.name)
+    elif args.command == 'backup':
+        if not os.path.exists(deposits_orm.DB_FILEPATH):
+            sys.exit(f'{deposits_orm.DB_FILEPATH} not found.')
+        print(f'Backup: {deposits_util.backup()}')
 
 
 if __name__ == '__main__':

@@ -34,6 +34,8 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
   to an own bookmark, downloads sent back as uploads, depleted not reaching the
   spotter's PC, deposits without radius dropped, a replaced server db (rev
   reset) never downloading again, a commander without bookmarks never asking.
+- Plausibility: non-surface materials or impossible dates stored; one key
+  filling the db; no backup, or backups piling up without end.
 - Hostile input: an inf radius breaking every download, chunked framing past
   the body limit, names that are folder steps or carry control characters,
   integers that overflow SQLite, the API docs open, keys printed by `list`.
@@ -57,7 +59,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
 1. Old example: `create_tables.py`, `add_new_commander.py`, old server,
    one bookmark posted 3 times plus one other: 4 rows (the bug).
 2. The new server on the old db exits and names `deposits_cli.py upgrade`.
-   `deposits_cli.py upgrade`: backup file holding the 4 old rows, `planet_radius` and `rev` added,
+   `deposits_cli.py upgrade`: backup in `backups/` holding the 4 old rows, `planet_radius` and `rev` added,
    2 rows left, every row a distinct `rev`; the old key accepted by the new server;
    a second `upgrade` changes no `rev`.
 3. `init` on that db refuses (exit != 0, rows still there); `init --force` on
@@ -121,3 +123,10 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     control/bidi strings, lists, dicts, bad dates), sometimes a junk `after`;
     100 junk bodies (invalid JSON, wrong shapes, random bytes). No 500, the
     server answers `/health`, no new ERROR line in its log.
+21. Plausibility (8.0.0): Painite (not a surface material), a 2010 date, a
+    2030 depleted date: skipped with the reason. Server start writes a backup
+    to `backups/`; `cli backup` x15 keeps the newest 14, each a readable db.
+    5000 deposits of Frank's in 24 h (inserted by the harness): his next new
+    one 429, nothing stored, the log names it; a resend of one of his known
+    deposits still 200 with new 0. The server's MATERIALS list equals
+    rs_core/spotmark.MATERIALS.
