@@ -1,7 +1,7 @@
 # Deposits Server Example
 
 A small server your team runs to collect RhinoSpotter bookmarks. There is no
-global server: each team runs its own. Python 3.13, FastAPI, Uvicorn,
+global server: each team runs its own. Python 3.13 or 3.14, FastAPI, Uvicorn,
 SQLAlchemy, SQLite.
 
 How a bookmark gets there and back:

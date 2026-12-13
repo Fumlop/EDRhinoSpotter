@@ -27,7 +27,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 EXAMPLE = os.path.join(PLUGIN, "examples", "deposits_server")
-VPY = os.path.join(EXAMPLE, ".venv", "Scripts", "python.exe")
+VPY = os.environ.get("DEPOSITS_VPY") or os.path.join(EXAMPLE, ".venv", "Scripts", "python.exe")   # DEPOSITS_VPY: another server Python
 OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
 LIVE_ROOT = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter")
 LIVE_DB = os.path.join(LIVE_ROOT, "db", "rhinospotter.db")

@@ -144,3 +144,6 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     `PAGE = 7`, TOKEN_DAYS="3", BACKUPS_KEPT= gives 2 / 3, PAGE=9 from the
     environment wins, empty and missing keys keep their defaults;
     RATE_PER_MIN=lots stops the start with a message naming the key.
+
+Server Python: `DEPOSITS_VPY=<python.exe>` runs the server and CLI with another venv
+(3.14: 101/101, out/20261213-135856).
