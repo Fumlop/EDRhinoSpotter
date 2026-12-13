@@ -140,3 +140,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     download carries it. Gina's old 12-01 mark again: stays active. A new mark
     12-10, then depleted false without mined_again_at or with 12-08: stays
     depleted.
+24. Admin settings (8.0.0): a .env (DEPOSITS_ENV) with MAX_BATCH=2,
+    `PAGE = 7`, TOKEN_DAYS="3", BACKUPS_KEPT= gives 2 / 3, PAGE=9 from the
+    environment wins, empty and missing keys keep their defaults;
+    RATE_PER_MIN=lots stops the start with a message naming the key.

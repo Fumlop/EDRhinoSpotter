@@ -23,11 +23,14 @@ stop a request or an entry. All three on one page: [flow.html](flow.html).
      (Debian 12 / Pi OS refuse a system-wide `pip install`); then use `.venv/bin/python` for the
      commands below. `run_server.sh` finds `.venv` by itself.
    - Windows: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`
-2. Create the database: `python deposits_cli.py init`
-3. Add each commander: `python deposits_cli.py add "CMDR Name"` - prints their access key.
-4. Start the server: `run_server.bat` (Windows), `./run_server.sh` (Linux), or
-   `uvicorn deposits_server:app --host 127.0.0.1 --port 9000 --limit-concurrency 20`
-5. Give each commander the server URL and their key. They enter both in
+2. Optional: copy `example.env` to `.env` and change what you need (port,
+   database path, limits, backups). Without `.env` the defaults apply.
+3. Create the database: `python deposits_cli.py init`
+4. Add each commander: `python deposits_cli.py add "CMDR Name"` - prints their access key.
+5. Start the server: `./run_server.sh` (Linux) or `run_server.bat` (Windows).
+   Both read `HOST`, `PORT` and `LIMIT_CONCURRENCY` from `.env`
+   (default 127.0.0.1, 9000, 20).
+6. Give each commander the server URL and their key. They enter both in
    EDMC > File > Settings > RhinoSpotter.
 
 Host it wherever you like: a VPS, a home PC, a Raspberry Pi. The plugin only
@@ -38,8 +41,15 @@ forwarding, works with a dynamic IP, your IP stays hidden, DDoS protection
 and TLS included, free with your own domain).
 
 The server itself only has rudimentary limits: 50 deposits and 256 KB per
-request (413), 120 requests per minute per key (429), 20 connections at once
-(`--limit-concurrency` in `run_server.bat` / `run_server.sh`).
+request (413), 120 requests per minute per key (429), 20 connections at once.
+Each is a key in `example.env`.
+
+## Settings
+
+Every admin setting is a key in `example.env`, with its default. The server
+reads the environment first, then `.env` beside the server
+(`DEPOSITS_ENV=<path>` for another file), then the default. A value that is
+not a number where one is needed stops the start with a message naming the key.
 
 ## Admin commands
 
@@ -52,7 +62,7 @@ request (413), 120 requests per minute per key (429), 20 connections at once
 | `python deposits_cli.py upgrade` | Updates a database from the example before 8.0.0 (see below) |
 | `python deposits_cli.py backup` | Copies the database into `backups/` now |
 
-`DEPOSITS_DB` sets another database path.
+`DEPOSITS_DB` in `.env` sets another database path.
 
 ## Upgrading from the example before 8.0.0
 

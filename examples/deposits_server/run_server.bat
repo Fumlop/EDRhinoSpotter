@@ -1,4 +1,8 @@
-rem Change below port number to match your config.yml used by cloudflared.exe
+rem HOST, PORT, LIMIT_CONCURRENCY: .env, else 127.0.0.1:9000, 20.
 cd /d "%~dp0"
+set "HOST=127.0.0.1"
+set "PORT=9000"
+set "LIMIT_CONCURRENCY=20"
+if exist .env for /f "usebackq eol=# tokens=1,* delims==" %%a in (".env") do set "%%a=%%b"
 if exist .venv\Scripts\uvicorn.exe set "PATH=%~dp0.venv\Scripts;%PATH%"
-uvicorn deposits_server:app --host 127.0.0.1 --port 9000 --limit-concurrency 20
+uvicorn deposits_server:app --host %HOST% --port %PORT% --limit-concurrency %LIMIT_CONCURRENCY%

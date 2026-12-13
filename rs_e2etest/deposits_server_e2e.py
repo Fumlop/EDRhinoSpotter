@@ -764,6 +764,22 @@ def main():
     check("23 new mark 12-10; depleted false without mined_again_at, or with 12-08: stays depleted",
           bool(again_state()[0][0]), str(again_state()))
 
+    # 24. .env: values from the file, the environment wins, a bad value stops the start with its key.
+    env_file = os.path.join(OUT, "test.env")
+    with open(env_file, "w", encoding="utf-8") as f:
+        f.write("# comment\nMAX_BATCH=2\nPAGE = 7\nTOKEN_DAYS=\"3\"\nBACKUPS_KEPT=\n")
+    probe = "import deposits_server as s, deposits_util as u; print(s.MAX_BATCH, s.PAGE, u.TOKEN_DAYS, u.BACKUPS_KEPT, s.RATE_PER_MIN)"
+    read = subprocess.run([VPY, "-c", probe], cwd=EXAMPLE, capture_output=True, text=True,
+                          env={**env, "DEPOSITS_ENV": env_file, "PAGE": "9"})
+    check("24 .env read (2, 3), environment wins (PAGE 9), empty and missing keep defaults (14, 120)",
+          read.stdout.split() == ["2", "9", "3", "14", "120"], (read.stdout + read.stderr).strip()[-200:])
+    with open(env_file, "a", encoding="utf-8") as f:
+        f.write("RATE_PER_MIN=lots\n")
+    bad = subprocess.run([VPY, "-c", probe], cwd=EXAMPLE, capture_output=True, text=True,
+                         env={**env, "DEPOSITS_ENV": env_file})
+    check("24 RATE_PER_MIN=lots: no start, the message names the key",
+          bad.returncode != 0 and "RATE_PER_MIN='lots'" in bad.stderr, bad.stderr.strip()[-160:])
+
     # 20. Fuzz: 110 requests with mutated entries (Frank's key), 100 junk bodies before the key check.
     rng = random.Random(20261213)
     junk_values = [None, True, -1, 0, 2 ** 70, -1e308, 1e308, "", " ", "..", "x" * 5000, "\u202e\x00\n",

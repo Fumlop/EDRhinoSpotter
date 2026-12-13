@@ -15,9 +15,11 @@ from sqlalchemy import ForeignKey, DateTime, Boolean, Integer, Float, String
 import sqlalchemy.orm
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+import deposits_config
+
 
 # DEPOSITS_DB overrides the db path (E2E runs, a second server).
-DB_FILEPATH = os.environ.get('DEPOSITS_DB') or os.path.join(os.path.dirname(__file__), 'ed_deposits.db')
+DB_FILEPATH = deposits_config.get('DEPOSITS_DB', os.path.join(os.path.dirname(__file__), 'ed_deposits.db'))
 
 ### SQLALCHEMY SETUP ###
 

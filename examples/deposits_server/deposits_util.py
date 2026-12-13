@@ -14,6 +14,7 @@ import sys
 
 import sqlalchemy as sa
 
+import deposits_config
 import deposits_orm
 
 # Same body + material within this distance is the same deposit. m; the plugin's bookmark radius.
@@ -23,7 +24,7 @@ MATCH_DISTANCE_M = 100.0
 MATCH_DECIMALS = 4
 
 
-BACKUPS_KEPT = 14      # newest copies kept in backups/ beside the db; 14 d at one a day
+BACKUPS_KEPT = deposits_config.get('BACKUPS_KEPT', 14)      # newest copies kept in backups/ beside the db; 14 d at one a day
 
 
 ### FUNCTIONS ###
@@ -79,7 +80,7 @@ def add_commander(session, name):
     return commander
 
 
-TOKEN_DAYS = 42        # upload token lifetime, d; then the plugin sends the access key once for a new one
+TOKEN_DAYS = deposits_config.get('TOKEN_DAYS', 42)        # upload token lifetime, d; then the plugin sends the access key once for a new one
 
 
 def authenticate(session, key, now):

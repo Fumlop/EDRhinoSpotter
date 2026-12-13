@@ -40,3 +40,4 @@ examples/deposits_server/example_deposits_server.wpu
 examples/deposits_server/.venv/
 examples/deposits_server/ed_deposits.db*
 examples/deposits_server/backups/
+examples/deposits_server/.env
