@@ -13,3 +13,5 @@ pytest.ini export-ignore
 examples/ export-ignore
 # Shell scripts run on Linux: LF even in a Windows checkout.
 *.sh text eol=lf
+# Batch files: CRLF, cmd.exe misreads labels in LF files.
+*.bat text eol=crlf
