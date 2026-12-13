@@ -148,3 +148,9 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
 
 Server Python: `DEPOSITS_VPY=<python.exe>` runs the server and CLI with another venv
 (3.14: 101/101, out/20261213-135856).
+25. Update (team server 1.0.0): a fake release site (local, TEAMSERVER_RELEASES)
+    says v9.9.9. A copy of the server started with run_server.bat writes
+    server.pid and logs 'update available: v9.9.9'; `deposits_update.py check`
+    exits 0. update.bat stops it, copies the 9.9.9 files (VERSION, NEW.txt),
+    keeps .env and the db, skips a '..' zip entry, runs install.bat and starts
+    it again: /health 200 on the same port, a new pid. No test run calls GitHub.

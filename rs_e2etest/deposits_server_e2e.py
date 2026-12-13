@@ -212,6 +212,7 @@ def entry(body, lat, lon, **over):
 
 def main():
     env = dict(os.environ)
+    env["TEAMSERVER_RELEASES"] = "http://127.0.0.1:9"       # release check: no call to GitHub from a test run
     if not os.path.exists(VPY):
         check("0 team server checkout with .venv present (premise): rs_e2etest/teamserver or TEAMSERVER_DIR", False, VPY)
         return
@@ -786,6 +787,85 @@ def main():
                          env={**env, "DEPOSITS_ENV": env_file})
     check("24 RATE_PER_MIN=lots: no start, the message names the key",
           bad.returncode != 0 and "RATE_PER_MIN='lots'" in bad.stderr, bad.stderr.strip()[-160:])
+
+    # 25. Update: release check logs a newer release; update.bat stops, copies, installs, starts again.
+    import http.server, io, zipfile                    # noqa: E401
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w") as z:
+        tracked = subprocess.run(["git", "ls-files"], cwd=EXAMPLE, capture_output=True, text=True).stdout.split()
+        for name in tracked:
+            data = open(os.path.join(EXAMPLE, name), "rb").read()
+            if name == "deposits_update.py":
+                data = data.replace(b"VERSION = '1.0.0'", b"VERSION = '9.9.9'")
+            z.writestr(f"EDRhinoSpotterTeamServer-9.9.9/{name}", data)
+        z.writestr("EDRhinoSpotterTeamServer-9.9.9/NEW.txt", "new in 9.9.9")
+        z.writestr("EDRhinoSpotterTeamServer-9.9.9/.env", "PORT=1\n")
+        z.writestr("EDRhinoSpotterTeamServer-9.9.9/../escaped.txt", "x")
+
+    class Releases(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/releases/latest":
+                self.send_response(302)
+                self.send_header("Location", "/releases/tag/v9.9.9")
+                self.end_headers()
+                return
+            body = zip_buf.getvalue() if self.path == "/archive/refs/tags/v9.9.9.zip" else b"ok"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    releases = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Releases)
+    threading.Thread(target=releases.serve_forever, daemon=True).start()
+    upd = os.path.join(OUT, "upd")
+    shutil.copytree(EXAMPLE, upd, ignore=shutil.ignore_patterns(".git", "__pycache__", "server.pid", "server.log", ".env", "backups"))
+    port = free_port()
+    upd_db = os.path.join(OUT, "upd.db")
+    with open(os.path.join(upd, ".env"), "w", encoding="utf-8") as f:
+        f.write(f"PORT={port}\nDEPOSITS_DB={upd_db}\n")
+    env_before = open(os.path.join(upd, ".env"), encoding="utf-8").read()
+    upy = os.path.join(upd, ".venv", "Scripts", "python.exe")
+    upd_env = {**{k: v for k, v in env.items() if k != "DEPOSITS_DB"},
+               "TEAMSERVER_RELEASES": f"http://127.0.0.1:{releases.server_port}"}
+    subprocess.run([upy, "deposits_cli.py", "init"], cwd=upd, env=upd_env, capture_output=True)
+    subprocess.run([upy, "deposits_cli.py", "add", "Upd"], cwd=upd, env=upd_env, capture_output=True)
+    upd_log = open(os.path.join(OUT, "upd_server.log"), "ab")
+    subprocess.Popen(["cmd", "/c", os.path.join(upd, "run_server.bat")], cwd=upd, env=upd_env, stdout=upd_log, stderr=upd_log)
+
+    def upd_up():
+        try:
+            return requests.get(f"http://127.0.0.1:{port}/health", timeout=0.5).status_code == 200
+        except requests.RequestException:
+            return False
+    started = wait_for(upd_up, 30)
+    wait_for(lambda: "update available" in open(os.path.join(OUT, "upd_server.log"), encoding="utf-8", errors="replace").read(), 10)
+    pid_file = os.path.join(upd, "server.pid")
+    pid_before = open(pid_file).read().strip() if os.path.exists(pid_file) else None
+    said = open(os.path.join(OUT, "upd_server.log"), encoding="utf-8", errors="replace").read()
+    check("25 server start: server.pid written, release check logs 'update available: v9.9.9'",
+          started and pid_before and "update available: v9.9.9 (running 1.0.0)" in said, said.strip()[-200:])
+    checked = subprocess.run([upy, "deposits_update.py", "check"], cwd=upd, env=upd_env, capture_output=True, text=True)
+    check("25 deposits_update.py check: exit 0, names v9.9.9", checked.returncode == 0 and "v9.9.9" in checked.stdout,
+          checked.stdout.strip())
+    applied = subprocess.run(["cmd", "/c", os.path.join(upd, "update.bat")], cwd=upd, env=upd_env,
+                             capture_output=True, text=True, timeout=300)
+    back = wait_for(upd_up, 30)
+    pid_after = open(pid_file).read().strip() if os.path.exists(pid_file) else None
+    version = re.search(r"VERSION = '([^']+)'", open(os.path.join(upd, "deposits_update.py"), encoding="utf-8").read())
+    commanders = sqlite3.connect(upd_db).execute("SELECT name FROM commander").fetchall()
+    check("25 update.bat: stopped, 9.9.9 files in, .env and db kept, '..' entry not written, server up again with a new pid",
+          applied.returncode == 0 and back and pid_after and pid_after != pid_before
+          and version and version.group(1) == "9.9.9" and os.path.exists(os.path.join(upd, "NEW.txt"))
+          and open(os.path.join(upd, ".env"), encoding="utf-8").read() == env_before
+          and commanders == [("Upd",)] and not os.path.exists(os.path.join(OUT, "escaped.txt")),
+          f"rc {applied.returncode}, up {back}, pid {pid_before}->{pid_after}, {version and version.group(1)}, "
+          f"{commanders} | {applied.stdout.strip()[-200:]} {applied.stderr.strip()[-200:]}")
+    if pid_after:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", pid_after], capture_output=True)
+    releases.shutdown()
 
     # 20. Fuzz: 110 requests with mutated entries (Frank's key), 100 junk bodies before the key check.
     rng = random.Random(20261213)
