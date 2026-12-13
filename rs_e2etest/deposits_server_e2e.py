@@ -6,11 +6,13 @@ Writes rs_e2etest/out/<timestamp>/report.txt, server.log, upload.log. Exit code 
 """
 
 import collections
+import datetime
 import json
 import logging
 import math
 import os
 import pathlib
+import random
 import re
 import shutil
 import socket
@@ -317,7 +319,8 @@ def main():
     data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
     tok = data.get("upload_token") or {}
     check("6 upload_data.json keeps the upload token from the answer (64 hex, owner, expiry)",
-          len(tok.get("token", "")) == 64 and len(data.get("owner") or "") == 16 and tok.get("expires", "").endswith("Z"),
+          len(tok.get("token", "")) == 64 and len(data.get("owner") or "") == 16
+          and datetime.datetime.fromisoformat(tok.get("expires", "2000-01-01T00:00:00+00:00")) > datetime.datetime.now(datetime.timezone.utc),
           str({k: (v if k != "token" else f"{len(v)} chars") for k, v in tok.items()}))
     check("6 server log: Alice via access key, new upload token",
           "CMDR Alice via access key, new upload token" in server_log())
@@ -619,12 +622,68 @@ def main():
     check("18 download answer gzip-compressed", r.headers.get("Content-Encoding") == "gzip",
           str(r.headers.get("Content-Encoding")))
 
+    log_before_19 = server_log()            # check 12 counts the skipped lines of checks 1-18 only
+    # 19. Hostile input.
+    raw = ('{"access_key": "%s", "deposits": [%s]}' % (keys["Erin"], json.dumps(entry("E2E Inf", 7.0, 7.0))
+           .replace('"planet_radius": 2000000.0', '"planet_radius": 1e999')))
+    r = requests.post(url, data=raw, headers={"Content-Type": "application/json"}, timeout=10)
+    stored = [x for x in rows(db) if x["body"] == "E2E Inf"]
+    r2 = requests.post(url, json={"access_key": keys["Erin"], "deposits": [], "after": 0}, timeout=10)
+    check("19 planet_radius 1e999 (inf): stored without radius, downloads still 200",
+          r.status_code == 200 and len(stored) == 1 and stored[0]["radius"] is None and r2.status_code == 200,
+          f"{r.status_code}, {stored}, {r2.status_code}")
+    bad = [entry("..", 8.0, 8.0), entry("E2E Bad\nname", 8.0, 9.0), entry("E2E Rigs", 8.0, 10.0, rigs=100),
+           entry("E2E Loc", 8.0, 11.0, location=10 ** 20), entry("E2E Date", 8.0, 12.0, marked_at="0001-01-01T00:00:00+05:00")]
+    r = requests.post(url, json={"access_key": keys["Erin"], "deposits": bad}, timeout=10)
+    check("19 '..', newline name, rigs 100, location 10^20, year-1 date: each skipped, batch 200",
+          r.status_code == 200 and r.json().get("skipped") == 5, r.text[:120])
+    r = requests.post(url, json={"access_key": keys["Erin"], "deposits": [], "after": 2 ** 63}, timeout=10)
+    check("19 after 2^63: 400", r.status_code == 400, str(r.status_code))
+    host, port = base.split("//")[1].split(":")
+    with socket.create_connection((host, int(port)), timeout=5) as sock:
+        sock.sendall(b"POST /submit HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+                     b"Content-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n")
+        reply = sock.recv(200)
+    check("19 Content-Length plus Transfer-Encoding: chunked refused before the body is read",
+          b" 411 " in reply.split(b"\r\n")[0] or b" 400 " in reply.split(b"\r\n")[0], reply[:40])
+    check("19 /docs and /openapi.json off", requests.get(base + "/docs", timeout=5).status_code == 404
+          and requests.get(base + "/openapi.json", timeout=5).status_code == 404)
+    code, said = cli("list", env=env)
+    check("19 list shows no full access key", keys["Alice"] not in said and keys["Alice"][:4] in said,
+          said.strip().splitlines()[0] if said.strip() else "")
+
+    # 20. Fuzz: 110 requests with mutated entries (Frank's key), 100 junk bodies before the key check.
+    rng = random.Random(20261213)
+    junk_values = [None, True, -1, 0, 2 ** 70, -1e308, 1e308, "", " ", "..", "x" * 5000, "\u202e\x00\n",
+                   "Z", [], {}, [1, 2], {"a": 1}, "2026-13-45", "0001-01-01T00:00:00+14:00", "NaN"]
+    codes = collections.Counter()
+    for _ in range(110):
+        batch = []
+        for _ in range(rng.randint(0, 5)):
+            e = entry(f"E2E Fuzz {rng.randint(0, 9)}", rng.uniform(-90, 90), rng.uniform(-180, 180))
+            for key in rng.sample(sorted(e), rng.randint(1, 4)):
+                if rng.random() < 0.2:
+                    del e[key]
+                else:
+                    e[key] = rng.choice(junk_values)
+            batch.append(e if rng.random() < 0.9 else rng.choice(junk_values))
+        body = {"access_key": keys["Frank"], "deposits": batch}
+        if rng.random() < 0.2:
+            body["after"] = rng.choice(junk_values)
+        codes[requests.post(url, json=body, timeout=10).status_code] += 1
+    for _ in range(100):
+        raw = rng.choice([b"", b"{", b"[]", b"null", b'{"access_key": 5}', b'{"deposits": "x"}',
+                          bytes(rng.getrandbits(8) for _ in range(rng.randint(1, 300)))])
+        codes[requests.post(url, data=raw, headers={"Content-Type": "application/json"}, timeout=10).status_code] += 1
+    check("20 fuzz: 210 mutated or junk requests, no 500, server still answers /health",
+          500 not in codes and requests.get(base + "/health", timeout=5).status_code == 200, str(dict(codes)))
+
     with open(os.path.join(OUT, "server.log"), encoding="utf-8") as f:
         log = f.read()
     reasons = ("entry 0 skipped: bad date", "entry 1 skipped: missing latitude",
                "entry 2 skipped: depleted not true/false")
-    check("12 server log names each skipped entry and why", log.count("skipped:") == 3
-          and all(reason in log for reason in reasons), f"{log.count('skipped:')} skipped lines")
+    check("12 server log names each skipped entry and why", log_before_19.count("skipped:") == 3
+          and all(reason in log_before_19 for reason in reasons), f"{log_before_19.count('skipped:')} skipped lines")
     check("15 server log: one error, the injected one, batch rolled back",
           log.count(" ERROR ") == 1 and "batch of 2 rolled back" in log and "e2e boom" in log,
           f"{log.count(' ERROR ')} ERROR lines")

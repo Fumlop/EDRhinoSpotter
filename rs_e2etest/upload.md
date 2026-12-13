@@ -35,6 +35,9 @@ Output: `report.txt`. No grabs. Needs the live db at
 - Settings OK waits for the next check (up to 5 min) before the first upload.
 - Everything in one POST: no progress to show.
 - One failed round (3 attempts) stops uploads until EDMC restarts.
+- Hostile server: a 307 re-sends the key elsewhere; a huge answer fills
+  memory; a download with a `..` or control-character name writes cards
+  outside their folder; a token valid for decades.
 - Team download (7.4.0): a server without `rev` in its answer gets empty
   download POSTs or `after` fields, or a download state is stored for it.
 - Upload token (7.4.0): a server without tokens gets no access key; a stored
@@ -98,3 +101,7 @@ Output: `report.txt`. No grabs. Needs the live db at
 
 - The settings tab on screen (built hidden), the panel status line.
 - A real server behind Cloudflare (502 path), https.
+24. `/redirect` (307): one POST, "server error", nothing marked sent;
+    `/huge` (3 MB): same; `/evil` download: `..` system and a U+202E body
+    refused, the valid one imported with commander `@Team` (spotter had a
+    newline). Check 23: `expires` 2099 stored as now + 60 days.

@@ -5,6 +5,8 @@ storing it in a SQLite database. Run with one uvicorn worker (WRITE_LOCK is per 
 import collections
 import datetime
 import logging
+import math
+import unicodedata
 import threading
 import time
 
@@ -25,7 +27,7 @@ if deposits_orm.missing_columns():
     raise SystemExit(f'{deposits_orm.DB_FILEPATH} is from an older example: run "python deposits_cli.py upgrade" first')
 deposits_orm.Declarative_Base.metadata.create_all(deposits_orm.engine)      # new tables only (upload_token)
 
-app = fastapi.FastAPI()
+app = fastapi.FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(fastapi.middleware.gzip.GZipMiddleware, minimum_size=1000)
 
 # Serialises writes: next_rev() reads max(rev), two requests must not both get the same one.
@@ -38,6 +40,8 @@ RATE_PER_MIN = 120              # requests per key per 60 s; the plugin sends 9 
 _recent = collections.defaultdict(collections.deque)   # commander id -> monotonic times of the last 60 s
 _recent_lock = threading.Lock()
 PAGE = 200                      # deposits per download answer; 200 are about 60 KB JSON, 10 KB gzip
+MAX_NAME = 64                   # characters of a system/body/material name; the plugin's share.MAX_TEXT
+MAX_REV = 2 ** 62               # largest "after"; SQLite INTEGER is 64-bit signed
 
 REQUIRED_FIELDS = (
     'system',
@@ -56,7 +60,14 @@ REQUIRED_FIELDS = (
 
 
 def _number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    """int or finite float, not bool."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _name(value):
+    """A name the plugin accepts too: 1..MAX_NAME characters, no control/format characters, not . or .."""
+    return (isinstance(value, str) and value.strip() not in ('', '.', '..') and len(value) <= MAX_NAME
+            and not any(unicodedata.category(c) in ('Cc', 'Cf') for c in value))
 
 
 def _utc(moment):
@@ -81,17 +92,18 @@ def clean_entry(entry):
     if missing:
         return None, f'missing {", ".join(missing)}'
     for field in ('system', 'body', 'material'):
-        if not isinstance(entry[field], str) or not entry[field].strip() or len(entry[field]) > 100:
+        if not _name(entry[field]):
             return None, f'{field} not a name'
     if not _number(entry['latitude']) or not -90 <= entry['latitude'] <= 90:
         return None, 'latitude not in -90..90'
     if not _number(entry['longitude']) or not -180 <= entry['longitude'] <= 180:
         return None, 'longitude not in -180..180'
-    for field in ('location', 'rigs'):
-        if entry[field] is not None and (not isinstance(entry[field], int) or isinstance(entry[field], bool)):
-            return None, f'{field} not an integer'
+    for field, top in (('location', 999), ('rigs', 99)):
+        value = entry[field]
+        if value is not None and (not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= top):
+            return None, f'{field} not an integer in 0..{top}'
     radius = entry.get('planet_radius')
-    if radius is not None and (not _number(radius) or radius <= 0):
+    if radius is not None and (not _number(radius) or not 1 <= radius <= 1e8):
         radius = None
     if not isinstance(entry['depleted'], bool):
         return None, 'depleted not true/false'
@@ -100,7 +112,7 @@ def clean_entry(entry):
             return None, f'{field} not a string'
     try:
         depleted_at, marked_at = _time(entry['depleted_at']), _time(entry['marked_at'])
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         return None, f'bad date: {exc}'
     return {'system': entry['system'].strip(), 'body': entry['body'].strip(),
             'material': entry['material'].strip(), 'location': entry['location'],
@@ -191,10 +203,11 @@ def store(session, commander, fields, now):
 
 @app.middleware("http")
 async def limit_body(request, call_next):
-    """413 for a POST over MAX_BODY bytes, 411 for one without Content-Length, before the body is read."""
+    """413 for a POST over MAX_BODY bytes, 411 for one without Content-Length or with Transfer-Encoding
+    (chunked framing wins over Content-Length, RFC 9112 6.3), before the body is read."""
     if request.method == 'POST':
         length = request.headers.get('content-length')
-        if length is None or not (length.isascii() and length.isdigit()):    # also blocks chunked bodies
+        if length is None or not (length.isascii() and length.isdigit()) or 'transfer-encoding' in request.headers:
             return fastapi.responses.JSONResponse({'detail': 'Content-Length required'}, status_code=411)
         if int(length) > MAX_BODY:
             return fastapi.responses.JSONResponse({'detail': f'Body over {MAX_BODY} bytes'}, status_code=413)
@@ -232,8 +245,8 @@ def submit(data: dict):
     if not isinstance(deposits, list):
         raise fastapi.HTTPException(status_code=400, detail="Missing required field: deposits (a list)")
     after = data.get('after')
-    if after is not None and (not isinstance(after, int) or isinstance(after, bool) or after < 0):
-        raise fastapi.HTTPException(status_code=400, detail="after must be an integer >= 0")
+    if after is not None and (not isinstance(after, int) or isinstance(after, bool) or not 0 <= after <= MAX_REV):
+        raise fastapi.HTTPException(status_code=400, detail=f"after must be an integer 0..{MAX_REV}")
     if len(deposits) > MAX_BATCH:
         raise fastapi.HTTPException(status_code=413, detail=f"Over {MAX_BATCH} deposits in one request")
 
@@ -260,12 +273,12 @@ def submit(data: dict):
                     fields, reason = clean_entry(entry)
                     if fields is None:
                         counts['skipped'] += 1
-                        logger.warning(f'submit: CMDR {commander.name}, entry {index} skipped: {reason}')
+                        logger.warning(f'submit: CMDR {commander.name!r}, entry {index} skipped: {reason}')
                         continue
                     result = store(session, commander, fields, now)
                     counts[result] += 1
                     if result != 'same':
-                        logger.info(f'submit: {result} {fields["body"]}, {fields["material"]}, CMDR {commander.name}')
+                        logger.info(f'submit: {result} {fields["body"]!r}, {fields["material"]!r}, CMDR {commander.name!r}')
                 issued = deposits_util.issue_token(session, commander, now) if token is None else None
                 session.commit()
             except Exception:

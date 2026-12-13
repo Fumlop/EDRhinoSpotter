@@ -6,6 +6,7 @@ LOCALAPPDATA points at the run folder before rs_core loads; db copied from the l
 """
 
 import http.server
+import datetime
 import json
 import logging
 import os
@@ -82,7 +83,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = b'{"detail": "Invalid access key"}' if code == 401 else b'{"detail": "ok"}'
         if self.path.endswith("/token") and code == 200:
             body = json.dumps({"upload_token": f"tok-{len(posts)}", "expires": "2099-01-01T00:00:00Z"}).encode()
+        if self.path.endswith("/redirect"):              # a 307 would re-send the key to Location
+            code = 307
+        if self.path.endswith("/huge"):                  # 3 MB answer, over MAX_ANSWER
+            body = b'{"pad": "' + b"x" * 3_000_000 + b'"}'
+        if self.path.endswith("/evil"):                  # download with a folder-step name and a bad spotter
+            spot = {"system": "E2E Evil", "body": "E2E Evil 1", "material": "Monazite", "location": 1,
+                    "latitude": 1.0, "longitude": 2.0, "planet_radius": 2e6, "rigs": 2, "density": "High",
+                    "amount": "High", "depleted": False, "depleted_at": None,
+                    "marked_at": "2026-12-13T10:00:00Z", "spotted_by": "Mal\nlory"}
+            body = json.dumps({"rev": 1, "more": False,
+                               "deposits": [{**spot, "system": ".."}, {**spot, "body": "E2E Evil\u202e2"}, spot]}).encode()
         self.send_response(code)
+        if code == 307:
+            self.send_header("Location", "/token")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -382,6 +396,10 @@ try:
     stored = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8")).get("upload_token") or {}
     check("23 first POST sends the access key, the answer's token is stored",
           posts[0]["access_key"] == "e2e-key" and stored.get("token", "").startswith("tok-"), str(stored))
+    left = datetime.datetime.fromisoformat(stored.get("expires", "2000-01-01T00:00:00+00:00")) \
+        - datetime.datetime.now(datetime.timezone.utc)
+    check("23 'expires' 2099 from the server cut to 60 days", datetime.timedelta(days=59) < left
+          <= datetime.timedelta(days=60), str(stored.get("expires")))
     sent, status = token_round()
     check("23 next round sends the stored token", sent == stored.get("token"), f"{sent}, {status}")
     config.set(upload.UPLOAD_ACCESS_KEY_KEY, "e2e-key-2")
@@ -403,6 +421,33 @@ try:
     config.set(upload.UPLOAD_URL_KEY, URL + "/slow")
     sent, status = token_round()
     check("23 server URL changed: token dropped, key sent", sent == "e2e-key", str(sent))
+    config.set(upload.UPLOAD_URL_KEY, URL)
+
+    # 24. Hostile server: redirect, oversized answer, bad names in a download
+    for path, what in (("/redirect", "307 redirect not followed"), ("/huge", "3 MB answer dropped")):
+        upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+        config.set(upload.UPLOAD_URL_KEY, URL + path)
+        posts.clear()
+        core = upload.UploadCore()
+        core.update(True)
+        said = wait_for(lambda: "Contact owner" in core.status_msg, 5.0)
+        core.stop()
+        saved = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8")) \
+            if upload.UPLOAD_DATA_FILEPATH.exists() else {}
+        check(f"24 {what}: one POST, 'server error' line, nothing marked sent",
+              said and len(posts) == 1 and not saved.get("uploaded_bookmark_checksums"),
+              f"{len(posts)} posts, {core.status_msg}")
+    upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+    config.set(upload.UPLOAD_URL_KEY, URL + "/evil")
+    before = len(rs_api.bookmarks())
+    core = upload.UploadCore()
+    core.update(True)
+    wait_for(lambda: "received" in core.status_msg, 5.0)
+    core.stop()
+    evil = [b for b in rs_api.bookmarks() if (b["system"] or "").startswith("E2E Evil") or b["system"] == ".."]
+    check("24 download: '..' system and a bidi-override body refused, the valid one in, bad spotter -> @Team",
+          len(rs_api.bookmarks()) == before + 1 and len(evil) == 1 and evil[0]["commander"] == "@Team",
+          str([(b["system"], b["body"], b["commander"]) for b in evil]))
     config.set(upload.UPLOAD_URL_KEY, URL)
 
     # 8. _on_ui without an upload core

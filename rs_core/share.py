@@ -14,6 +14,7 @@ import json
 import math
 import re
 import sqlite3
+import unicodedata
 import zlib
 from datetime import datetime, timezone
 
@@ -72,6 +73,13 @@ def decode(text):
     return None if spot is None else (found.group(0), spot)
 
 
+def text_ok(value):
+    """At most MAX_TEXT characters, no control/format characters, not "." or ".." (a folder step
+    once the name becomes a card folder)."""
+    return (len(value) <= MAX_TEXT and value.strip() not in (".", "..")
+            and not any(unicodedata.category(c) in ("Cc", "Cf") for c in value))
+
+
 def check(data, required=REQUIRED):
     """The FIELDS of dict `data` that are set, or None when one is out of type, range or choice,
     or one of `required` is missing. Also used for team server downloads (rs_core/team.py)."""
@@ -84,7 +92,7 @@ def check(data, required=REQUIRED):
             continue
         if isinstance(value, bool) or not isinstance(value, types):
             return None
-        if isinstance(value, str) and len(value) > MAX_TEXT:
+        if isinstance(value, str) and not text_ok(value):
             return None
         if isinstance(value, float) and not math.isfinite(value):
             return None

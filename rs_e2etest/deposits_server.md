@@ -34,6 +34,9 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
   to an own bookmark, downloads sent back as uploads, depleted not reaching the
   spotter's PC, deposits without radius dropped, a replaced server db (rev
   reset) never downloading again, a commander without bookmarks never asking.
+- Hostile input: an inf radius breaking every download, chunked framing past
+  the body limit, names that are folder steps or carry control characters,
+  integers that overflow SQLite, the API docs open, keys printed by `list`.
 - Unknown keys in an entry (`heading`, `terrain`, `system_address`) refused.
 - `/health` missing or needing a key.
 - A flood from one key, huge batches or bodies exhaust the server (no limits).
@@ -108,3 +111,13 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     depleted: server row depleted, spotter Alice; Alice's next round marks her
     own bookmark depleted, no second one. `after` above the top rev: from 0;
     `after` "5": 400; the answer is gzip.
+19. Hostile input (8.0.0 review): `planet_radius` 1e999 stored without
+    radius, downloads still 200; `..`, a newline name, rigs 100, location
+    10^20, a year-1 date: each skipped, batch 200; `after` 2^63: 400;
+    Content-Length plus `Transfer-Encoding: chunked`: refused; `/docs` and
+    `/openapi.json` 404; `list` prints no full key.
+20. Fuzz (seed 20261213): 110 requests with Frank's key, 0-5 entries each,
+    1-4 fields per entry deleted or set to junk (huge ints, inf-range floats,
+    control/bidi strings, lists, dicts, bad dates), sometimes a junk `after`;
+    100 junk bodies (invalid JSON, wrong shapes, random bytes). No 500, the
+    server answers `/health`, no new ERROR line in its log.

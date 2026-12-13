@@ -90,7 +90,7 @@ def _write(conn, deposit, spot, records):
         spot["marked_at"] = _time(deposit.get("marked_at")) or _now()
         spot["depleted_at"] = depleted_at
         by = deposit.get("spotted_by")
-        spot["commander"] = by if isinstance(by, str) and 0 < len(by) <= share.MAX_TEXT else "@Team"
+        spot["commander"] = by if isinstance(by, str) and by and share.text_ok(by) else "@Team"
         id = database.write_bookmark(conn, spot)
         if id is None:                  # INSERT OR IGNORE kept an existing row
             return None

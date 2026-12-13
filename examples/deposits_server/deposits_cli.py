@@ -105,7 +105,7 @@ def add(name):
 def list_commanders():
     with deposits_orm.SessionFactory() as session:
         for commander in session.scalars(sa.select(deposits_orm.Commander).order_by(deposits_orm.Commander.name)):
-            print(f'{"active  " if commander.active else "disabled"}  {commander.name}: {commander.access_key}')
+            print(f'{"active  " if commander.active else "disabled"}  {commander.name}: {commander.access_key[:4]}...')
 
 
 def disable(name):

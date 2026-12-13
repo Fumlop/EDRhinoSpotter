@@ -89,7 +89,7 @@ class Commander(Declarative_Base):
     active:         Mapped[bool] = mapped_column(Boolean, nullable=False)
     
     def __repr__(self):
-        return f'<{self.__class__.__name__} "{self.name}" key:{self.access_key}>'
+        return f'<{self.__class__.__name__} "{self.name}">'
 
 
 class ImportState(Declarative_Base):

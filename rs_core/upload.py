@@ -33,6 +33,8 @@ UPLOAD_TIMEOUT                      = 20        # s per request
 MAX_UPLOAD_ATTEMPTS                 = 3
 UPLOAD_BATCH                        = 50        # bookmarks per POST
 MAX_DOWNLOAD_PAGES                  = 50        # pages per check; the example server sends 200 deposits a page
+MAX_ANSWER                          = 2 * 1024 * 1024   # bytes of a decoded answer; a page of 200 is about 60 KB
+MAX_TOKEN_DAYS                      = 60        # an upload token's "expires" is cut to this, d
 
 
 UPLOAD_ENABLED_KEY              = 'rhinospotter_uploading_enabled'
@@ -181,8 +183,17 @@ class UploadCore():
     def _take_answer(self, body) -> None:
         """Keep "upload_token" / "expires" and note "rev" from a 200 body. Servers before 7.4.0 send none."""
         if isinstance(body.get('upload_token'), str) and isinstance(body.get('expires'), str):
-            self._upload_token = {'token': body['upload_token'], 'expires': body['expires']}
-            logger.info(f'Upload: new upload token, valid until {body["expires"]}')
+            try:
+                expires = datetime.datetime.fromisoformat(body['expires'].replace('Z', '+00:00'))
+            except ValueError:
+                expires = None
+            if expires is not None:
+                if expires.tzinfo is None:
+                    expires = expires.replace(tzinfo=datetime.timezone.utc)
+                latest = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=MAX_TOKEN_DAYS)
+                expires = min(expires, latest).isoformat()
+                self._upload_token = {'token': body['upload_token'], 'expires': expires}
+                logger.info(f'Upload: new upload token, valid until {expires}')
         if 'rev' in body and self._download_rev is None:
             self._download_rev = 0
             logger.info('Upload: server has team downloads')
@@ -211,8 +222,17 @@ class UploadCore():
             raise UploadError('Upload server URL must start with https:// - fix it in Settings')
 
         logger.info(f'Upload: POST to {host}')
-        response = requests.post(upload_url, json=json_data, timeout=UPLOAD_TIMEOUT)
+        # No redirects: a 3xx would re-send the key to its Location, unchecked for https.
+        response = requests.post(upload_url, json=json_data, timeout=UPLOAD_TIMEOUT,
+                                 allow_redirects=False, stream=True)
         logger.info(f'Upload: Response = {response.status_code} {response}')
+        content = bytearray()
+        for chunk in response.iter_content(65536):          # gzip decoded: a small bomb counts in full
+            content += chunk
+            if len(content) > MAX_ANSWER:
+                response.close()
+                logger.error(f'Upload: answer over {MAX_ANSWER} bytes, dropped')
+                raise UploadError('Upload server error - Contact owner')
 
         if response.status_code == 200:
             for bookmark in data:
@@ -220,7 +240,7 @@ class UploadCore():
                 self._uploaded_bookmarks_checksums[key] = self._get_bookmark_checksum(bookmark)
             logger.info(f'Bookmarks successfully uploaded: {len(data)}')
             try:
-                body = response.json()
+                body = json.loads(content)
             except ValueError:
                 body = None
             body = body if isinstance(body, dict) else {}
@@ -232,7 +252,7 @@ class UploadCore():
             self._upload_token = None
             return self._send_to_server(data, after)
 
-        logger.error(f'Upload: HTTP {response.status_code} {response.text[:200]!r}')
+        logger.error(f'Upload: HTTP {response.status_code} {bytes(content[:200])!r}')
         if response.status_code == 401:
             raise UploadError('Upload refused - check Access Key in Settings')
         if response.status_code == 502:
