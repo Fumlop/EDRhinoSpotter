@@ -15,7 +15,7 @@ from tkinter import messagebox
 from PIL import Image
 
 from rs_core import (bodies, cards, coverage, coverstore, database, deposit, grounds, guide, icons,
-                     measure, medal, palette, share, spotcard, spotmark, store, thumb, yields)
+                     measure, medal, palette, share, spotcard, spotmark, team, store, thumb, yields)
 from rs_core.logging import logger
 from rs_ui import clipboard, minimap, overlay, rhino, uiscale, widgets
 
@@ -993,7 +993,9 @@ def _bookmark_list(parent, body, groups, maps):
 
     # One Status.json read for the table; the distances are as of this draw.
     status = spotmark.read_status()
-    ordered = [(index, cards.ordered(group), _unfolded(body["name"], index))
+    # Deleted on the team server: last in their location, dimmed.
+    ordered = [(index, sorted(cards.ordered(group), key=lambda r: bool(r.get("deleted_on_server"))),
+                _unfolded(body["name"], index))
                for index, group in groups]
     # Picked before the rows are drawn: it is the lit one.
     open_rows = [record for _index, rows, open_here in ordered if open_here
@@ -1049,8 +1051,10 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     ranked = sorted(kinds.items(), key=lambda kind: -values.get(kind[0], 0))
     names = ", ".join(_short(name) for _lower, name in ranked[:HEADER_MATERIALS])
     worked = sum(1 for record in group if cards.depleted(record))
+    gone = sum(1 for record in group if record.get("deleted_on_server"))
     summary = (f"{len(group)} deposit{'' if len(group) == 1 else 's'}  ·  {names}"
-               + (f"  ·  {worked} worked out" if worked else ""))
+               + (f"  ·  {worked} worked out" if worked else "")
+               + (f"  ·  {gone} deleted on server" if gone else ""))
     tk.Label(row, text=summary[:SUMMARY_W], bg=BG, fg=GOLD if good else DIM, anchor="w",
              font=("Consolas", 8)).pack(side="left")
 
@@ -1062,6 +1066,7 @@ def _bookmark_row(parent, body, record, picked, maps):
     """One deposit row: material, rigs, bearing and distance from the map centre, mined, left, Edit."""
     lit = picked is not None and _key(record) == _key(picked)
     dead = cards.depleted(record)
+    dim = dead or bool(record.get("deleted_on_server"))
     bg = PANEL if lit else BG
     row = tk.Frame(parent, bg=bg)
     row.pack(fill="x", padx=(0, 16), pady=1)
@@ -1078,14 +1083,14 @@ def _bookmark_row(parent, body, record, picked, maps):
     material = _short(record.get("commodity"))
     mark = HERE_MARK if _key(record) == _state["here"] else INDENT
     tk.Label(row, text=mark + f"{material[:MATERIAL_W]:<{MATERIAL_W}} ",
-             bg=bg, fg=DIM if dead else ACCENT, anchor="w",
+             bg=bg, fg=DIM if dim else ACCENT, anchor="w",
              font=("Consolas", 9)).pack(side="left")
     tk.Label(row, text=f"{(str(rigs) if rigs is not None else '-'):>{RIGS_W}} ", bg=bg,
-             fg=DIM if dead else (medal.colour(rigs) or ACCENT), anchor="w",
+             fg=DIM if dim else (medal.colour(rigs) or ACCENT), anchor="w",
              font=("Consolas", 9)).pack(side="left")
     bearing, away = _from_centre(maps, body, record)
     tk.Label(row, text=f"{bearing:>{BEARING_W}} {away:>{FROM_W}} ", bg=bg,
-             fg=DIM if dead else FG_SOFT, anchor="e",
+             fg=DIM if dim else FG_SOFT, anchor="e",
              font=("Consolas", 9)).pack(side="left")
     # Own label: refresh_mined() sets it in place.
     mined = yields.short(record)
@@ -1344,6 +1349,15 @@ def _bookmark_card(box, register, sheet, body, record, maps):
                           else "  ·  depleted" if dead else "  ·  active"),
              bg=PANEL, fg=FG_SOFT, anchor="w",
              font=("Consolas", 8)).pack(fill="x", padx=13)
+    who = "  ·  ".join(part for part in (
+        f"spotted by {record.get('commander')}" if record.get("team") and record.get("commander") else "",
+        f"depleted by {record.get('depleted_by')}" if dead and record.get("depleted_by") else "") if part)
+    if who:
+        tk.Label(box, text=who, bg=PANEL, fg=FG_SOFT, anchor="w",
+                 font=("Consolas", 8)).pack(fill="x", padx=13)
+    if record.get("deleted_on_server"):
+        tk.Label(box, text="deleted on the team server - remove in Settings",
+                 bg=PANEL, fg=WARN, anchor="w", font=("Consolas", 8)).pack(fill="x", padx=13)
     # yields.regrow() takes the mark off at yields.days_to_lift() 0, on start and each jump.
     days = yields.days_since_depleted(record)
     check = yields.last_check(record)
@@ -1809,6 +1823,8 @@ def _delete_bookmark(record):
         return
     if overlay.guiding(record):
         overlay.stop()
+    if isinstance(record.get("server_id"), int):
+        team.hide(record["server_id"])          # not downloaded again; Settings: Reload team bookmarks
     if not cards.delete(record):
         messagebox.showwarning(
             "Delete bookmark",
