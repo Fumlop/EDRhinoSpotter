@@ -8,7 +8,11 @@ How a bookmark gets there and back: [flow.html](flow.html) (open in a browser).
 
 ## Setup
 
-1. In this folder: `python -m pip install -r requirements.txt`
+1. In this folder, a virtual environment with the packages:
+   - Linux / Raspberry Pi: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+     (Debian 12 / Pi OS refuse a system-wide `pip install`); then use `.venv/bin/python` for the
+     commands below. `run_server.sh` finds `.venv` by itself.
+   - Windows: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`
 2. Create the database: `python deposits_cli.py init`
 3. Add each commander: `python deposits_cli.py add "CMDR Name"` - prints their access key.
 4. Start the server: `run_server.bat` (Windows), `./run_server.sh` (Linux), or

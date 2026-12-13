@@ -34,10 +34,11 @@ def backup(keep=BACKUPS_KEPT):
     source = deposits_orm.DB_FILEPATH
     folder = os.path.join(os.path.dirname(os.path.abspath(source)), 'backups')
     stem = os.path.splitext(os.path.basename(source))[0]
-    os.makedirs(folder, exist_ok=True)
+    os.makedirs(folder, mode=0o700, exist_ok=True)       # copies hold every access key; mode ignored on Windows
     target = os.path.join(folder, f'{stem}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M%S-%f}.db')   # UTC: sorts by time across DST
     with contextlib.closing(sqlite3.connect(source)) as src, contextlib.closing(sqlite3.connect(target)) as dst:
         src.backup(dst)
+    os.chmod(target, 0o600)
     copies = sorted(n for n in os.listdir(folder) if n.startswith(stem + '-') and n.endswith('.db'))
     for name in copies[:-keep]:
         try:

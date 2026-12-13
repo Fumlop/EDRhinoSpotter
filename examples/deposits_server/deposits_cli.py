@@ -23,6 +23,7 @@ def init(force):
         sys.exit(f'{deposits_orm.DB_FILEPATH} exists. Use "upgrade" for an older db, '
                  f'or "init --force" to delete its data.')
     deposits_orm.create_tables()
+    os.chmod(deposits_orm.DB_FILEPATH, 0o600)           # holds every access key; Linux: owner only
     print(f'Created {deposits_orm.DB_FILEPATH}')
 
 
