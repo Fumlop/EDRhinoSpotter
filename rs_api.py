@@ -128,6 +128,7 @@ def _bookmark(id, record):
         "system": record.get("system"),
         "system_address": record.get("system_address"),
         "body": record.get("planet_name"),
+        "body_id": record.get("body_id"),
         "location": record.get("location_index"),
         "material": record.get("commodity"),
         "rigs": record.get("rigs"),
