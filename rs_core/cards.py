@@ -152,6 +152,7 @@ def set_depleted(record, depleted, when=None, db=None):
                 logger.warning(f"could not mark bookmark {record['id']} depleted: it is gone")
                 return False
             data = json.loads(row[0])
+            data.pop("depleted_by", None)       # the team server's name belongs to its mark, not to this one
             if depleted and not yields.recheck(data, when):
                 data["depleted_at"] = when or datetime.now(timezone.utc).isoformat(timespec="seconds")
                 yields.close(data, data["depleted_at"])
@@ -164,6 +165,7 @@ def set_depleted(record, depleted, when=None, db=None):
         logger.warning(f"could not mark bookmark {record['id']} depleted: {err}")
         return False
     database.changed()
+    record.pop("depleted_by", None)
     if depleted:
         record["depleted_at"] = data["depleted_at"]
         record["yield"] = data.get("yield")

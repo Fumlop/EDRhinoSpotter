@@ -9,6 +9,7 @@
 - Deposits the team server's admin deleted (`"features": ["deleted"]`, team server 1.2.0): the bookmark stays, flagged; it moves to the end of its location, dimmed, the location line says `N deleted on server`, the card says `deleted on the team server - remove in Settings`. Settings button "Remove bookmarks deleted on server" asks with the count, then deletes them. #51
 - Hide list: a deleted bookmark with a server id is not downloaded again (db `meta` row `team_hidden`). Settings button "Reload team bookmarks" empties it and downloads from rev 0. #51
 - rs_api bookmark keys: `terrain`, `team`, `server_id`, `depleted_by`, `deleted_on_server` (docs/API.md).
+- Limit: team bookmarks downloaded by 8.0.0 are not marked as team (8.0.0 kept no mark); they get the server id but no "spotted by", no deleted flag and no hide-list entry. Delete them and press "Reload team bookmarks" to get them back as team bookmarks.
 
 **Changed**
 

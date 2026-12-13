@@ -101,6 +101,7 @@ class UploadCore():
         self._upload_thread = None
         self._stop = threading.Event()
         self._wake = threading.Event()     # set by update(): check now
+        self._reload = threading.Event()   # set by reload_team(): the worker's next _pull starts at rev 0
 
         self._load_upload_data()
 
@@ -169,8 +170,11 @@ class UploadCore():
         return url, key, hashlib.sha256(f'{url}\n{key}'.encode('utf-8')).hexdigest()[:16]
 
     def _use_owner(self, owner) -> None:
-        """Drop token, rev and probe when Server URL or Access Key changed."""
+        """Drop token, rev and probe when Server URL or Access Key changed; the hide list too (server ids
+        are per server)."""
         if owner != self._owner_id:
+            if self._owner_id is not None:
+                team.unhide_all()
             self._owner_id, self._upload_token, self._download_rev, self._probed = owner, None, None, False
 
     def _valid_token(self):
@@ -323,6 +327,9 @@ class UploadCore():
         at most. Only once a 200 carried "rev". Returns (new bookmarks, failed); on a failure
         status_msg says what to do."""
         received = 0
+        if self._reload.is_set() and self._download_rev is not None:
+            self._reload.clear()
+            self._download_rev = 0
         for _ in range(MAX_DOWNLOAD_PAGES if self._download_rev is not None else 0):
             if stop.is_set():
                 break
@@ -382,12 +389,15 @@ class UploadCore():
                 return
 
     def reload_team(self) -> None:
-        """Settings button: hide list emptied, next check downloads every team deposit (rev 0)."""
+        """Settings button: hide list emptied, next check downloads every team deposit (rev 0).
+        Tk thread: a running worker takes the reset in _pull; a stopped one gets rev 0 saved now."""
         team.unhide_all()
-        if self._download_rev is not None:
+        if self.running():
+            self._reload.set()
+            self._wake.set()
+        elif self._download_rev is not None:
             self._download_rev = 0
             self._save_upload_data()
-        self._wake.set()
 
     def running(self) -> bool:
         return bool(self._upload_thread and self._upload_thread.is_alive())

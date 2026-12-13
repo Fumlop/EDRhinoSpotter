@@ -73,13 +73,9 @@ def _remove_deleted(parent):
 
 def _reload(parent, core):
     """Empty the hide list; the next check downloads every team bookmark again."""
-    window = parent.winfo_toplevel()
-    if core is None:
-        team.unhide_all()
-    else:
-        core.reload_team()
-    messagebox.showinfo('Team bookmarks', 'Team bookmarks are downloaded again with the next upload check '
-                        '(on Settings OK while uploads are on).', parent=window)
+    (core.reload_team if core else team.unhide_all)()
+    messagebox.showinfo('Team bookmarks', 'Team bookmarks download again after you press OK here, '
+                        'while "Upload bookmarks to a team server" is on.', parent=parent.winfo_toplevel())
 
 
 def prefs_changed() -> None:

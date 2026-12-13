@@ -4,7 +4,7 @@ Run from the plugin folder, screen clear, hands off ~30 s:  python rs_e2etest/te
 Writes rs_e2etest/out/<timestamp>/report.txt and card.png. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; the live db is copied in with
 sqlite3's backup API, read only. Real clicks (mouse_event) into the real window; Windows
-message boxes answered with a real key press. Tk runs on the main thread, this driver on another.
+message boxes answered with a real click on their button. Tk runs on the main thread, this driver on another.
 """
 
 import ctypes
@@ -103,12 +103,17 @@ def press(box):
     u.mouse_event(0x0004, 0, 0, 0, 0)
 
 
-def answer(title, vk, timeout=5.0):
-    """Wait for the Windows message box `title`, bring it up, press `vk`. Its text, or None when none came."""
+YES, NO, OK = 6, 7, 1        # message box button ids (IDYES, IDNO, IDOK): language-independent
+
+
+def answer(title, button, timeout=5.0):
+    """Wait for the Windows message box `title`, real click on its `button`. Its text, or None when none came."""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         hwnd = u.FindWindowW("#32770", title)
-        if hwnd:
+        # A box that is closing is found too: wait for one with this button. An OK-only box may use id 2.
+        item = hwnd and (u.GetDlgItem(hwnd, button) or (button == OK and u.GetDlgItem(hwnd, 2)))
+        if item and u.IsWindowVisible(item):
             text = []
 
             @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
@@ -121,9 +126,10 @@ def answer(title, vk, timeout=5.0):
             u.EnumChildWindows(hwnd, child, 0)
             u.SetForegroundWindow(hwnd)
             time.sleep(0.2)
-            u.keybd_event(vk, 0, 0, 0)
-            u.keybd_event(vk, 0, 0x0002, 0)
-            time.sleep(0.4)
+            rect = (ctypes.c_long * 4)()
+            u.GetWindowRect(item, rect)
+            press((rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]))
+            time.sleep(0.5)
             return " | ".join(text)
         time.sleep(0.1)
     return None
@@ -148,12 +154,12 @@ def pick(record):
     time.sleep(0.4)
 
 
-def plant(name, lat_off, **fields):
+def plant(name, lat_off, marked, **fields):
     """A team bookmark beside the target, on BODY loc LOC. Its id."""
     spot = {key: target.get(key) for key in ("system", "system_address", "planet_name", "body_id", "planet_radius",
                                              "location_index", "density", "amount")}
     spot.update(commodity="Platinum", latitude=target["latitude"] + lat_off, longitude=target["longitude"],
-                rigs=8, marked_at="2026-12-13T09:00:00+00:00", team=True, commander=name, **fields)
+                rigs=8, marked_at=marked, team=True, commander=name, **fields)
     return spotcard.save(spot)
 
 
@@ -163,21 +169,23 @@ def body():
         time.sleep(0.4)
         by_id = {r["id"]: r for r in cards.for_system(SYSTEM)}
         mate, gone, gone2, own = by_id[ids["mate"]], by_id[ids["gone"]], by_id[ids["gone2"]], by_id[target["id"]]
+        live_team = by_id[ids["live"]]
 
         # 1 list: deleted-on-server rows last in the location, dimmed; header counts them
         def rows_of_loc():
-            keys = {scan._key(r): name for name, r in (("mate", mate), ("gone", gone), ("gone2", gone2), ("own", own))}
+            keys = {scan._key(r): name for name, r in (("mate", mate), ("live", live_team), ("gone", gone),
+                                                       ("gone2", gone2), ("own", own))}
             found = [(row.winfo_rooty(), keys[k]) for k, row in scan._rows.items() if k in keys]
             return [name for _, name in sorted(found)]
         order = on_tk(rows_of_loc)
         check("1 deleted-on-server rows last in their location (8 rigs, would sort first)",
-              order[-2:] in (["gone", "gone2"], ["gone2", "gone"]) and "mate" in order[:-2], repr(order))
+              len(order) == 5 and set(order[-2:]) == {"gone", "gone2"}, repr(order))
         dim = on_tk(lambda: {str(w.cget("fg")) for w in scan._rows[scan._key(gone)].winfo_children()
                              if isinstance(w, tk.Label) and "Plat" in str(w.cget("text"))})
         check("1 deleted-on-server row: material dimmed (MUTED)", dim == {str(scan.DIM)}, repr(dim))
-        live = on_tk(lambda: {str(w.cget("fg")) for w in scan._rows[scan._key(mate)].winfo_children()
+        live = on_tk(lambda: {str(w.cget("fg")) for w in scan._rows[scan._key(live_team)].winfo_children()
                               if isinstance(w, tk.Label) and "Plat" in str(w.cget("text"))})
-        check("1 team row not deleted: material in ACCENT", live == {str(scan.ACCENT)}, repr(live))
+        check("1 live team row (not deleted, not depleted): material in ACCENT", live == {str(scan.ACCENT)}, repr(live))
         header = on_tk(lambda: [str(w.cget("text")) for w in walk(scan._panes["middle"])
                                 if isinstance(w, tk.Label) and "deleted on server" in str(w.cget("text"))])
         check("1 location line says '2 deleted on server'", any("2 deleted on server" in t for t in header), repr(header))
@@ -185,8 +193,11 @@ def body():
         # 2 card of a teammate's depleted bookmark: spotted by, depleted by
         pick(mate)
         texts = card_texts()
-        check("2 team card: 'spotted by CMDR Mate  ·  depleted by CMDR Miner'",
-              "spotted by CMDR Mate  ·  depleted by CMDR Miner" in texts, repr(texts[-6:]))
+        check("2 team card: lines 'spotted by CMDR Mate' and 'depleted by CMDR Miner'",
+              "spotted by CMDR Mate" in texts and "depleted by CMDR Miner" in texts, repr(texts[-6:]))
+        wide = on_tk(lambda: [str(w.cget("text")) for w in walk(scan._panes["card"]) if isinstance(w, tk.Label)
+                              and w.winfo_reqwidth() > scan._panes["card"].winfo_width()])
+        check("2 no card line wider than the card", not wide, repr(wide))
         on_tk(lambda: scan._window.update_idletasks())
         time.sleep(0.4)
         x, y, w, h = on_tk(lambda: box_of(scan._panes["card"]))
@@ -201,13 +212,14 @@ def body():
         pick(gone)
         texts = card_texts()
         guide = card_button("Guide me there")
-        check("3 deleted-on-server card: 'deleted on the team server - remove in Settings', Guide enabled",
-              "deleted on the team server - remove in Settings" in texts and guide is not None
+        check("3 deleted-on-server card: says where to remove it, Guide enabled",
+              any(t.startswith("deleted on the team server - remove it:") and "Remove bookmarks" in t for t in texts) and guide is not None
               and on_tk(lambda: str(guide.cget("state"))) == "normal", repr(texts[-4:]))
 
         # 4 Delete on the card: Yes in the real dialog, server id on the hide list
-        press(on_tk(lambda: box_of(card_button("Delete"))))
-        said = answer("Delete bookmark", ord("Y"))
+        delete = card_button("Delete")
+        press(on_tk(lambda: box_of(delete)))
+        said = answer("Delete bookmark", YES)
         time.sleep(0.6)
         check("4 card Delete, Yes: bookmark gone, its server id 9102 on the hide list",
               said is not None and ids["gone"] not in {r["id"] for r in cards.for_system(SYSTEM)}
@@ -229,23 +241,24 @@ def body():
         u.SetForegroundWindow(int(on_tk(lambda: top.wm_frame()), 16))
         time.sleep(0.3)
         press(settings_button("Remove bookmarks deleted on server"))
-        asked = answer("Team bookmarks", ord("N"))
+        asked = answer("Team bookmarks", NO)
         kept = ids["gone2"] in {r["id"] for r in cards.for_system(SYSTEM)}
         check("5 Remove..., No: asks 'Remove 1 bookmark deleted on the team server?', nothing removed",
               asked and "Remove 1 bookmark deleted on the team server?" in asked and kept, repr(asked))
         press(settings_button("Remove bookmarks deleted on server"))
-        asked = answer("Team bookmarks", ord("Y"))
-        told = answer("Team bookmarks", 0x0D)
+        asked = answer("Team bookmarks", YES)
+        told = answer("Team bookmarks", OK)
         left = {r["id"] for r in cards.for_system(SYSTEM)}
         check("5 Remove..., Yes: '1 removed.'; the flagged one gone, the teammate's and own stay",
-              told and "1 removed." in told and ids["gone2"] not in left and ids["mate"] in left and target["id"] in left,
+              told and "1 removed." in told and ids["gone2"] not in left and ids["mate"] in left
+              and ids["live"] in left and target["id"] in left,
               repr(told))
         press(settings_button("Remove bookmarks deleted on server"))
-        none = answer("Team bookmarks", 0x0D)
+        none = answer("Team bookmarks", OK)
         check("5 Remove... with none left: says so", none and "No team bookmarks are deleted on the server." in none, repr(none))
         press(settings_button("Reload team bookmarks"))
-        told = answer("Team bookmarks", 0x0D)
-        check("5 Reload team bookmarks: hide list emptied, says when", told and "downloaded again" in told
+        told = answer("Team bookmarks", OK)
+        check("5 Reload team bookmarks: hide list emptied, says when", told and "download again after you press OK" in told
               and not team.hidden(), repr((told, team.hidden())))
         on_tk(top.destroy)
     except Exception:
@@ -267,10 +280,11 @@ target = next((r for r in cards.for_system(SYSTEM)
                if r.get("planet_name") == BODY and r.get("location_index") == LOC and r.get("latitude") is not None), None)
 if target is None:
     sys.exit(f"the live db has no bookmark with coordinates on {BODY} loc {LOC}")
-ids = {"mate": plant("CMDR Mate", 0.0004, server_id=9101, depleted_at="2026-12-13T10:00:00+00:00",
+ids = {"mate": plant("CMDR Mate", 0.0004, "2026-12-13T09:00:00+00:00", server_id=9101, depleted_at="2026-12-13T10:00:00+00:00",
                      depleted_by="CMDR Miner"),
-       "gone": plant("CMDR Junk", 0.0008, server_id=9102, deleted_on_server=True),
-       "gone2": plant("CMDR Junk", 0.0012, server_id=9103, deleted_on_server=True)}
+       "live": plant("CMDR Mate", 0.0016, "2026-12-13T09:03:00+00:00", server_id=9104),
+       "gone": plant("CMDR Junk", 0.0008, "2026-12-13T09:01:00+00:00", server_id=9102, deleted_on_server=True),
+       "gone2": plant("CMDR Junk", 0.0012, "2026-12-13T09:02:00+00:00", server_id=9103, deleted_on_server=True)}
 database.changed()
 window = scan.show(root, main._register, main._sheet, None, variable=tk.StringVar(),
                    materials=(main.ALL_MATERIALS,), here=BODY, location=LOC)

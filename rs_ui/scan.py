@@ -1052,9 +1052,10 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     names = ", ".join(_short(name) for _lower, name in ranked[:HEADER_MATERIALS])
     worked = sum(1 for record in group if cards.depleted(record))
     gone = sum(1 for record in group if record.get("deleted_on_server"))
-    summary = (f"{len(group)} deposit{'' if len(group) == 1 else 's'}  ·  {names}"
-               + (f"  ·  {worked} worked out" if worked else "")
-               + (f"  ·  {gone} deleted on server" if gone else ""))
+    # Deleted count before the names: the line is cut at SUMMARY_W 54 characters.
+    summary = (f"{len(group)} deposit{'' if len(group) == 1 else 's'}"
+               + (f"  ·  {gone} deleted on server" if gone else "") + f"  ·  {names}"
+               + (f"  ·  {worked} worked out" if worked else ""))
     tk.Label(row, text=summary[:SUMMARY_W], bg=BG, fg=GOLD if good else DIM, anchor="w",
              font=("Consolas", 8)).pack(side="left")
 
@@ -1349,15 +1350,19 @@ def _bookmark_card(box, register, sheet, body, record, maps):
                           else "  ·  depleted" if dead else "  ·  active"),
              bg=PANEL, fg=FG_SOFT, anchor="w",
              font=("Consolas", 8)).pack(fill="x", padx=13)
-    who = "  ·  ".join(part for part in (
-        f"spotted by {record.get('commander')}" if record.get("team") and record.get("commander") else "",
-        f"depleted by {record.get('depleted_by')}" if dead and record.get("depleted_by") else "") if part)
-    if who:
-        tk.Label(box, text=who, bg=PANEL, fg=FG_SOFT, anchor="w",
-                 font=("Consolas", 8)).pack(fill="x", padx=13)
+    # One line each, cut to the card (46 px: see the terrain line): a name is up to 64 characters.
+    small = tkfont.Font(family="Consolas", size=8)
+    for whole in (f"spotted by {record.get('commander')}" if record.get("team") and record.get("commander") else "",
+                  f"depleted by {record.get('depleted_by')}" if dead and record.get("depleted_by") else ""):
+        if whole:
+            text = _clamped(whole, small, _grown(CARD_WIDTH) - 46)
+            line = tk.Label(box, text=text, bg=PANEL, fg=FG_SOFT, anchor="w", font=small)
+            line.pack(fill="x", padx=13)
+            if text != whole:
+                widgets.tooltip(line, whole)
     if record.get("deleted_on_server"):
-        tk.Label(box, text="deleted on the team server - remove in Settings",
-                 bg=PANEL, fg=WARN, anchor="w", font=("Consolas", 8)).pack(fill="x", padx=13)
+        tk.Label(box, text="deleted on the team server - remove it:\nSettings > RhinoSpotter > Remove bookmarks\ndeleted on server",
+                 bg=PANEL, fg=WARN, anchor="w", justify="left", font=("Consolas", 8)).pack(fill="x", padx=13)
     # yields.regrow() takes the mark off at yields.days_to_lift() 0, on start and each jump.
     days = yields.days_since_depleted(record)
     check = yields.last_check(record)
@@ -1823,7 +1828,7 @@ def _delete_bookmark(record):
         return
     if overlay.guiding(record):
         overlay.stop()
-    if isinstance(record.get("server_id"), int):
+    if record.get("team") and isinstance(record.get("server_id"), int):
         team.hide(record["server_id"])          # not downloaded again; Settings: Reload team bookmarks
     if not cards.delete(record):
         messagebox.showwarning(

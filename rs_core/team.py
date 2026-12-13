@@ -53,21 +53,12 @@ def deleted_on_server(db=None):
 
 def remove_deleted(db=None):
     """Delete every team bookmark flagged deleted on server. Returns the count removed."""
+    gone = [b["id"] for b in deleted_on_server(db)]
     with database.connect(db) as conn:
-        rows = conn.execute("SELECT id, data FROM bookmarks").fetchall()
-        gone = [id for id, data in rows if _flagged(data)]
         conn.executemany("DELETE FROM bookmarks WHERE id = ?", [(id,) for id in gone])
     if gone:
         database.changed()
     return len(gone)
-
-
-def _flagged(data):
-    try:
-        record = json.loads(data)
-    except (TypeError, ValueError):
-        return False
-    return isinstance(record, dict) and record.get("team") is True and record.get("deleted_on_server") is True
 
 
 def _time(value):
@@ -160,8 +151,8 @@ def _write(conn, deposit, spot, records):
             spot["terrain"] = terrain
         spot["marked_at"] = _time(deposit.get("marked_at")) or _now()
         spot["depleted_at"] = depleted_at
-        by = deposit.get("spotted_by")
-        spot["commander"] = by if isinstance(by, str) and by and share.text_ok(by) else "@Team"
+        spotter = deposit.get("spotted_by")
+        spot["commander"] = spotter if isinstance(spotter, str) and spotter and share.text_ok(spotter) else "@Team"
         id = database.write_bookmark(conn, spot)
         if id is None:                  # INSERT OR IGNORE kept an existing row
             return None
@@ -186,8 +177,8 @@ def _write(conn, deposit, spot, records):
         changed["server_id"] = server_id
     if record.get("depleted_by") != by and (by or "depleted_by" in record):
         changed["depleted_by"] = by
-    if gone != bool(record.get("deleted_on_server")):
-        changed["deleted_on_server"] = gone
+    if record.get("team") and gone != bool(record.get("deleted_on_server")):
+        changed["deleted_on_server"] = gone          # team only: Settings removes these, own bookmarks stay
     if record.get("team") and terrain and record.get("terrain") != terrain:
         changed["terrain"] = terrain
     if not changed:
