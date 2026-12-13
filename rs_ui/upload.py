@@ -52,8 +52,13 @@ def prefs(frame: tk.Frame, core=None) -> tk.Frame:
 
     buttons = nb.Frame(frame)
     buttons.grid(row=cur_row+5, column=0, columnspan=2, sticky='w', padx=25, pady=2)
-    nb.Button(buttons, text='Remove bookmarks deleted on server', command=lambda: _remove_deleted(frame)).pack(side='left')
-    nb.Button(buttons, text='Reload team bookmarks', command=lambda: _reload(frame, core)).pack(side='left', padx=(8, 0))
+    # nb.Frame grids a child of its own: pack in it raises TclError and EDMC drops the tab.
+    remove = nb.Button(buttons, text='Remove bookmarks deleted on server',
+                       command=lambda: _remove_deleted(frame))
+    remove.grid(row=0, column=0)
+
+    reload = nb.Button(buttons, text='Reload team bookmarks', command=lambda: _reload(frame, core))
+    reload.grid(row=0, column=1, padx=(8, 0))
 
     return frame
 

@@ -44,6 +44,7 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 | `system` | str | journal spelling |
 | `system_address` | int / None | journal `SystemAddress`; unique where a name is not; `None` on bookmarks made before the plugin recorded it |
 | `body` | str | full body name, e.g. `Aramo A 1` |
+| `body_id` | int / None | journal `BodyID` within the system (8.1.1) |
 | `location` | int / None | mining location number |
 | `material` | str | e.g. `Monazite` |
 | `rigs` | int / None | rig positions of the deposit |

@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.1.1
+
+**Added**
+
+- Upload and rs_api bookmarks carry `body_id` (journal `BodyID`). Not in the upload checksum: no re-upload after the update, only new or changed bookmarks send it. Servers ignore unknown fields; the team server does not store it yet. Share codes (`rs_core/share.py`) carried it already.
+
+**Fixed**
+
+- Settings tab RhinoSpotter missing in EDMC 6.1.2: the two team buttons used `pack` inside an `nb.Frame`, which grids a child of its own; Tk raised TclError and EDMC dropped the tab (log: `plug.Plugin.get_prefs: Failed for Plugin "RhinoSpotter"`). Buttons now use `grid`. E2E `rs_e2etest/prefs_nb_e2e.py` builds the rows in EDMC's real `myNotebook.Frame` from `library.zip`.
+
 ## 8.1.0
 
 **Added**

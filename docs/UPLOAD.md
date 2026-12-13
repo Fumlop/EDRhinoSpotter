@@ -45,7 +45,8 @@ Every 30 min, the bookmarks that are new or changed since their last
 successful upload, as `rs_api.bookmarks()` returns them ([API.md](API.md),
 Bookmark keys): system, system_address, body, location, latitude, longitude, heading,
 planet_radius, material, rigs, density, amount, depleted, depleted_at,
-marked_at, updated_at, commander, id, terrain (8.1.0). The first check after turning it on
+marked_at, updated_at, commander, id, terrain (8.1.0), body_id (8.1.1; not in the checksum:
+only bookmarks new or changed after the update send it). The first check after turning it on
 sends all of them. After the update to 8.0.0 every bookmark is sent once more
 (`system_address` joined the checksum), after 8.1.0 again (`terrain`).
 
