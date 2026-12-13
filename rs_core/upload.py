@@ -24,7 +24,7 @@ except ImportError:         # running outside EDMC
 
 
 UPLOAD_DATA_FILEPATH = pathlib.Path(database.ROOT, 'upload_data.json')
-UPLOAD_DATA_VERSION = 1
+UPLOAD_DATA_VERSION = 2         # 2 (8.1.0): download_rev from 1 read as 0, once: every deposit again with id, terrain, depleted_by
 
 NEW_BOOKMARKS_CHECK_INTERVAL        = 60 * 30   # s between checks
 UPLOAD_RETRY_WAIT                   = 5         # s between attempts
@@ -60,7 +60,11 @@ BOOKMARK_CHECKSUM_FIELDS = [
     'depleted_at',
     'mined_again_at',           # 8.0.0: added with system_address
     'marked_at',
+    'terrain',                  # 8.1.0: added; every bookmark is uploaded once more after the update
 ]
+# Team bookmarks (downloaded): only these count; the server ignores a teammate's position, rigs, density, terrain.
+TEAM_CHECKSUM_FIELDS = ['amount', 'depleted', 'depleted_at', 'mined_again_at']
+FEATURES = ['deleted']          # download: deleted deposits come with "deleted": true (team server 1.2.0)
 
 
 def missing_settings() -> str:
@@ -121,7 +125,7 @@ class UploadCore():
         if isinstance(token, dict) and all(isinstance(token.get(k), str) for k in ('token', 'expires')):
             self._upload_token = token
         if isinstance(data.get('download_rev'), int):
-            self._download_rev = data['download_rev']
+            self._download_rev = data['download_rev'] if data.get('version') == UPLOAD_DATA_VERSION else 0
 
     def _save_upload_data(self) -> None:
         """Checksums to UPLOAD_DATA_FILEPATH."""
@@ -136,9 +140,9 @@ class UploadCore():
         atomic.write_text(str(UPLOAD_DATA_FILEPATH), json.dumps(data, indent=4))
 
     def _get_bookmark_checksum(self, bookmark) -> str:
-        """MD5 hex of the BOOKMARK_CHECKSUM_FIELDS values, in that order."""
+        """MD5 hex of the BOOKMARK_CHECKSUM_FIELDS values, in that order; TEAM_CHECKSUM_FIELDS for a team bookmark."""
         md5 = hashlib.md5()
-        for field_name in BOOKMARK_CHECKSUM_FIELDS:
+        for field_name in TEAM_CHECKSUM_FIELDS if bookmark.get('team') else BOOKMARK_CHECKSUM_FIELDS:
             md5.update(str(bookmark[field_name]).encode('utf-8'))
         return md5.hexdigest()
 
@@ -217,6 +221,7 @@ class UploadCore():
         }
         if after is not None:
             json_data['after'] = after
+            json_data['features'] = FEATURES
 
         host = urllib.parse.urlsplit(upload_url).hostname
         if not upload_url.lower().startswith('https://') and host not in LOOPBACK_HOSTS:
@@ -375,6 +380,14 @@ class UploadCore():
             self._wake.clear()
             if stop.is_set():
                 return
+
+    def reload_team(self) -> None:
+        """Settings button: hide list emptied, next check downloads every team deposit (rev 0)."""
+        team.unhide_all()
+        if self._download_rev is not None:
+            self._download_rev = 0
+            self._save_upload_data()
+        self._wake.set()
 
     def running(self) -> bool:
         return bool(self._upload_thread and self._upload_thread.is_alive())

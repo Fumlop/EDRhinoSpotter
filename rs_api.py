@@ -144,6 +144,11 @@ def _bookmark(id, record):
         "updated_at": record.get("updated_at"),
         "commander": record.get("commander"),
         "id": id,
+        "terrain": record.get("terrain"),
+        "team": bool(record.get("team")),
+        "server_id": record.get("server_id"),
+        "depleted_by": record.get("depleted_by"),
+        "deleted_on_server": bool(record.get("deleted_on_server")),
     }
 
 
