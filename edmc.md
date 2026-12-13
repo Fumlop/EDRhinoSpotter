@@ -195,6 +195,16 @@ to exist first.
    Unpack it once and check `load.py` sits directly inside a folder called
    `RhinoSpotter`. That is the whole contract with EDMC.
 
+   The team server example is not in that zip (`examples/ export-ignore`). It
+   goes on the same release as its own zip, for server admins:
+
+   ```bash
+   git archive --format=zip --prefix=deposits_server/ \
+       -o "$TEMP/RhinoSpotter_deposits_server-X.Y.Z.zip" vX.Y.Z:examples/deposits_server
+   ```
+
+   Attach it next to the plugin zip; `run_server.sh` keeps its exec bit (git mode 755).
+
    The standalone Setup.exe goes on the same release, never on one of its
    own: the plugin's updater follows `releases/latest` and downloads that
    tag's source, so a standalone release marked latest would be installed as
