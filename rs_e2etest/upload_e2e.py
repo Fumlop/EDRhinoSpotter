@@ -75,9 +75,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         code = next((c for c in (401, 429, 503) if self.path.endswith(f"/{c}")), 200)
+        if self.path.endswith("/token"):                 # hands out upload tokens; refuses "tok-dead"
+            code = 401 if posts[-1]["access_key"] == "tok-dead" else 200
         if self.path.endswith("/slow"):
             time.sleep(0.1)                              # s per POST, so progress can be sampled
         body = b'{"detail": "Invalid access key"}' if code == 401 else b'{"detail": "ok"}'
+        if self.path.endswith("/token") and code == 200:
+            body = json.dumps({"upload_token": f"tok-{len(posts)}", "expires": "2099-01-01T00:00:00Z"}).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -157,6 +161,10 @@ try:
     check("4 enabled: uploaded in batches of 50", got and len(posts) == -(-expected // 50), f"{len(posts)} posts")
     check("4 every bookmark sent", len(sent) == expected, f"{len(sent)} of {expected}")
     check("4 access key sent", got and posts[0].get("access_key") == "e2e-key")
+    saved = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+    check("4 server without upload tokens (pre-7.4.0): access key on every POST, no token stored",
+          all(p.get("access_key") == "e2e-key" for p in posts) and saved.get("upload_token") is None,
+          f"{len(posts)} posts, upload_token {saved.get('upload_token')}")
     stored = [b.get("commander") for b in rs_api.bookmarks()]
     check("4 CMDR names sent as stored by default",
           bool(sent) and [b.get("commander") for b in sent] == stored)
@@ -344,6 +352,55 @@ try:
           len(seen) >= 3 and all(b[0] > a[0] for a, b in zip(seen, seen[1:])) and seen[0][1] == total,
           str(seen[:4]))
     check("21 progress None when done", batched.progress is None, batched.status_msg)
+
+    # 23. Upload token from the answer: kept, sent, dropped on URL/key change, expiry, corrupt entry, 401
+    def token_round(**token):
+        """One upload of everything (checksums cleared); token fields overwrite the stored token.
+        The access_key of the first POST and the status line."""
+        data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+        data["uploaded_bookmark_checksums"] = {}
+        if token:
+            data["upload_token"] = {**(data.get("upload_token") or {}), **token}
+        upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
+        posts.clear()
+        core = upload.UploadCore()
+        core.update(True)
+        done(core)
+        core.stop()
+        return (posts[0]["access_key"] if posts else None), core.status_msg
+
+    upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+    config.set(upload.UPLOAD_URL_KEY, URL + "/token")
+    posts.clear()
+    first = upload.UploadCore()
+    first.update(True)
+    done(first)
+    first.stop()
+    stored = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8")).get("upload_token") or {}
+    check("23 first POST sends the access key, the answer's token is stored",
+          posts[0]["access_key"] == "e2e-key" and stored.get("token", "").startswith("tok-"), str(stored))
+    sent, status = token_round()
+    check("23 next round sends the stored token", sent == stored.get("token"), f"{sent}, {status}")
+    config.set(upload.UPLOAD_ACCESS_KEY_KEY, "e2e-key-2")
+    sent, status = token_round()
+    check("23 access key changed in Settings: token dropped, new key sent", sent == "e2e-key-2", str(sent))
+    config.set(upload.UPLOAD_ACCESS_KEY_KEY, "e2e-key")
+    token_round()
+    sent, status = token_round(expires="2000-01-01T00:00:00")
+    check("23 token expired (no offset, read as UTC): key sent, no 401 round trip",
+          sent == "e2e-key" and status.endswith("uploaded"), f"{sent}, {status}")
+    sent, status = token_round(token=5)
+    check("23 corrupt token entry: key sent, upload works", sent == "e2e-key" and status.endswith("uploaded"),
+          f"{sent}, {status}")
+    token_round()
+    sent, status = token_round(token="tok-dead")
+    keys_sent = [p["access_key"] for p in posts]
+    check("23 token refused (401): same batch resent with the key, all uploaded",
+          keys_sent[:2] == ["tok-dead", "e2e-key"] and status.endswith("uploaded"), f"{keys_sent[:3]}, {status}")
+    config.set(upload.UPLOAD_URL_KEY, URL + "/slow")
+    sent, status = token_round()
+    check("23 server URL changed: token dropped, key sent", sent == "e2e-key", str(sent))
+    config.set(upload.UPLOAD_URL_KEY, URL)
 
     # 8. _on_ui without an upload core
     import tkinter as tk                                 # noqa: E402

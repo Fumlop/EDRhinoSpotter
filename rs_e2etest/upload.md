@@ -35,6 +35,11 @@ Output: `report.txt`. No grabs. Needs the live db at
 - Settings OK waits for the next check (up to 5 min) before the first upload.
 - Everything in one POST: no progress to show.
 - One failed round (3 attempts) stops uploads until EDMC restarts.
+- Upload token (7.4.0): a server without tokens gets no access key; a stored
+  token sent to another URL or after the Access Key changed; an expired token
+  sent (a 401 round trip each batch) or a naive `expires` raising TypeError;
+  a corrupt token entry in `upload_data.json` stopping uploads; a 401 to the
+  token leaving the batch unsent.
 - Panel line shows an HTTP code or "Attempt 1/3" instead of what to do.
 - Settings tab shows "Include CMDR name" ticked with nothing stored (UI
   default True, core default False): OK stores True.
@@ -79,6 +84,12 @@ Output: `report.txt`. No grabs. Needs the live db at
     rising with the right total, None when done.
 22. Panel bar (a ttk.Progressbar as `_panel` grids it): shown at 150 of 379,
     hidden once `progress` is None.
+23. Server at `/token` answers 200 with `upload_token` / `expires`: first POST
+    sends the key, token stored; next round sends the token; Access Key
+    changed: new key sent; expires `2000-01-01T00:00:00` (no offset): key sent
+    first; token `5` in the file: key sent; token refused (401): same batch
+    resent with the key; URL changed: key sent. Check 4: a server without
+    tokens gets the key on every POST and nothing is stored.
 
 ## Not covered
 

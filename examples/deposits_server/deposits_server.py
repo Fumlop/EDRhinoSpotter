@@ -21,6 +21,7 @@ logger = logging.getLogger('deposits_server')
 
 if deposits_orm.missing_columns():
     raise SystemExit(f'{deposits_orm.DB_FILEPATH} is from an older example: run "python deposits_cli.py upgrade" first')
+deposits_orm.Declarative_Base.metadata.create_all(deposits_orm.engine)      # new tables only (upload_token)
 
 app = fastapi.FastAPI()
 
@@ -191,8 +192,10 @@ def health():
 
 @app.post("/submit")
 def submit(data: dict):
-    """{"access_key", "deposits": [bookmark, ...]} -> {"status", "new", "changed", "same", "skipped"}.
-    401: key missing, unknown or disabled. 400: deposits not a list. 413: over MAX_BATCH entries or
+    """{"access_key", "deposits": [bookmark, ...]} -> {"status", "new", "changed", "same", "skipped"},
+    plus "upload_token" and "expires" (ISO 8601 UTC) when the access key was sent or the upload token
+    has under RENEW_DAYS left. "access_key" is the access key or an upload token.
+    401: key missing, unknown, expired or disabled. 400: deposits not a list. 413: over MAX_BATCH entries or
     MAX_BODY bytes. 429: over RATE_PER_MIN for this key. A bad entry is skipped and logged;
     the rest of the batch is stored."""
     access_key = data.get('access_key')
@@ -206,11 +209,13 @@ def submit(data: dict):
         raise fastapi.HTTPException(status_code=413, detail=f"Over {MAX_BATCH} deposits in one request")
 
     # Key check before WRITE_LOCK: a request with a wrong key never waits for or blocks a write.
+    now = _utc(datetime.datetime.now(datetime.timezone.utc))
     with deposits_orm.SessionFactory() as session:
-        commander = session.scalars(sqlalchemy.select(deposits_orm.Commander)
-                                    .where(deposits_orm.Commander.access_key == access_key)).one_or_none()
-    if commander is None or not commander.active:
-        logger.warning('submit: refused, key unknown or disabled')
+        commander, token = deposits_util.authenticate(session, access_key, now)
+        renew = commander is not None and (
+            token is None or token.expires - now < datetime.timedelta(days=deposits_util.RENEW_DAYS))
+    if commander is None:
+        logger.warning('submit: refused, key unknown, expired or disabled')
         raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
     if _over_rate(commander.id):
         logger.warning(f'submit: CMDR {commander.name} over {RATE_PER_MIN} requests/min, refused')
@@ -221,7 +226,6 @@ def submit(data: dict):
         commander = session.get(deposits_orm.Commander, commander.id)
         if commander is None or not commander.active:          # removed or disabled since the key check
             raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
-        now = _utc(datetime.datetime.now(datetime.timezone.utc))
         try:
             for index, entry in enumerate(deposits):
                 fields, reason = clean_entry(entry)
@@ -233,10 +237,16 @@ def submit(data: dict):
                 counts[result] += 1
                 if result != 'same':
                     logger.info(f'submit: {result} {fields["body"]}, {fields["material"]}, CMDR {commander.name}')
+            issued = deposits_util.issue_token(session, commander, now) if renew else None
             session.commit()
         except Exception:
             session.rollback()
             logger.exception(f'submit: CMDR {commander.name}, batch of {len(deposits)} rolled back')
             raise fastapi.HTTPException(status_code=500, detail="Server error, batch not stored")
 
-    return {"status": "ok", **counts}
+    logger.info(f'submit: CMDR {commander.name} via {"access key" if token is None else "upload token"}'
+                f'{", new upload token" if issued else ""}')
+    answer = {"status": "ok", **counts}
+    if issued:
+        answer.update(upload_token=issued.token, expires=issued.expires.isoformat() + 'Z')
+    return answer

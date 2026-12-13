@@ -45,6 +45,17 @@ first copies the database to `ed_deposits.db.<time>.bak`, then adds the new
 columns and merges duplicate rows into one per deposit. Existing keys keep
 working.
 
+## Keys and upload tokens
+
+The access key from `add` is the commander's registration. The first upload
+with it gets an upload token back (valid 6 weeks); the plugin sends that
+token from then on and gets a new one in the last week; a new token ends
+the old one. An expired token is
+refused once, then the plugin sends the access key again and gets a new
+token - nothing for the commander to do. `disable` stops both the key and
+every token of that commander. Plugins before 7.4.0 keep sending the access
+key; that still works.
+
 ## What the server stores
 
 - One row per deposit. An upload on the same body, same material, within
@@ -64,7 +75,7 @@ Browse the data with [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 | | |
 |---|---|
-| `POST /submit` | `{"access_key": "...", "deposits": [...]}` from the plugin. 200: `{"status": "ok", "new", "changed", "same", "skipped"}`. 401: key missing, unknown or disabled. 400: no `deposits` list. |
+| `POST /submit` | `{"access_key": "<key or upload token>", "deposits": [...]}` from the plugin. 200: `{"status": "ok", "new", "changed", "same", "skipped"}`, plus `upload_token` and `expires` when a new token is due. 401: key or token missing, unknown, expired or disabled. 400: no `deposits` list. 413, 429: limits above. |
 | `GET /health` | `{"status": "ok"}`, no key needed |
 
 What the plugin sends: [docs/UPLOAD.md](../../docs/UPLOAD.md).

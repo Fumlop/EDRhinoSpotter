@@ -60,12 +60,19 @@ One request per 50 bookmarks:
 POST <Server URL>
 Content-Type: application/json
 
-{"access_key": "<Access Key>", "deposits": [<bookmark>, ...]}
+{"access_key": "<Access Key or upload token>", "deposits": [<bookmark>, ...]}
 ```
+
+Upload token (optional, 7.4.0): a 200 body with `"upload_token"` and
+`"expires"` (ISO 8601) gives the plugin a key to send instead of the Access
+Key until it expires. It is kept in `upload_data.json` with the URL and Access
+Key it belongs to; a change of either drops it. A 401 to a token: the plugin
+drops it and resends the same batch once with the Access Key. A server that
+sends no token gets the Access Key on every request.
 
 | Answer | Plugin |
 |---|---|
-| 200 | marks the bookmarks sent; body ignored |
+| 200 | marks the bookmarks sent; keeps `upload_token` / `expires` if the body has them |
 | 401 | "check Access Key" |
 | 502 | "server offline" |
 | 429, 503 | "server busy"; next check in 30 min |

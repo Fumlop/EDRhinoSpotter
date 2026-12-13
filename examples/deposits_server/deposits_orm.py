@@ -149,6 +149,17 @@ class Deposit(Declarative_Base):
         return f'<{self.__class__.__name__} "{self.body.name}" loc:{self.location} ({self.latitude}, {self.longitude}) {self.material.name}>'
 
 
+class UploadToken(Declarative_Base):
+    """Short-lived key the server hands out in a 200 answer; the plugin sends it instead of the access key."""
+    __tablename__ = 'upload_token'
+
+    id:             Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    commander_id:   Mapped[int] = mapped_column(ForeignKey("commander.id", ondelete="CASCADE"), nullable=False, index=True)
+    commander:      Mapped["Commander"] = relationship("Commander", foreign_keys=[commander_id])
+    token:          Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    expires:        Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)      # naive UTC
+
+
 # Columns added after the first release of this example: (table, column, SQL type). upgrade() adds them.
 ADDED_COLUMNS = (('deposit', 'planet_radius', 'FLOAT'),
                  ('deposit', 'rev', 'INTEGER'))

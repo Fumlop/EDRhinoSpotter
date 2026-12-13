@@ -189,6 +189,11 @@ def set_bookmark(bookmark_id, **fields):
     conn.close()
 
 
+def server_log():
+    with open(os.path.join(OUT, "server.log"), encoding="utf-8") as f:
+        return f.read()
+
+
 def entry(body, lat, lon, **over):
     base = {"system": "E2E System", "body": body, "location": 1, "material": "Painite", "rigs": 3,
             "latitude": lat, "longitude": lon, "planet_radius": 2_000_000.0, "amount": "High",
@@ -304,6 +309,14 @@ def main():
     check("6 rows = bookmarks less merged ones", len(table) <= len(marks) and len(rows(db)) == before + len(table),
           f"{len(table)} rows for {len(marks)} bookmarks")
 
+    data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+    tok = data.get("upload_token") or {}
+    check("6 upload_data.json keeps the upload token from the answer (64 hex, owner, expiry)",
+          len(tok.get("token", "")) == 64 and len(tok.get("for", "")) == 16 and tok.get("expires", "").endswith("Z"),
+          str({k: (v if k != "token" else f"{len(v)} chars") for k, v in tok.items()}))
+    check("6 server log: Alice via access key, new upload token",
+          "CMDR Alice via access key, new upload token" in server_log())
+
     # 7. Alice resends everything.
     n_rows, max_rev = len(rows(db)), max(r["rev"] for r in rows(db))
     status = plugin_upload(url, keys["Alice"])
@@ -363,6 +376,10 @@ def main():
     check("10 only Y and Z changed: max rev + 2", max(r["rev"] for r in rows(db)) == rev_before + 2,
           f"{max(r['rev'] for r in rows(db))} vs {rev_before}")
 
+    # 9b. Bob's second upload (upload_data.json kept) used his upload token.
+    check("9 Bob's upload with upload_data.json kept went in with his upload token",
+          "CMDR Bob via upload token" in server_log())
+
     # 11. Carol is disabled.
     status = plugin_upload(url, keys["Carol"])
     check("11 Carol (disabled): plugin says check Access Key", status == "Upload refused - check Access Key in Settings",
@@ -385,6 +402,64 @@ def main():
     check("12 empty list: 200", r.status_code == 200, r.text[:100])
     r = requests.post(url, json={"access_key": keys["Alice"]}, timeout=10)
     check("12 no deposits list: 400", r.status_code == 400, str(r.status_code))
+
+    # 17. Upload token: renewal, expiry, an old plugin's request, a disabled commander.
+    def server_token():
+        return json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))["upload_token"]["token"]
+
+    def toggle_z():
+        now_amount = next(m["amount"] for m in rs_api.bookmarks() if m["id"] == z["id"])
+        set_bookmark(z["id"], amount="Medium" if now_amount == "Low" else "Low")
+
+    plugin_upload(url, keys["Alice"])
+    first = server_token()
+    mark = len(server_log())
+    toggle_z()
+    status = plugin_upload(url, keys["Alice"], fresh=False)
+    check("17 next upload sends the upload token, no new one",
+          status == "1 bookmarks uploaded" and "CMDR Alice via upload token\n" in server_log()[mark:]
+          and server_token() == first, status)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE upload_token SET expires = datetime('now', '+3 days') WHERE token = ?", (first,))
+    conn.commit()
+    mark = len(server_log())
+    toggle_z()
+    status = plugin_upload(url, keys["Alice"], fresh=False)
+    second = server_token()
+    check("17 token with 3 days left: accepted and replaced in the answer",
+          "CMDR Alice via upload token, new upload token" in server_log()[mark:] and second != first, status)
+    conn.execute("UPDATE upload_token SET expires = datetime('now', '-1 day') WHERE token = ?", (second,))
+    conn.commit()
+    mark = len(server_log())
+    toggle_z()
+    status = plugin_upload(url, keys["Alice"], fresh=False)
+    log_part = server_log()[mark:]
+    check("17 expired token: 401, plugin resends with the access key, stored, new token",
+          status == "1 bookmarks uploaded" and "key unknown, expired or disabled" in log_part
+          and "CMDR Alice via access key, new upload token" in log_part and server_token() not in (first, second),
+          status)
+    r = requests.post(url, json={"access_key": keys["Bob"], "deposits": []}, timeout=10)
+    body = r.json() if r.status_code == 200 else {}
+    check("17 old plugin's request (access key only): 200, answer carries upload_token and expires",
+          r.status_code == 200 and len(body.get("upload_token", "")) == 64 and body.get("expires", "").endswith("Z"),
+          r.text[:120])
+    count = conn.execute("SELECT COUNT(*) FROM upload_token t JOIN commander c ON c.id = t.commander_id"
+                         " WHERE c.name = 'Bob'").fetchone()[0]
+    check("17 a new token deletes the commander's older ones: 1 row for Bob", count == 1, str(count))
+    plugin_upload(url, keys["Bob"])
+    bob_token = server_token()
+    cli("disable", "Bob", env=env)
+    mark = len(server_log())
+    toggle_z()
+    status = plugin_upload(url, keys["Bob"], fresh=False)
+    log_part = server_log()[mark:]
+    check("17 disabled commander: plugin's upload token refused, then the access key; panel says check the key",
+          status == "Upload refused - check Access Key in Settings"
+          and log_part.count("key unknown, expired or disabled") >= 2      # token + key; one more key per 0.5 s check
+          and "CMDR Bob via" not in log_part, status)
+    r = requests.post(url, json={"access_key": bob_token, "deposits": []}, timeout=10)
+    check("17 disabled commander's token: 401", r.status_code == 401, str(r.status_code))
+    conn.close()
 
     # 13. Concurrent posts.
     n = len(rows(db))

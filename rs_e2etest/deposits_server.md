@@ -27,6 +27,9 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
   "check Access Key" line depends on 401).
 - A db error leaves a half-written batch (no rollback); a module-level ORM
   cache hands out objects of a closed session on the next request.
+- Upload token: not stored by the plugin, never used, not renewed before it
+  expires, an expired one leaves the plugin stuck on 401, a disabled
+  commander's token still accepted; token rows piling up per request; an old plugin (access key only) refused.
 - Unknown keys in an entry (`heading`, `terrain`, `system_address`) refused.
 - `/health` missing or needing a key.
 - A flood from one key, huge batches or bodies exhaust the server (no limits).
@@ -81,3 +84,12 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     Dave: 121 requests in 60 s -> 120 x 200, the 121st 429 (the 413s are
     refused before the key check and not counted); Alice still 200; an
     unknown key still 401.
+17. Upload token (7.4.0): Alice's first plugin upload sends the access key,
+    the answer's `upload_token` (64 hex) and `expires` land in
+    `upload_data.json`; Bob's upload with his file kept goes in with his token.
+    Next upload: token sent, no new one. Server sets it to 3 days left: still
+    accepted, replaced in the answer. Expired: 401, the plugin resends with the
+    access key in the same round, stored, new token. An old plugin's request
+    (access key only): 200 with a token in the answer; 1 token row per
+    commander. Bob disabled: the plugin's stored token refused, then his key,
+    panel says check the Access Key.

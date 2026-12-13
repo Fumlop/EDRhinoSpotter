@@ -1,5 +1,6 @@
 """Bookmark upload to a team server. docs/UPLOAD.md."""
 
+import datetime
 import hashlib
 import json
 import os
@@ -83,6 +84,8 @@ class UploadCore():
         self.progress = None
 
         self._uploaded_bookmarks_checksums = {}
+        # {'token', 'expires' (ISO 8601), 'for' (_token_owner)} from the server's last 200, or None.
+        self._upload_token = None
         self._upload_thread = None
         self._stop = threading.Event()
         self._wake = threading.Event()     # set by update(): check now
@@ -90,8 +93,9 @@ class UploadCore():
         self._load_upload_data()
 
     def _load_upload_data(self) -> None:
-        """Checksums from UPLOAD_DATA_FILEPATH; {} on any read error."""
+        """Checksums and upload token from UPLOAD_DATA_FILEPATH; {} and None on any read error."""
         self._uploaded_bookmarks_checksums = {}
+        self._upload_token = None
         if not UPLOAD_DATA_FILEPATH.exists():
             return
         try:
@@ -104,12 +108,16 @@ class UploadCore():
             logger.error(f'Upload: upload_data.json unreadable, starting empty: {exc!r}')
             return
         self._uploaded_bookmarks_checksums = checksums
+        token = data.get('upload_token')
+        if isinstance(token, dict) and all(isinstance(token.get(k), str) for k in ('token', 'expires', 'for')):
+            self._upload_token = token
 
     def _save_upload_data(self) -> None:
         """Checksums to UPLOAD_DATA_FILEPATH."""
         data = {
             'version': UPLOAD_DATA_VERSION,
             'uploaded_bookmark_checksums': self._uploaded_bookmarks_checksums,
+            'upload_token': self._upload_token,
         }
         os.makedirs(UPLOAD_DATA_FILEPATH.parent, exist_ok=True)
         atomic.write_text(str(UPLOAD_DATA_FILEPATH), json.dumps(data, indent=4))
@@ -136,6 +144,34 @@ class UploadCore():
                 bookmarks.append(bookmark)
         return bookmarks
 
+    @staticmethod
+    def _token_owner(url, access_key) -> str:
+        """Which server URL and access key a stored upload token belongs to; a change of either drops it."""
+        return hashlib.sha256(f'{url}\n{access_key}'.encode('utf-8')).hexdigest()[:16]
+
+    def _valid_token(self, owner):
+        """The stored upload token for `owner`, unexpired, or None."""
+        token = self._upload_token
+        if not token or token['for'] != owner:
+            return None
+        try:
+            expires = datetime.datetime.fromisoformat(token['expires'].replace('Z', '+00:00'))
+        except ValueError:
+            return None
+        if expires.tzinfo is None:              # no offset given: read as UTC
+            expires = expires.replace(tzinfo=datetime.timezone.utc)
+        return token['token'] if expires > datetime.datetime.now(datetime.timezone.utc) else None
+
+    def _take_token(self, response, owner) -> None:
+        """Keep "upload_token" / "expires" from a 200 body. Servers before 7.4.0 send none: nothing changes."""
+        try:
+            body = response.json()
+        except ValueError:
+            return
+        if isinstance(body, dict) and isinstance(body.get('upload_token'), str) and isinstance(body.get('expires'), str):
+            self._upload_token = {'token': body['upload_token'], 'expires': body['expires'], 'for': owner}
+            logger.info(f'Upload: new upload token, valid until {body["expires"]}')
+
     def _send_to_server(self, data) -> None:
         """One POST. Raises UploadError or requests' ConnectionError / Timeout."""
         if not data:
@@ -148,8 +184,10 @@ class UploadCore():
             logger.error('Upload: no URL set')
             raise UploadError('Set the upload server URL in Settings')
 
+        owner = self._token_owner(upload_url, access_key)
+        token = self._valid_token(owner)
         json_data = {
-            'access_key':   access_key,
+            'access_key':   token or access_key,
             'deposits':     data,
         }
 
@@ -167,7 +205,13 @@ class UploadCore():
                 key = self._get_bookmark_dict_key(bookmark)
                 self._uploaded_bookmarks_checksums[key] = self._get_bookmark_checksum(bookmark)
             logger.info(f'Bookmarks successfully uploaded: {len(data)}')
+            self._take_token(response, owner)
             return
+
+        if response.status_code == 401 and token:
+            logger.info('Upload: upload token refused, sending the access key instead')
+            self._upload_token = None
+            return self._send_to_server(data)
 
         logger.error(f'Upload: HTTP {response.status_code} {response.text[:200]!r}')
         if response.status_code == 401:

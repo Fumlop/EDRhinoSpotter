@@ -4,6 +4,7 @@ caller's session; nothing is cached between sessions.
 """
 
 # Python std lib
+import datetime
 import math
 import secrets
 
@@ -44,6 +45,35 @@ def add_commander(session, name):
     commander = deposits_orm.Commander(name=name, access_key=secrets.token_hex(16), active=True)
     session.add(commander)
     return commander
+
+
+TOKEN_DAYS = 42        # upload token lifetime, d
+RENEW_DAYS = 7         # a token with less left is replaced in the next 200 answer, d
+
+
+def authenticate(session, key, now):
+    """(commander, token row or None) for an active commander's upload token or access key; (None, None)
+    otherwise. The access key keeps working: plugins before 7.4.0 send nothing else."""
+    token = session.scalars(sa.select(deposits_orm.UploadToken)
+                            .where(deposits_orm.UploadToken.token == key)).one_or_none()
+    if token is not None and token.expires > now and token.commander.active:
+        return token.commander, token
+    commander = session.scalars(sa.select(deposits_orm.Commander)
+                                .where(deposits_orm.Commander.access_key == key)).one_or_none()
+    if commander is not None and commander.active:
+        return commander, None
+    return None, None
+
+
+def issue_token(session, commander, now):
+    """New upload token for `commander`, valid TOKEN_DAYS; the commander's other tokens are deleted
+    (1 row per commander, also for plugins before 7.4.0 that send the access key every time)."""
+    session.execute(sa.delete(deposits_orm.UploadToken)
+                    .where(deposits_orm.UploadToken.commander_id == commander.id))
+    token = deposits_orm.UploadToken(commander_id=commander.id, token=secrets.token_hex(32),
+                                     expires=now + datetime.timedelta(days=TOKEN_DAYS))
+    session.add(token)
+    return token
 
 
 def surface_distance(radius, lat1, lon1, lat2, lon2):
