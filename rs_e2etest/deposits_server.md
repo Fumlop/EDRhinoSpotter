@@ -62,7 +62,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
    a second `upgrade` changes no `rev`.
 3. `init` on that db refuses (exit != 0, rows still there); `init --force` on
    a new path creates the lookups.
-4. CLI `add` Alice, Bob, Carol prints 32-hex keys; `disable` Carol; `list`
+4. CLI `add` Alice, Bob, Carol prints 64-hex keys; `disable` Carol; `list`
    shows it.
 5. `/health` 200 without a key.
 6. Alice's plugin uploads the live bookmark copy in batches of 50: panel

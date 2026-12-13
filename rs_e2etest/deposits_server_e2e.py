@@ -276,7 +276,7 @@ def main():
     for name in ("Alice", "Bob", "Carol", "Dave", "Erin", "Frank"):
         code, said = cli("add", name, env=env)
         keys[name] = said.strip().rsplit(": ", 1)[-1]
-        check(f"4 add {name}: 32-hex key", code == 0 and len(keys[name]) == 32
+        check(f"4 add {name}: 64-hex key", code == 0 and len(keys[name]) == 64
               and all(c in "0123456789abcdef" for c in keys[name]), said.strip())
     code, said = cli("add", "Alice", env=env)
     check("4 add an existing name refuses", code != 0, said.strip())

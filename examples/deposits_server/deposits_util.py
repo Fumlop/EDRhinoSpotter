@@ -44,10 +44,10 @@ def lookup(session, model, name):
 
 
 def add_commander(session, name):
-    """New active commander with a fresh 32-hex access key. Raises ValueError when the name exists."""
+    """New active commander with a fresh 64-hex (256-bit) access key. Raises ValueError when the name exists."""
     if lookup(session, deposits_orm.Commander, name) is not None:
         raise ValueError(f'commander "{name}" exists')
-    commander = deposits_orm.Commander(name=name, access_key=secrets.token_hex(16), active=True)
+    commander = deposits_orm.Commander(name=name, access_key=secrets.token_hex(32), active=True)
     session.add(commander)
     return commander
 

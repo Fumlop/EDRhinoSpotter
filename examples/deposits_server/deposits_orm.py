@@ -85,7 +85,7 @@ class Commander(Declarative_Base):
 
     id:             Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name:           Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
-    access_key:     Mapped[str] = mapped_column(String(32), nullable=False, unique=True, index=True)
+    access_key:     Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)   # SQLite does not enforce the length: old 32-hex keys stay valid
     active:         Mapped[bool] = mapped_column(Boolean, nullable=False)
     
     def __repr__(self):
