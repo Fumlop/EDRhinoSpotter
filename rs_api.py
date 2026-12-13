@@ -45,7 +45,7 @@ def version():
     return VERSION
 
 
-def bookmarks(system=None, body=None, path=None):
+def bookmarks(system=None, body=None, path=None, system_address=None):
     """Every bookmark, or those of one system or one body, oldest first.
 
     A bookmark is a place a commander stood with the rigs down: where it is,
@@ -57,8 +57,14 @@ def bookmarks(system=None, body=None, path=None):
 
     Unreadable rows are skipped rather than raised on: one broken row is not a
     reason to hand back nothing.
+
+    `system_address`: the journal's SystemAddress; unique where a system name is
+    not. Bookmarks made before the plugin recorded it carry None and are not matched.
     """
     where, values = [], []
+    if system_address is not None:
+        where.append("system_address = ?")
+        values.append(system_address)
     if system:
         where.append("system = ?")
         values.append(system)
@@ -120,6 +126,7 @@ def _bookmark(id, record):
     is its own business, and it has changed twice already."""
     return {
         "system": record.get("system"),
+        "system_address": record.get("system_address"),
         "body": record.get("planet_name"),
         "location": record.get("location_index"),
         "material": record.get("commodity"),

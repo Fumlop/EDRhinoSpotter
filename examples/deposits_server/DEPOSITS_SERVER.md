@@ -82,7 +82,9 @@ then copy `backups\` to another drive or a cloud folder.
 ## What the server stores
 
 - One row per deposit. An upload on the same body, same material, within
-  100 m of a stored deposit updates that row.
+  100 m of a stored deposit updates that row. When both carry a
+  `system_address` and they differ, it is another deposit (same-named system).
+  A missing `system_address` is filled by the first upload that has one.
 - The first commander to upload a deposit is its spotter. Only the spotter's
   uploads change rigs, density and location number; the position never moves.
 - Any commander can set the amount and mark a deposit depleted. An upload

@@ -59,6 +59,7 @@ _recent_lock = threading.Lock()
 PAGE = 200                      # deposits per download answer; 200 are about 60 KB JSON, 10 KB gzip
 MAX_NAME = 64                   # characters of a system/body/material name; the plugin's share.MAX_TEXT
 MAX_REV = 2 ** 62               # largest "after"; SQLite INTEGER is 64-bit signed
+MAX_ADDRESS = 2 ** 62           # largest system_address kept, as rs_core/share.RANGES; else stored as None
 NEW_PER_DAY = 250               # fresh new deposits per commander per 24 h; a batch with a fresh new one over it: 429
 FRESH_HOURS = 48                # fresh: marked_at missing or within 48 h; older bookmarks (first sync) are not limited
 EARLIEST = datetime.datetime(2014, 12, 16)      # Elite Dangerous release; dates before it are refused
@@ -137,6 +138,9 @@ def clean_entry(entry):
     radius = entry.get('planet_radius')
     if radius is not None and (not _number(radius) or not 1 <= radius <= 1e8):
         radius = None
+    address = entry.get('system_address')
+    if not isinstance(address, int) or isinstance(address, bool) or not 0 <= address <= MAX_ADDRESS:
+        address = None
     if not isinstance(entry['depleted'], bool):
         return None, 'depleted not true/false'
     for field in ('amount', 'density'):
@@ -153,7 +157,7 @@ def clean_entry(entry):
     return {'system': entry['system'].strip(), 'body': entry['body'].strip(),
             'material': entry['material'].strip(), 'location': entry['location'],
             'rigs': entry['rigs'], 'latitude': float(entry['latitude']),
-            'longitude': float(entry['longitude']), 'planet_radius': radius,
+            'longitude': float(entry['longitude']), 'planet_radius': radius, 'system_address': address,
             'amount': entry['amount'], 'density': entry['density'],
             'depleted': entry['depleted'], 'depleted_at': depleted_at,
             'marked_at': marked_at}, ''
@@ -162,7 +166,7 @@ def clean_entry(entry):
 def _state(deposit):
     """The stored values whose change raises rev."""
     return (deposit.system_id, deposit.location, deposit.latitude, deposit.longitude,
-            deposit.planet_radius, deposit.rigs, deposit.density_id, deposit.amount_id,
+            deposit.planet_radius, deposit.system_address, deposit.rigs, deposit.density_id, deposit.amount_id,
             deposit.depleted, deposit.depleted_time, deposit.marked_time)
 
 
@@ -184,6 +188,7 @@ def changes(session, after):
     out = [{'system': d.system.name if d.system else None, 'body': d.body.name if d.body else None,
             'material': d.material.name if d.material else None, 'location': d.location,
             'latitude': d.latitude, 'longitude': d.longitude, 'planet_radius': d.planet_radius,
+            'system_address': d.system_address,
             'rigs': d.rigs, 'density': d.density.name if d.density else None,
             'amount': d.amount.name if d.amount else None, 'depleted': bool(d.depleted),
             'depleted_at': _iso(d.depleted_time), 'marked_at': _iso(d.marked_time),
@@ -196,12 +201,12 @@ def store(session, commander, fields, now):
     """Insert or update the one row for this deposit. Returns 'new', 'changed' or 'same'.
 
     The spotter (first uploader) may change location, rigs, density, marked_at, planet_radius.
-    Anyone: amount, a depleted mark, a missing planet_radius. depleted is set by an upload, never cleared.
+    Anyone: amount, a depleted mark, a missing planet_radius or system_address. depleted is set by an upload, never cleared.
     """
     body = deposits_util.get_or_add(session, deposits_orm.Body, fields['body'])
     material = deposits_util.get_or_add(session, deposits_orm.Material, fields['material'])
     deposit = deposits_util.find_deposit(session, body, material, fields['latitude'],
-                                         fields['longitude'], fields['planet_radius'])
+                                         fields['longitude'], fields['planet_radius'], fields['system_address'])
     created = deposit is None
     if created:
         deposit = deposits_orm.Deposit(body=body, material=material, commander=commander,
@@ -221,6 +226,8 @@ def store(session, commander, fields, now):
         deposit.marked_time = fields['marked_at']
     if fields['planet_radius'] and (created or deposit.commander_id == commander.id or not deposit.planet_radius):
         deposit.planet_radius = fields['planet_radius']
+    if fields['system_address'] is not None and deposit.system_address is None:
+        deposit.system_address = fields['system_address']
     deposit.amount = deposits_util.lookup(session, deposits_orm.Amount, fields['amount']) or deposit.amount
     if fields['depleted'] and not deposit.depleted:
         deposit.depleted = True

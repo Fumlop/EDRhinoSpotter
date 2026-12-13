@@ -10,7 +10,7 @@ from rs_core import cards, database, share
 from rs_core.logging import logger
 
 # Server name -> local record key.
-KEYS = {"system": "system", "body": "planet_name", "material": "commodity",
+KEYS = {"system": "system", "system_address": "system_address", "body": "planet_name", "material": "commodity",
         "location": "location_index", "latitude": "latitude", "longitude": "longitude",
         "planet_radius": "planet_radius", "rigs": "rigs", "amount": "amount", "density": "density"}
 MATCH_DECIMALS = 4      # without planet_radius: same deposit when lat and lon agree to 4 decimals
@@ -54,7 +54,8 @@ def apply(deposits, db=None):
     """Write server deposits into the bookmarks. Returns (set of ids written, new count, skipped count).
 
     Unknown deposit: new bookmark, `commander` = its `spotted_by`. Known one: depleted is set
-    (never cleared), amount taken from the server unless depleted, rigs = max(local, server); nothing else changes.
+    (never cleared), amount taken from the server unless depleted, rigs = max(local, server), a missing system_address filled;
+    nothing else changes.
     One connection and commit for the call; each system's bookmarks read once.
     Raises sqlite3.Error / OSError when a write fails (nothing of the call is kept).
     """
@@ -104,6 +105,8 @@ def _write(conn, deposit, spot, records):
         changed["amount"] = spot["amount"]
     if spot.get("rigs") is not None and spot["rigs"] > (record.get("rigs") or 0):
         changed["rigs"] = spot["rigs"]
+    if spot.get("system_address") is not None and record.get("system_address") is None:
+        changed["system_address"] = spot["system_address"]
     if not changed:
         return None
     record.update(changed)

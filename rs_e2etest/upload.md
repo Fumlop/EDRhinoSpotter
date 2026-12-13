@@ -105,3 +105,7 @@ Output: `report.txt`. No grabs. Needs the live db at
     `/huge` (3 MB): same; `/evil` download: `..` system and a U+202E body
     refused, the valid one imported with commander `@Team` (spotter had a
     newline). Check 23: `expires` 2099 stored as now + 60 days.
+25. system_address (8.0.0): every posted bookmark carries `system_address`,
+    equal to rs_api's; an upload_data.json with pre-8.0.0 checksums (without
+    system_address) re-sends every bookmark once, the next round none;
+    `rs_api.bookmarks(system_address=X)` returns exactly the bookmarks of X.

@@ -32,7 +32,7 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 
 | Call | Returns |
 |---|---|
-| `bookmarks(system=None, body=None)` | list of bookmark dicts, oldest first, optionally filtered |
+| `bookmarks(system=None, body=None, system_address=None)` | list of bookmark dicts, oldest first, optionally filtered |
 | `bodies(system=None)` | `[{system, body, bookmarks, depleted}]` - bodies carrying bookmarks, counts only |
 | `revision()` | int; changes on any insert, delete, depleted flip or edit. 0 = no bookmarks or db unreadable |
 | `version()` | plugin version string |
@@ -42,6 +42,7 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 | Key | Type | Notes |
 |---|---|---|
 | `system` | str | journal spelling |
+| `system_address` | int / None | journal `SystemAddress`; unique where a name is not; `None` on bookmarks made before the plugin recorded it |
 | `body` | str | full body name, e.g. `Aramo A 1` |
 | `location` | int / None | mining location number |
 | `material` | str | e.g. `Monazite` |

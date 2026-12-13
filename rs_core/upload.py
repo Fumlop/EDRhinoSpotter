@@ -47,6 +47,7 @@ LOOPBACK_HOSTS = ('localhost', '127.0.0.1', '::1')
 
 BOOKMARK_CHECKSUM_FIELDS = [
     'system',
+    'system_address',           # 8.0.0: added; every bookmark is uploaded once more after the update
     'body',
     'material',
     'location',

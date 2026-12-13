@@ -707,6 +707,34 @@ def main():
     check("21 at the limit a batch of a known deposit still 200, nothing new",
           again.status_code == 200 and again.json().get("new") == 0, again.text[:120])
 
+    # 22. system_address: stored, separates same-named systems, filled later, sent in the download.
+    def gina(*entries, **extra):
+        return requests.post(url, json={"access_key": keys["Gina"], "deposits": list(entries), **extra}, timeout=10)
+
+    a = gina(entry("E2E Addr", 5.0, 5.0, system_address=111))
+    b = gina(entry("E2E Addr", 5.0, 5.0, system_address=222))
+    c = gina(entry("E2E Addr", 5.0, 5.0))
+    addr_rows = [x for x in rows(db) if x["body"] == "E2E Addr"]
+    check("22 same body/spot, address 111 then 222: two deposits; without an address: no third",
+          [r.json().get("new") for r in (a, b, c)] == [1, 1, 0] and len(addr_rows) == 2,
+          f"{[r.text[:60] for r in (a, b, c)]}, {len(addr_rows)} rows")
+    gina(entry("E2E Addr Late", 5.0, 6.0))
+    top = gina().json()["rev"]
+    filled = gina(entry("E2E Addr Late", 5.0, 6.0, system_address=333))
+    page = gina(after=top).json().get("deposits", [])
+    check("22 address sent later fills the stored row, raises rev, comes down in the download",
+          filled.json().get("changed") == 1 and [d.get("system_address") for d in page if d["body"] == "E2E Addr Late"] == [333],
+          f"{filled.text[:80]} | {[(d['body'], d.get('system_address')) for d in page]}")
+    huge = gina(entry("E2E Addr Huge", 5.0, 7.0, system_address=2 ** 63))
+    conn = sqlite3.connect(db)
+    huge_addr = conn.execute("SELECT d.system_address FROM deposit d JOIN body b ON b.id = d.body_id "
+                             "WHERE b.name = 'E2E Addr Huge'").fetchall()
+    cols = {c[1] for c in conn.execute("PRAGMA table_info(deposit)")}
+    conn.close()
+    check("22 address 2^63: entry stored, address dropped", huge.json().get("new") == 1 and huge_addr == [(None,)],
+          f"{huge.text[:80]} {huge_addr}")
+    check("22 upgraded pre-8.0.0 db has the system_address column", "system_address" in cols, str(sorted(cols)))
+
     # 20. Fuzz: 110 requests with mutated entries (Frank's key), 100 junk bodies before the key check.
     rng = random.Random(20261213)
     junk_values = [None, True, -1, 0, 2 ** 70, -1e308, 1e308, "", " ", "..", "x" * 5000, "\u202e\x00\n",

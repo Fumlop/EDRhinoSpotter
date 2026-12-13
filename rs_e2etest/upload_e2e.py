@@ -7,6 +7,7 @@ LOCALAPPDATA points at the run folder before rs_core loads; db copied from the l
 
 import http.server
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -422,6 +423,49 @@ try:
     sent, status = token_round()
     check("23 server URL changed: token dropped, key sent", sent == "e2e-key", str(sent))
     config.set(upload.UPLOAD_URL_KEY, URL)
+
+    # 25. system_address: sent, part of the checksum (a pre-8.0.0 upload_data.json re-sends all once), rs_api filter
+    def one_round():
+        posts.clear()
+        core = upload.UploadCore()
+        core.update(True)
+        wait_for(lambda: core.status_msg.endswith("uploaded") or "Nothing" in core.status_msg
+                 or (posts and not core.status_msg), 5.0)
+        time.sleep(0.3)
+        core.stop()
+        return deposits()
+
+    upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+    marks = rs_api.bookmarks()
+    sent = one_round()
+    by_key = {(d["system"], d["body"], d["latitude"], d["longitude"]): d for d in sent}
+    with_address = [b for b in marks if b["system_address"] is not None]
+    check("25 every posted bookmark carries system_address, equal to rs_api's",
+          len(sent) == len(marks) and with_address
+          and all("system_address" in d for d in sent)
+          and all(by_key[(b["system"], b["body"], b["latitude"], b["longitude"])]["system_address"] == b["system_address"]
+                  for b in marks),
+          f"{len(sent)} sent, {len(with_address)} of {len(marks)} with an address")
+    data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+    old_fields = [f for f in upload.BOOKMARK_CHECKSUM_FIELDS if f != "system_address"]
+    helper = upload.UploadCore.__new__(upload.UploadCore)
+    old_sums = {}
+    for b in marks:
+        md5 = hashlib.md5()
+        for field in old_fields:
+            md5.update(str(b[field]).encode("utf-8"))
+        old_sums[helper._get_bookmark_dict_key(b)] = md5.hexdigest()
+    data["uploaded_bookmark_checksums"] = old_sums
+    upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
+    again = one_round()
+    after = one_round()
+    check("25 upload_data.json from 7.x (checksums without system_address): all re-sent once, then none",
+          len(again) == len(marks) and after == [], f"{len(again)} re-sent of {len(marks)}, then {len(after)}")
+    address = with_address[0]["system_address"]
+    picked = rs_api.bookmarks(system_address=address)
+    check("25 rs_api.bookmarks(system_address=...) returns exactly that system's bookmarks",
+          picked and len(picked) == sum(1 for b in marks if b["system_address"] == address)
+          and all(b["system_address"] == address for b in picked), f"{len(picked)} for {address}")
 
     # 24. Hostile server: redirect, oversized answer, bad names in a download
     for path, what in (("/redirect", "307 redirect not followed"), ("/huge", "3 MB answer dropped")):

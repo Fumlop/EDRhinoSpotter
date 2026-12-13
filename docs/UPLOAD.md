@@ -43,10 +43,11 @@ once. Either way the next check (30 min) tries again.
 
 Every 30 min, the bookmarks that are new or changed since their last
 successful upload, as `rs_api.bookmarks()` returns them ([API.md](API.md),
-Bookmark keys): system, body, location, latitude, longitude, heading,
+Bookmark keys): system, system_address, body, location, latitude, longitude, heading,
 planet_radius, material, rigs, density, amount, depleted, depleted_at,
 marked_at, updated_at, commander, id. The first check after turning it on
-sends all of them.
+sends all of them. After the update to 8.0.0 every bookmark is sent once more
+(`system_address` joined the checksum).
 
 "Changed" is a checksum over system, body, material, location, latitude,
 longitude, rigs, density, amount, depleted, depleted_at, marked_at, kept in
@@ -77,7 +78,7 @@ Team download (optional, 8.0.0): a 200 body with `"rev"` (int) tells the
 plugin the server has downloads. After its uploads, each check then sends
 `{"access_key", "deposits": [], "after": <rev>}` until `"more"` is false
 (50 POSTs at most) and stores the last `"rev"` in `upload_data.json`. The
-answer's `"deposits"` hold `system`, `body`, `material`, `location`,
+answer's `"deposits"` hold `system`, `system_address`, `body`, `material`, `location`,
 `latitude`, `longitude`, `planet_radius`, `rigs`, `density`, `amount`,
 `depleted`, `depleted_at`, `marked_at`, `spotted_by`. Unknown deposit: new
 bookmark, commander = `spotted_by` (`@Team` when missing or over 64 characters). Known one (same body + material within

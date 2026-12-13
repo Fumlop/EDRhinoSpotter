@@ -122,6 +122,7 @@ class Deposit(Declarative_Base):
     latitude:               Mapped[float] = mapped_column(Float, nullable=True)
     longitude:              Mapped[float] = mapped_column(Float, nullable=True)
     planet_radius:          Mapped[float] = mapped_column(Float, nullable=True)     # m; None on old uploads
+    system_address:         Mapped[int] = mapped_column(Integer, nullable=True)     # journal SystemAddress; None on old uploads
 
     density_id:             Mapped[int | None] = mapped_column(ForeignKey("density.id", ondelete="RESTRICT"), nullable=True, index=True)
     density:                Mapped["Density | None"] = relationship("Density", foreign_keys=[density_id])
@@ -162,7 +163,8 @@ class UploadToken(Declarative_Base):
 
 # Columns added after the first release of this example: (table, column, SQL type). upgrade() adds them.
 ADDED_COLUMNS = (('deposit', 'planet_radius', 'FLOAT'),
-                 ('deposit', 'rev', 'INTEGER'))
+                 ('deposit', 'rev', 'INTEGER'),
+                 ('deposit', 'system_address', 'INTEGER'))
 
 LOOKUPS = ((Amount, ('Depleted', 'Low', 'Medium', 'High')),
            (Density, ('Low', 'Medium', 'High')),

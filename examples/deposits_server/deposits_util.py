@@ -122,9 +122,9 @@ def same_spot(radius, lat1, lon1, lat2, lon2):
            (round(lat2, MATCH_DECIMALS), round(lon2, MATCH_DECIMALS))
 
 
-def find_deposit(session, body, material, latitude, longitude, planet_radius):
+def find_deposit(session, body, material, latitude, longitude, planet_radius, system_address=None):
     """The stored deposit on `body` with `material` nearest to lat/lon within MATCH_DISTANCE_M, or None.
-    Radius: the upload's, else the stored row's."""
+    Radius: the upload's, else the stored row's. A row with another known system_address is skipped."""
     if body.id is None or material.id is None:
         return None
     rows = session.scalars(sa.select(deposits_orm.Deposit)
@@ -133,6 +133,8 @@ def find_deposit(session, body, material, latitude, longitude, planet_radius):
     best, best_m = None, None
     for row in rows:
         if row.latitude is None or row.longitude is None:
+            continue
+        if None not in (system_address, row.system_address) and system_address != row.system_address:
             continue
         radius = planet_radius or row.planet_radius
         if radius:

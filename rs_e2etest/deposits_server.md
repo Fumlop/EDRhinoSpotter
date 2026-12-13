@@ -130,3 +130,8 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     fresh new one 429; a new one marked 12 days ago (backlog) 200, new 1, nothing stored, the log names it; a resend of one of his known
     deposits still 200 with new 0. The server's MATERIALS list equals
     rs_core/spotmark.MATERIALS.
+22. system_address (8.0.0): same body name and spot with address 111 and
+    222 are two deposits; the same upload without an address adds none. An
+    address sent later fills a stored row, raises rev and comes down in the
+    download. 2^63 stores the entry without an address. The db upgraded in
+    step 2 has the column.
