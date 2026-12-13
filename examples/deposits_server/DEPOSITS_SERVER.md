@@ -2,7 +2,7 @@
 
 A small server your team runs to collect RhinoSpotter bookmarks. There is no
 global server: each team runs its own. Python 3.13, FastAPI, Uvicorn,
-SQLAlchemy, SQLite. Tested on Windows 10 and 11.
+SQLAlchemy, SQLite.
 
 How a bookmark gets there and back:
 
