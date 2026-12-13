@@ -10,6 +10,8 @@
 
 - Example deposits server (`examples/deposits_server`): one row per deposit (same body + material within 100 m, great-circle over `planet_radius`; without a radius the same lat/lon to 4 decimals). Was: a new row on every upload, edit and resend. The first uploader is the spotter: only the spotter's uploads change rigs, density, location number; the position stays the first upload's. Any commander sets amount and a depleted mark; no upload clears it. `rev` raised on insert and change only (for the download). A bad entry (bad date, missing field, wrong type) is skipped and logged, the rest of the batch stored; was: 400 or 500 for the whole batch. One session per request with rollback; the module-level ORM cache is gone. Disabled keys get 401. Unknown fields and unknown amount/density names are ignored.
 - Example server admin: `deposits_cli.py` `init` (refuses an existing db, `--force`), `upgrade` (backup, new columns, merges duplicates of a pre-7.4.0 db), `add`, `list`, `disable`; replaces `create_tables.py` (dropped all data on a second run) and `add_new_commander.py`. The server refuses to start on a pre-7.4.0 db until `upgrade` ran. `GET /health`, `requirements.txt`, short English DEPOSITS_SERVER.md. E2E `rs_e2etest/deposits_server_e2e.py` 47/47.
+- Example server flood limits: over 50 entries or 256 KB per request 413, over 120 requests per minute per key 429, key checked before the write lock, `--limit-concurrency 20` in `run_server.bat` and the new `run_server.sh`. Volume attacks are left to the https proxy in front. E2E 52/52.
+- Upload panel line on 429 or 503: `Upload server busy - tries again in 30 min`. Was: `Upload server error - Contact owner`.
 
 ## 7.3.2
 
