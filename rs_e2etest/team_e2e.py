@@ -185,6 +185,9 @@ def body():
         check("1 deleted-on-server row: material dimmed (MUTED)", dim == {str(scan.DIM)}, repr(dim))
         live = on_tk(lambda: {str(w.cget("fg")) for w in scan._rows[scan._key(live_team)].winfo_children()
                               if isinstance(w, tk.Label) and "Plat" in str(w.cget("text"))})
+        worked = on_tk(lambda: {str(w.cget("fg")) for w in scan._rows[scan._key(mate)].winfo_children()
+                                if isinstance(w, tk.Label) and "Plat" in str(w.cget("text"))})
+        check("1 depleted team row (not deleted): material dimmed as before 8.1.0", worked == {str(scan.DIM)}, repr(worked))
         check("1 live team row (not deleted, not depleted): material in ACCENT", live == {str(scan.ACCENT)}, repr(live))
         header = on_tk(lambda: [str(w.cget("text")) for w in walk(scan._panes["middle"])
                                 if isinstance(w, tk.Label) and "deleted on server" in str(w.cget("text"))])
@@ -217,6 +220,13 @@ def body():
               and on_tk(lambda: str(guide.cget("state"))) == "normal", repr(texts[-4:]))
 
         # 4 Delete on the card: Yes in the real dialog, server id on the hide list
+        delete = card_button("Delete")
+        press(on_tk(lambda: box_of(delete)))
+        said = answer("Delete bookmark", NO)
+        time.sleep(0.6)
+        check("4 card Delete, No: asks first, bookmark stays, hide list empty",
+              said is not None and ids["gone"] in {r["id"] for r in cards.for_system(SYSTEM)} and not team.hidden(),
+              repr((said, team.hidden())))
         delete = card_button("Delete")
         press(on_tk(lambda: box_of(delete)))
         said = answer("Delete bookmark", YES)

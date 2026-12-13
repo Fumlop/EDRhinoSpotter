@@ -10,17 +10,20 @@ boxes are found by title (`FindWindowW`, class #32770), their text read, answere
 on the button (`GetDlgItem` IDYES/IDNO/IDOK: works with a German Windows, Ja/Nein).
 Settings rows: `rs_ui.upload.prefs()` in a Toplevel with myNotebook stood in by plain tk widgets
 and EDMC's config by a dict. Writes `report.txt`, `card.png` (Mate's card).
+Precondition: the live db holds a bookmark with coordinates on Aramo AB 1 a loc 11; without one
+the run stops before the window opens and says so (no report).
 
 ## Ways it can fail, each checked
 
 - Deleted-on-server rows sorted by rigs like the rest (first), not last in their location (1).
-- Deleted-on-server row drawn like a live one; a live team row drawn dimmed (1).
+- Deleted-on-server row drawn like a live one; a live team row drawn dimmed; a depleted team row
+  not dimmed (1).
 - Location line without the count, or counting wrong ("2 deleted on server") (1).
 - Card of a team bookmark without "spotted by <commander>", or without "depleted by <name>"
   while depleted; a card line wider than the card (run 20261213-160527: the joined line was cut) (2).
 - Own bookmark's card says "spotted by" (3).
 - Deleted-on-server card without the line saying what to do; Guide disabled on it (3).
-- Card Delete does not put the server id on the hide list, or deletes without the dialog (4).
+- Card Delete: No deletes or hides; Yes does not put the server id on the hide list (4).
 - Settings: buttons not drawn; Remove deletes on No; the question without the count; Remove
   deletes own or live team bookmarks; nothing said with none left; Reload leaves the hide list (5).
 - A Tk callback raising anywhere in the run.
