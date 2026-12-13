@@ -141,7 +141,7 @@ def add(record, tons, when=None):
         cycle = None
     if cycle is None and regenerated(record, when):
         # A ton REGEN_DAYS or more after the Depleted mark: the deposit is back.
-        _take_off(record, record["depleted_at"], when)
+        take_off(record, record["depleted_at"], when, by="ton")
         logger.info(f"ton at a mark {REGEN_DAYS} d+ old, active again: "
                     f"{record.get('planet_name')} {record.get('commodity')}")
     found = cycles(record)
@@ -310,11 +310,11 @@ def recheck(record, when=None):
     return True
 
 
-def _take_off(record, since, at):
-    """Move the Depleted mark to `regrown` [{depleted_at: since, regrown_at: at}];
-    Amount 'Depleted' becomes None. recheck() can put it back while no cycle
-    starts at or after `at`."""
-    record.setdefault("regrown", []).append({"depleted_at": since, "regrown_at": at})
+def take_off(record, since, at, by="time"):
+    """Move the Depleted mark to `regrown` [{depleted_at: since, regrown_at: at, by}];
+    Amount 'Depleted' becomes None. by: "ton" (mined there, rs_api `mined_again_at`)
+    or "time" (regrow()). recheck() can put it back while no cycle starts at or after `at`."""
+    record.setdefault("regrown", []).append({"depleted_at": since, "regrown_at": at, "by": by})
     record.pop("depleted_at", None)
     if record.get("amount") == "Depleted":
         record["amount"] = None
@@ -353,7 +353,7 @@ def regrow(db=None, now=None):
                         database.write_bookmark(conn, record, id)
                         stamped.append(f"{record.get('planet_name')} {record.get('commodity')}")
                     continue
-                _take_off(record, since, _stamp(moment))
+                take_off(record, since, _stamp(moment))
                 database.write_bookmark(conn, record, id)
                 names.append(f"{record.get('planet_name')} {record.get('commodity')}")
     except (sqlite3.Error, OSError) as err:

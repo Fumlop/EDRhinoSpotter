@@ -61,6 +61,13 @@ u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DW
 u.SetForegroundWindow.argtypes = [wintypes.HWND]
 u.GetParent.argtypes = [wintypes.HWND]
 u.GetParent.restype = wintypes.HWND
+u.GetDlgItemTextW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.LPWSTR, ctypes.c_int]
+u.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+u.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+u.IsWindowVisible.argtypes = [wintypes.HWND]
+u.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+u.EnumWindows.argtypes = [WNDENUMPROC, wintypes.LPARAM]
 
 ERROR_HOTKEY_ALREADY_REGISTERED = 1409
 PROBE_ID = 0xB000
@@ -88,6 +95,15 @@ class Config:
 
     def get_str(self, key, default=None):
         return self.values.get(key, default)
+
+    def get_list(self, key, default=None):
+        return self.values.get(key, default if default is not None else [])
+
+    def set(self, key, value):
+        self.values[key] = value
+
+    def delete(self, key, suppress=False):
+        self.values.pop(key, None)
 
 
 results = []
@@ -188,6 +204,69 @@ def send_ctrl_alt(vk):
     return u.SendInput(len(seq), arr, ctypes.sizeof(INPUT))
 
 
+POPUP_TITLE = "RhinoSpotter hotkeys"
+
+
+def popups():
+    """Visible MessageBox dialogs (#32770) of this process titled POPUP_TITLE:
+    [(hwnd, text of the 0xFFFF static)]."""
+    found = []
+
+    def each(hwnd, _):
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value != os.getpid() or not u.IsWindowVisible(hwnd):
+            return True
+        cls, title, text = (ctypes.create_unicode_buffer(512) for _ in range(3))
+        u.GetClassNameW(hwnd, cls, 512)
+        u.GetWindowTextW(hwnd, title, 512)
+        if cls.value == "#32770" and title.value == POPUP_TITLE:
+            u.GetDlgItemTextW(hwnd, 0xFFFF, text, 512)
+            found.append((hwnd, text.value))
+        return True
+    u.EnumWindows(WNDENUMPROC(each), 0)
+    return found
+
+
+def take_popup(seconds=3.0):
+    """Wait for one popup, read it, close it (WM_CLOSE). Its text, or None."""
+    if not pump(lambda: bool(popups()), seconds):
+        return None
+    hwnd, text = popups()[0]
+    u.PostMessageW(hwnd, 0x0010, 0, 0)
+    pump(lambda: not popups(), 2.0)
+    return text
+
+
+def on_tk(function):
+    """Run `function` on the Tk thread, as EDMC's build() / prefs_changed() do; wait for it."""
+    done = threading.Event()
+    root.after(0, lambda: (function(), done.set()))
+    done.wait(5.0)
+
+
+def panel_line():
+    """(hint label text, hint label gridded) as main._show_line left them."""
+    return main._hint_label.cget("text"), bool(main._hint_label.grid_info())
+
+
+def hold(combo):
+    """A child process that holds `combo` with RegisterHotKey until its stdin closes."""
+    flags, vk = win32(combo)
+    child = subprocess.Popen(
+        [sys.executable, "-c",
+         "import ctypes,sys\n"
+         f"ok=ctypes.windll.user32.RegisterHotKey(None,1,{flags},{vk})\n"
+         "print('held' if ok else 'fail', flush=True)\nsys.stdin.read()"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    return child, child.stdout.readline().strip()
+
+
+def release(child):
+    child.stdin.close()
+    child.wait(5)
+
+
 def foreground_is_ours():
     pid = wintypes.DWORD()
     u.GetWindowThreadProcessId(u.GetForegroundWindow(), ctypes.byref(pid))
@@ -201,6 +280,13 @@ tk.Label(root, text="hotkey E2E running: SendInput Ctrl+Alt+Z/B/M/D").pack(expan
 root.report_callback_exception = lambda *exc: errors.append("".join(traceback.format_exception(*exc)))
 main._frame = root
 hotkey.config = Config()
+main.config = hotkey.config                  # HOTKEY_WARNED_KEY: the same EDMC config in the plugin
+panel = tk.Frame(root)                       # the panel's line under the buttons
+panel.pack()
+main._status = tk.Label(panel)
+main._hint_label = tk.Label(panel)
+main._status.grid(row=1, column=0)
+main._hint_label.grid(row=1, column=0)
 tk_ident = threading.get_ident()
 blocker = None
 send_mode = "not run"
@@ -386,6 +472,84 @@ def body():
         check("11 the second is reported", any("taken" in line and same in line for line in log_lines[log_mark:]))
         hotkey.stop()
         hotkey.config.values.clear()
+
+        # 13. Taken combo told to the commander: popup once, panel line while taken.
+        root.deiconify()
+        blocker, first = hold("Ctrl+Alt+M")
+        check("13 child process holds Ctrl+Alt+M (premise)", first == "held" and held("Ctrl+Alt+M"), first)
+        hotkey.start(callbacks())
+        check("13 taken() names Zoom on Ctrl+Alt+M, another program",
+              [t[1:] for t in hotkey.taken()] == [("Zoom", "Ctrl+Alt+M", None)], str(hotkey.taken()))
+        on_tk(main._check_hotkeys)
+        text = take_popup()
+        check("13 start: popup names Zoom (Ctrl+Alt+M), another program, where to change it",
+              text and "Zoom (Ctrl+Alt+M) is taken by another program" in text
+              and "File > Settings > RhinoSpotter > Hotkeys" in text, repr(text))
+        check("13 panel line says the key and what to do",
+              panel_line() == ("Zoom key Ctrl+Alt+M taken - change it in Settings", True), str(panel_line()))
+        check("13 warned list holds Ctrl+Alt+M",
+              hotkey.config.values.get(main.HOTKEY_WARNED_KEY) == ["Ctrl+Alt+M"],
+              str(hotkey.config.values.get(main.HOTKEY_WARNED_KEY)))
+        main._set_status("Saved")
+        check("13 status text wins over the hotkey line", panel_line()[1] is False, str(panel_line()))
+        main._set_status("")
+        main._hint = "New system - FSS planets"
+        main._show_line()
+        check("13 honk/FSS hint wins over the hotkey line", panel_line() == ("New system - FSS planets", True),
+              str(panel_line()))
+        main._hint = ""
+        main._show_line()
+        hotkey.restart()
+        on_tk(main._check_hotkeys)
+        text = take_popup(1.5)
+        check("13 restart, still taken: no second popup", text is None, repr(text))
+        check("13 restart, still taken: panel line stays", panel_line()[1], str(panel_line()))
+        release(blocker)
+        hotkey.restart()
+        on_tk(main._check_hotkeys)
+        check("13 released: Ctrl+Alt+M held by the module", held("Ctrl+Alt+M"))
+        check("13 released: panel line gone", panel_line() == ("", False), str(panel_line()))
+        check("13 released: warned list empty", main.HOTKEY_WARNED_KEY not in hotkey.config.values,
+              str(hotkey.config.values))
+        check("13 released: no popup", take_popup(1.0) is None)
+        blocker, first = hold("Ctrl+Alt+M")      # held by us: the child cannot take it
+        hotkey.stop()
+        release(blocker)
+        blocker, first = hold("Ctrl+Alt+M")
+        hotkey.start(callbacks())
+        on_tk(main._check_hotkeys)
+        text = take_popup()
+        check("13 taken again after it had registered: popup again",
+              first == "held" and text and "Zoom (Ctrl+Alt+M) is taken by another program" in text, repr(text))
+        release(blocker)
+
+        # 13 Q1: Settings picks a combo another program holds -> popup for it.
+        blocker, first = hold("Ctrl+Alt+Shift+F6")
+        hotkey.config.values[cfg_keys[hotkey.SIZE]] = "Ctrl+Alt+Shift+F6"
+        hotkey.restart()
+        on_tk(main._check_hotkeys)
+        text = take_popup()
+        check("13 Settings picks a taken combo: popup names it",
+              first == "held" and text and "Zoom (Ctrl+Alt+Shift+F6) is taken by another program" in text,
+              repr(text))
+        check("13 Settings picks a taken combo: panel line names it",
+              panel_line() == ("Zoom key Ctrl+Alt+Shift+F6 taken - change it in Settings", True), str(panel_line()))
+        release(blocker)
+        hotkey.config.values.pop(cfg_keys[hotkey.SIZE])
+
+        # 13: two RhinoSpotter keys on one combo -> named as the other key, not another program.
+        hotkey.config.values[cfg_keys[hotkey.BORDER]] = "Ctrl+Alt+Z"
+        hotkey.restart()
+        on_tk(main._check_hotkeys)
+        text = take_popup()
+        check("13 two keys on Ctrl+Alt+Z: popup says Set border is used by Set center",
+              text and "Set border (Ctrl+Alt+Z) is already used by Set center" in text, repr(text))
+        check("13 two keys: panel line", panel_line()[0] == "Set border key Ctrl+Alt+Z taken - change it in Settings",
+              str(panel_line()))
+        hotkey.stop()
+        check("13 stop(): taken() empty", hotkey.taken() == [])
+        hotkey.config.values.clear()
+        root.withdraw()
 
         pump(seconds=0.2)
         check("12 no Tk callback exceptions", not errors, errors[0][-300:] if errors else "")

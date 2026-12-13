@@ -22,7 +22,8 @@ painting dropped (2026-11-27).
 | Replaced | By | Failures it cannot see |
 |---|---|---|
 | EDMC process | a plain `tk.Tk()` root, `main._frame` set to it | EDMC's mainloop being busy or gone when a press arrives; plugin_stop order (`hotkey.stop()` in `main.py` against Tk teardown) |
-| `config` (EDMC config.toml) | a dict with `get_str` | EDMC's type coercion on read; a key stored by an older plugin version in another format |
+| `config` (EDMC config.toml) | a dict with `get_str`, `get_list`, `set`, `delete`; the same one as `main.config` | EDMC's type coercion on read; a key stored by an older plugin version in another format; `get_list` of `rhinospotter_hotkey_warned` after an EDMC restart |
+| EDMC panel | `main._status` / `main._hint_label`, two Labels in one grid cell | the docked RhinoData copy of the line; `main.build()` and `main.prefs_changed()` calling `_check_hotkeys()` (driven directly on the Tk thread instead) |
 | EDMC Settings dialog | `hotkey.restart()` called directly after changing the dict | `minimap.prefs_changed()` building the combo from the two OptionMenus, its `combo != label()` test, and the restart it triggers |
 | a physical key press | (a) `PostThreadMessageW(WM_HOTKEY)` to the module's thread; (b) `SendInput` of the Ctrl+Alt default combos, only when a window of this process is foreground | keyboard layout effects: AltGr on a German layout is Ctrl+Alt, a physical AltGr+Z may arrive as a different vk; a keyboard hook (AutoHotkey, NVIDIA, Discord, Steam) eating the combo before `RegisterHotKey` sees it; MOD_NOREPEAT against a held key |
 | the game having focus | this process's window foreground | Elite with focus, fullscreen or windowed; Elite running elevated or under a UIPI integrity level that blocks input to EDMC |
@@ -44,6 +45,9 @@ painting dropped (2026-11-27).
   main thread is not in `mainloop()` (driven by `update()` only), so a press
   is dropped without a log line. The harness runs `mainloop()` on the main
   thread and the checks on a driver thread for this reason.
+- Popup at EDMC start: `after_idle` queued in `build()` before EDMC's
+  mainloop runs; here the mainloop already runs. EDMC's main window not yet
+  shown when it opens is not seen.
 - `start()` waits 2.0 s for registration; a slower registration returns with
   `_thread_id` still None and a following `stop()` cannot post WM_QUIT.
 
@@ -68,3 +72,14 @@ painting dropped (2026-11-27).
     other three held and dispatching.
 11. Two actions on one combo: warning, one of them holds it.
 12. Live db untouched; no Tk callback exceptions.
+13. Taken combo told to the commander (7.3.3). Child process holds
+    Ctrl+Alt+M -> `start()` + `main._check_hotkeys()`: `taken()` names Zoom;
+    one native MessageBox (#32770, read with GetDlgItemTextW 0xFFFF, closed
+    with WM_CLOSE) names Zoom (Ctrl+Alt+M) and the Settings path; panel line
+    `Zoom key Ctrl+Alt+M taken - change it in Settings`; warned list
+    `["Ctrl+Alt+M"]`; status text hides the line; a honk/FSS hint shows instead of it. Restart still taken: no
+    second popup, line stays. Child released: held, line gone, warned list
+    deleted, no popup. Taken again by a child after that: popup again.
+    Settings picks Ctrl+Alt+Shift+F6 held by a child: popup and panel line
+    name it. Set border on Set center's Ctrl+Alt+Z: popup says "already
+    used by Set center". `stop()`: `taken()` empty.

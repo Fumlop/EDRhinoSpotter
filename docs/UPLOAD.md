@@ -22,6 +22,9 @@ EDMC > File > Settings > RhinoSpotter, under the separator:
 |---|---|
 | `Uploading N of M bookmarks` | nothing; the bar below shows progress |
 | `N bookmarks uploaded` | nothing |
+| `N team bookmarks received` | nothing; they are on the map and cards, spotter as commander |
+| `N bookmarks uploaded, M team bookmarks received` | nothing |
+| `Team bookmarks not saved - details in the EDMC log` | send the log to the plugin author |
 | `Set the upload server URL and access key in Settings` | enter both; nothing runs until then |
 | `Set the upload server URL in Settings` | enter the URL |
 | `Set the upload access key in Settings` | enter the key |
@@ -29,6 +32,7 @@ EDMC > File > Settings > RhinoSpotter, under the separator:
 | `Upload server unreachable - check the URL in Settings` | fix the URL, or the server is down |
 | `Upload server URL must start with https:// - fix it in Settings` | fix the URL |
 | `Upload server offline - Contact owner` | server answered 502 |
+| `Upload server busy - tries again in 30 min` | nothing; server answered 429 or 503 |
 | `Upload server error - Contact owner` | any other answer; code in the EDMC log |
 | `Upload failed - details in the EDMC log` | send the log to whoever runs the server |
 
@@ -39,10 +43,11 @@ once. Either way the next check (30 min) tries again.
 
 Every 30 min, the bookmarks that are new or changed since their last
 successful upload, as `rs_api.bookmarks()` returns them ([API.md](API.md),
-Bookmark keys): system, body, location, latitude, longitude, heading,
+Bookmark keys): system, system_address, body, location, latitude, longitude, heading,
 planet_radius, material, rigs, density, amount, depleted, depleted_at,
 marked_at, updated_at, commander, id. The first check after turning it on
-sends all of them.
+sends all of them. After the update to 8.0.0 every bookmark is sent once more
+(`system_address` joined the checksum).
 
 "Changed" is a checksum over system, body, material, location, latitude,
 longitude, rigs, density, amount, depleted, depleted_at, marked_at, kept in
@@ -51,20 +56,44 @@ longitude, rigs, density, amount, depleted, depleted_at, marked_at, kept in
 
 ## Server contract
 
+A server to start from: [EDRhinoSpotterTeamServer](https://github.com/Fumlop/EDRhinoSpotterTeamServer).
+
 One request per 50 bookmarks:
 
 ```
 POST <Server URL>
 Content-Type: application/json
 
-{"access_key": "<Access Key>", "deposits": [<bookmark>, ...]}
+{"access_key": "<Access Key or upload token>", "deposits": [<bookmark>, ...]}
 ```
+
+Upload token (optional, 8.0.0): a 200 body with `"upload_token"` and
+`"expires"` (ISO 8601) gives the plugin a key to send instead of the Access
+Key until it expires. It is kept in `upload_data.json` with the URL and Access
+Key it belongs to; a change of either drops it. A 401 to a token: the plugin
+drops it and resends the same batch once with the Access Key. A server that
+sends no token gets the Access Key on every request.
+
+Team download (optional, 8.0.0): a 200 body with `"rev"` (int) tells the
+plugin the server has downloads. After its uploads, each check then sends
+`{"access_key", "deposits": [], "after": <rev>}` until `"more"` is false
+(50 POSTs at most) and stores the last `"rev"` in `upload_data.json`. The
+answer's `"deposits"` hold `system`, `system_address`, `body`, `material`, `location`,
+`latitude`, `longitude`, `planet_radius`, `rigs`, `density`, `amount`,
+`depleted`, `depleted_at`, `marked_at`, `spotted_by`. Unknown deposit: new
+bookmark, commander = `spotted_by` (`@Team` when missing or over 64 characters). Known one (same body + material within
+100 m): depleted set; cleared when `mined_again_at` is newer than the local mark; amount taken unless depleted, rigs =
+max. A deposit that fails the share-code checks (material, ranges) is skipped
+and counted in the log. Downloaded bookmarks are not uploaded back until
+edited here. No `"rev"`: no download requests. With nothing to upload and no
+`"rev"` seen yet, the plugin sends one empty batch per EDMC start to ask.
 
 | Answer | Plugin |
 |---|---|
-| 200 | marks the bookmarks sent; body ignored |
+| 200 | marks the bookmarks sent; keeps `upload_token` / `expires`, downloads when `rev` is there |
 | 401 | "check Access Key" |
 | 502 | "server offline" |
+| 429, 503 | "server busy"; next check in 30 min |
 | other | "server error"; code and first 200 chars of the body to the log |
 
 Timeout 20 s. The same bookmark can arrive again after an edit; key it on

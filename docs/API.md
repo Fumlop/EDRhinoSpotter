@@ -32,7 +32,7 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 
 | Call | Returns |
 |---|---|
-| `bookmarks(system=None, body=None)` | list of bookmark dicts, oldest first, optionally filtered |
+| `bookmarks(system=None, body=None, system_address=None)` | list of bookmark dicts, oldest first, optionally filtered |
 | `bodies(system=None)` | `[{system, body, bookmarks, depleted}]` - bodies carrying bookmarks, counts only |
 | `revision()` | int; changes on any insert, delete, depleted flip or edit. 0 = no bookmarks or db unreadable |
 | `version()` | plugin version string |
@@ -42,6 +42,7 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 | Key | Type | Notes |
 |---|---|---|
 | `system` | str | journal spelling |
+| `system_address` | int / None | journal `SystemAddress`; unique where a name is not; `None` on bookmarks made before the plugin recorded it |
 | `body` | str | full body name, e.g. `Aramo A 1` |
 | `location` | int / None | mining location number |
 | `material` | str | e.g. `Monazite` |
@@ -52,6 +53,7 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 | `amount`, `density` | str / None | HUD reading at marking |
 | `depleted` | bool | `depleted_at` is set |
 | `depleted_at` | str / None | ISO 8601; cleared automatically 40 days later (assumed return time) |
+| `mined_again_at` | str / None | ISO 8601; the first ton mined 14 days or more after a Depleted mark, which took the mark off |
 | `marked_at` | str | ISO 8601 |
 | `updated_at` | str / None | ISO 8601; last Edit or re-mark on the card. Tons mined, Mark depleted and the automatic lift leave it unchanged. `None`: never edited |
 | `commander` | str | |

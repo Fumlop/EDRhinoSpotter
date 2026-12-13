@@ -6,6 +6,8 @@ LOCALAPPDATA points at the run folder before rs_core loads; db copied from the l
 """
 
 import http.server
+import datetime
+import hashlib
 import json
 import logging
 import os
@@ -74,11 +76,34 @@ posts = []
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-        code = 401 if self.path.endswith("/401") else 200
+        code = next((c for c in (401, 429, 503) if self.path.endswith(f"/{c}")), 200)
+        if self.path.endswith("/token"):                 # hands out upload tokens; refuses "tok-dead"
+            code = 401 if posts[-1]["access_key"] == "tok-dead" else 200
         if self.path.endswith("/slow"):
             time.sleep(0.1)                              # s per POST, so progress can be sampled
         body = b'{"detail": "Invalid access key"}' if code == 401 else b'{"detail": "ok"}'
+        if self.path.endswith("/token") and code == 200:
+            body = json.dumps({"upload_token": f"tok-{len(posts)}", "expires": "2099-01-01T00:00:00Z"}).encode()
+        if self.path.endswith("/redirect"):              # a 307 would re-send the key to Location
+            code = 307
+        if self.path.endswith("/huge"):                  # 3 MB answer, over MAX_ANSWER
+            body = b'{"pad": "' + b"x" * 3_000_000 + b'"}'
+        if self.path.endswith("/again"):                 # E2E Evil 1 mined again by a teammate at AGAIN_AT
+            spot = {"system": "E2E Evil", "body": "E2E Evil 1", "material": "Monazite", "location": 1,
+                    "latitude": 1.0, "longitude": 2.0, "planet_radius": 2e6, "rigs": 2, "density": "High",
+                    "amount": None, "depleted": False, "depleted_at": None, "mined_again_at": AGAIN_AT[0],
+                    "marked_at": "2026-12-13T10:00:00Z", "spotted_by": "Mallory"}
+            body = json.dumps({"rev": 2, "more": False, "deposits": [spot]}).encode()
+        if self.path.endswith("/evil"):                  # download with a folder-step name and a bad spotter
+            spot = {"system": "E2E Evil", "body": "E2E Evil 1", "material": "Monazite", "location": 1,
+                    "latitude": 1.0, "longitude": 2.0, "planet_radius": 2e6, "rigs": 2, "density": "High",
+                    "amount": "High", "depleted": False, "depleted_at": None,
+                    "marked_at": "2026-12-13T10:00:00Z", "spotted_by": "Mal\nlory"}
+            body = json.dumps({"rev": 1, "more": False,
+                               "deposits": [{**spot, "system": ".."}, {**spot, "body": "E2E Evil\u202e2"}, spot]}).encode()
         self.send_response(code)
+        if code == 307:
+            self.send_header("Location", "/token")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -86,6 +111,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+AGAIN_AT = [None]          # mined_again_at the /again download sends
 
 
 def deposits():
@@ -157,6 +185,13 @@ try:
     check("4 enabled: uploaded in batches of 50", got and len(posts) == -(-expected // 50), f"{len(posts)} posts")
     check("4 every bookmark sent", len(sent) == expected, f"{len(sent)} of {expected}")
     check("4 access key sent", got and posts[0].get("access_key") == "e2e-key")
+    saved = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+    check("4 server without upload tokens (pre-8.0.0): access key on every POST, no token stored",
+          all(p.get("access_key") == "e2e-key" for p in posts) and saved.get("upload_token") is None,
+          f"{len(posts)} posts, upload_token {saved.get('upload_token')}")
+    check("4 server without rev (no download): no empty or 'after' POST, no download state stored",
+          all(p["deposits"] and "after" not in p for p in posts) and saved.get("download_rev") is None,
+          f"{[len(p['deposits']) for p in posts]}, download_rev {saved.get('download_rev')}")
     stored = [b.get("commander") for b in rs_api.bookmarks()]
     check("4 CMDR names sent as stored by default",
           bool(sent) and [b.get("commander") for b in sent] == stored)
@@ -217,6 +252,16 @@ try:
     check("12 401: says check the access key in Settings",
           said and "check Access Key in Settings" in denied.status_msg, denied.status_msg)
     check("12 401: no HTTP code on the panel line", "401" not in denied.status_msg)
+    for code in (429, 503):
+        config.set(upload.UPLOAD_URL_KEY, URL + f"/{code}")
+        busy = upload.UploadCore()
+        busy.update(True)
+        said = wait_for(lambda: "busy" in busy.status_msg, 3.0)
+        busy.stop()
+        # The run's check interval is 0.5 s, so the minutes read 0 here; 30 at the default 1800 s.
+        check(f"12 {code}: says the server is busy and when it tries again, no HTTP code",
+              said and busy.status_msg == f"Upload server busy - tries again in {int(upload.NEW_BOOKMARKS_CHECK_INTERVAL // 60)} min"
+              and str(code) not in busy.status_msg, busy.status_msg)
 
     # 13. 401: one POST per check, no retries; once the server takes it, the next check uploads
     upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
@@ -334,6 +379,172 @@ try:
           len(seen) >= 3 and all(b[0] > a[0] for a, b in zip(seen, seen[1:])) and seen[0][1] == total,
           str(seen[:4]))
     check("21 progress None when done", batched.progress is None, batched.status_msg)
+
+    # 23. Upload token from the answer: kept, sent, dropped on URL/key change, expiry, corrupt entry, 401
+    def token_round(**token):
+        """One upload of everything (checksums cleared); token fields overwrite the stored token.
+        The access_key of the first POST and the status line."""
+        data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+        data["uploaded_bookmark_checksums"] = {}
+        if token:
+            data["upload_token"] = {**(data.get("upload_token") or {}), **token}
+        upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
+        posts.clear()
+        core = upload.UploadCore()
+        core.update(True)
+        done(core)
+        core.stop()
+        return (posts[0]["access_key"] if posts else None), core.status_msg
+
+    upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+    config.set(upload.UPLOAD_URL_KEY, URL + "/token")
+    posts.clear()
+    first = upload.UploadCore()
+    first.update(True)
+    done(first)
+    first.stop()
+    stored = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8")).get("upload_token") or {}
+    check("23 first POST sends the access key, the answer's token is stored",
+          posts[0]["access_key"] == "e2e-key" and stored.get("token", "").startswith("tok-"), str(stored))
+    left = datetime.datetime.fromisoformat(stored.get("expires", "2000-01-01T00:00:00+00:00")) \
+        - datetime.datetime.now(datetime.timezone.utc)
+    check("23 'expires' 2099 from the server cut to 60 days", datetime.timedelta(days=59) < left
+          <= datetime.timedelta(days=60), str(stored.get("expires")))
+    sent, status = token_round()
+    check("23 next round sends the stored token", sent == stored.get("token"), f"{sent}, {status}")
+    config.set(upload.UPLOAD_ACCESS_KEY_KEY, "e2e-key-2")
+    sent, status = token_round()
+    check("23 access key changed in Settings: token dropped, new key sent", sent == "e2e-key-2", str(sent))
+    config.set(upload.UPLOAD_ACCESS_KEY_KEY, "e2e-key")
+    token_round()
+    sent, status = token_round(expires="2000-01-01T00:00:00")
+    check("23 token expired (no offset, read as UTC): key sent, no 401 round trip",
+          sent == "e2e-key" and status.endswith("uploaded"), f"{sent}, {status}")
+    sent, status = token_round(token=5)
+    check("23 corrupt token entry: key sent, upload works", sent == "e2e-key" and status.endswith("uploaded"),
+          f"{sent}, {status}")
+    token_round()
+    sent, status = token_round(token="tok-dead")
+    keys_sent = [p["access_key"] for p in posts]
+    check("23 token refused (401): same batch resent with the key, all uploaded",
+          keys_sent[:2] == ["tok-dead", "e2e-key"] and status.endswith("uploaded"), f"{keys_sent[:3]}, {status}")
+    config.set(upload.UPLOAD_URL_KEY, URL + "/slow")
+    sent, status = token_round()
+    check("23 server URL changed: token dropped, key sent", sent == "e2e-key", str(sent))
+    config.set(upload.UPLOAD_URL_KEY, URL)
+
+    # 25. system_address: sent, part of the checksum (a pre-8.0.0 upload_data.json re-sends all once), rs_api filter
+    def one_round():
+        posts.clear()
+        core = upload.UploadCore()
+        core.update(True)
+        wait_for(lambda: core.status_msg.endswith("uploaded") or "Nothing" in core.status_msg
+                 or (posts and not core.status_msg), 5.0)
+        time.sleep(0.3)
+        core.stop()
+        return deposits()
+
+    upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+    marks = rs_api.bookmarks()
+    sent = one_round()
+    by_key = {(d["system"], d["body"], d["latitude"], d["longitude"]): d for d in sent}
+    with_address = [b for b in marks if b["system_address"] is not None]
+    check("25 every posted bookmark carries system_address, equal to rs_api's",
+          len(sent) == len(marks) and with_address
+          and all("system_address" in d for d in sent)
+          and all(by_key[(b["system"], b["body"], b["latitude"], b["longitude"])]["system_address"] == b["system_address"]
+                  for b in marks),
+          f"{len(sent)} sent, {len(with_address)} of {len(marks)} with an address")
+    data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+    old_fields = [f for f in upload.BOOKMARK_CHECKSUM_FIELDS if f not in ("system_address", "mined_again_at")]
+    helper = upload.UploadCore.__new__(upload.UploadCore)
+    old_sums = {}
+    for b in marks:
+        md5 = hashlib.md5()
+        for field in old_fields:
+            md5.update(str(b[field]).encode("utf-8"))
+        old_sums[helper._get_bookmark_dict_key(b)] = md5.hexdigest()
+    data["uploaded_bookmark_checksums"] = old_sums
+    upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
+    again = one_round()
+    after = one_round()
+    check("25 upload_data.json from 7.x (checksums without system_address, mined_again_at): all re-sent once, then none",
+          len(again) == len(marks) and after == [], f"{len(again)} re-sent of {len(marks)}, then {len(after)}")
+    address = with_address[0]["system_address"]
+    picked = rs_api.bookmarks(system_address=address)
+    check("25 rs_api.bookmarks(system_address=...) returns exactly that system's bookmarks",
+          picked and len(picked) == sum(1 for b in marks if b["system_address"] == address)
+          and all(b["system_address"] == address for b in picked), f"{len(picked)} for {address}")
+
+    # 24. Hostile server: redirect, oversized answer, bad names in a download
+    for path, what in (("/redirect", "307 redirect not followed"), ("/huge", "3 MB answer dropped")):
+        upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+        config.set(upload.UPLOAD_URL_KEY, URL + path)
+        posts.clear()
+        core = upload.UploadCore()
+        core.update(True)
+        said = wait_for(lambda: "Contact owner" in core.status_msg, 5.0)
+        core.stop()
+        saved = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8")) \
+            if upload.UPLOAD_DATA_FILEPATH.exists() else {}
+        check(f"24 {what}: one POST, 'server error' line, nothing marked sent",
+              said and len(posts) == 1 and not saved.get("uploaded_bookmark_checksums"),
+              f"{len(posts)} posts, {core.status_msg}")
+    upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
+    config.set(upload.UPLOAD_URL_KEY, URL + "/evil")
+    before = len(rs_api.bookmarks())
+    core = upload.UploadCore()
+    core.update(True)
+    wait_for(lambda: "received" in core.status_msg, 5.0)
+    core.stop()
+    evil = [b for b in rs_api.bookmarks() if (b["system"] or "").startswith("E2E Evil") or b["system"] == ".."]
+    check("24 download: '..' system and a bidi-override body refused, the valid one in, bad spotter -> @Team",
+          len(rs_api.bookmarks()) == before + 1 and len(evil) == 1 and evil[0]["commander"] == "@Team",
+          str([(b["system"], b["body"], b["commander"]) for b in evil]))
+    config.set(upload.UPLOAD_URL_KEY, URL)
+
+    # 26. Mined again: a ton 14 d+ after the Depleted mark takes it off, upload sends mined_again_at;
+    #     a team download with a newer mined_again_at takes the local mark off.
+    from rs_core import cards, yields                    # noqa: E402
+    now = datetime.datetime.now(datetime.timezone.utc)
+    target = next(b for b in rs_api.bookmarks() if b["system"] and b["material"] and not b["depleted"])
+    row = next(r for r in cards.for_system(target["system"]) if r["id"] == target["id"])
+    cards.set_depleted(row, True, when=(now - datetime.timedelta(days=20)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    with database.connect() as conn:
+        data = json.loads(conn.execute("SELECT data FROM bookmarks WHERE id = ?", (target["id"],)).fetchone()[0])
+        yields.add(data, {target["material"]: 1})
+        database.write_bookmark(conn, data, target["id"])
+    database.changed()
+    after_ton = next(b for b in rs_api.bookmarks() if b["id"] == target["id"])
+    posts.clear()
+    core = upload.UploadCore()
+    core.update(True)
+    wait_for(lambda: core.status_msg.endswith("uploaded"), 5.0)
+    core.stop()
+    sent = [d for d in deposits() if d["id"] == target["id"]]
+    check("26 a ton 20 d after the Depleted mark: active again, mined_again_at set and uploaded",
+          not after_ton["depleted"] and after_ton["mined_again_at"] and sent
+          and sent[0]["mined_again_at"] == after_ton["mined_again_at"] and sent[0]["depleted"] is False,
+          f"{after_ton['depleted']}, {after_ton['mined_again_at']}, {len(sent)} sent")
+    evil = next(b for b in rs_api.bookmarks() if b["body"] == "E2E Evil 1")
+    evil_row = next(r for r in cards.for_system("E2E Evil") if r["id"] == evil["id"])
+    cards.set_depleted(evil_row, True, when=(now - datetime.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    for label, when, active in (("older than the mark: stays depleted", now - datetime.timedelta(days=5), False),
+                                ("newer than the mark: active again", now - datetime.timedelta(days=1), True)):
+        AGAIN_AT[0] = when.strftime("%Y-%m-%dT%H:%M:%SZ")
+        config.set(upload.UPLOAD_URL_KEY, URL + "/again")
+        data = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
+        data["download_rev"] = 0
+        upload.UPLOAD_DATA_FILEPATH.write_text(json.dumps(data), encoding="utf-8")
+        core = upload.UploadCore()
+        core.update(True)
+        wait_for(lambda: "received" in core.status_msg or core.status_msg.endswith("uploaded"), 5.0)
+        time.sleep(0.3)
+        core.stop()
+        got = next(b for b in rs_api.bookmarks() if b["body"] == "E2E Evil 1")
+        check(f"26 team download, mined_again_at {label}", got["depleted"] is (not active)
+              and (got["mined_again_at"] is not None) is active, f"{got['depleted']}, {got['mined_again_at']}")
+    config.set(upload.UPLOAD_URL_KEY, URL)
 
     # 8. _on_ui without an upload core
     import tkinter as tk                                 # noqa: E402

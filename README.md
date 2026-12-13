@@ -154,7 +154,7 @@ Borderless or windowed mode only.
 | Ctrl+Alt+P | Next rig (skip the one the arrow points at) |
 | Ctrl+Alt+X | Bookmark window over the game: Location, Rigs, Material, Amount, Density; Enter saves |
 
-You can change the keys in Settings.
+You can change the keys in Settings. A key another program already holds does nothing: RhinoSpotter says so once in a popup and on the panel; pick another key in Settings.
 
 **Plan rigs:** in the SRV, press Ctrl+Alt+R and drive once round the purple border.
 The lap closes by itself when you are back within 10 m of the start (or press

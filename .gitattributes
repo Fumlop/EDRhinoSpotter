@@ -9,3 +9,9 @@ rs_standalone/ export-ignore
 rs_e2etest/ export-ignore
 rs_tests/ export-ignore
 pytest.ini export-ignore
+# Team server example: for the server admin, not the plugin user.
+examples/ export-ignore
+# Shell scripts run on Linux: LF even in a Windows checkout.
+*.sh text eol=lf
+# Batch files: CRLF, cmd.exe misreads labels in LF files.
+*.bat text eol=crlf

@@ -195,6 +195,9 @@ to exist first.
    Unpack it once and check `load.py` sits directly inside a folder called
    `RhinoSpotter`. That is the whole contract with EDMC.
 
+   The team server is not in that zip: it has its own repository and releases
+   (github.com/Fumlop/EDRhinoSpotterTeamServer).
+
    The standalone Setup.exe goes on the same release, never on one of its
    own: the plugin's updater follows `releases/latest` and downloads that
    tag's source, so a standalone release marked latest would be installed as
