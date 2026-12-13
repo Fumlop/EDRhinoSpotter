@@ -28,14 +28,19 @@ def get_or_add(session, model, name):
         obj = model(name=name)
         session.add(obj)
         session.flush()
+        session.info['lookup'][(model, name)] = obj
     return obj
 
 
 def lookup(session, model, name):
-    """The `model` row named `name`, or None (also for name None)."""
+    """The `model` row named `name`, or None (also for name None). Cached in session.info for the
+    session's life: a 50-entry batch asks the same few names 300 times."""
     if name is None:
         return None
-    return session.scalars(sa.select(model).where(model.name == name)).one_or_none()
+    cache = session.info.setdefault('lookup', {})
+    if (model, name) not in cache:
+        cache[(model, name)] = session.scalars(sa.select(model).where(model.name == name)).one_or_none()
+    return cache[(model, name)]
 
 
 def add_commander(session, name):

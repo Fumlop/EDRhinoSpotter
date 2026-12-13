@@ -189,21 +189,22 @@ def same_body(record, name, system_address=None, body_id=None):
     return record.get("planet_name") == name
 
 
-def nearby(spot, db=None, within=SAME_SPOT_M, any_material=False):
+def nearby(spot, db=None, within=SAME_SPOT_M, any_material=False, records=None):
     """The bookmark a new mark updates, or None: same body, same material,
     within `within` metres, the nearest one. None too when the mark carries no
     planet radius, since without it there is no distance to measure.
 
     `any_material`: the material is not compared - the Bookmark press, where a
     mark on a bookmarked spot corrects that bookmark's material. Share import
-    leaves it False: a code of another material is another deposit."""
+    leaves it False: a code of another material is another deposit.
+    `records`: for_system() of the spot's system, already read (team download)."""
     radius = spot.get("planet_radius")
     lat, lon = spot.get("latitude"), spot.get("longitude")
     material = (spot.get("commodity") or "").lower()
     if not radius or lat is None or lon is None or not material:
         return None
     best = None
-    for record in for_system(spot.get("system"), db):
+    for record in for_system(spot.get("system"), db) if records is None else records:
         if not same_body(record, spot.get("planet_name"), spot.get("system_address"),
                          spot.get("body_id")):
             continue

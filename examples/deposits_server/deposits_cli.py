@@ -54,6 +54,7 @@ def upgrade():
         for table, column, sql_type in missing:
             conn.execute(sa.text(f'ALTER TABLE {table} ADD COLUMN {column} {sql_type}'))
             print(f'Added {table}.{column}')
+        conn.execute(sa.text('CREATE INDEX IF NOT EXISTS ix_deposit_rev ON deposit (rev)'))
 
     Deposit = deposits_orm.Deposit
     with deposits_orm.SessionFactory() as session:

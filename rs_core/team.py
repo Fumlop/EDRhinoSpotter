@@ -6,7 +6,7 @@ No tkinter.
 import sqlite3
 from datetime import datetime, timezone
 
-from rs_core import cards, share, spotcard
+from rs_core import cards, database, share
 from rs_core.logging import logger
 
 # Server name -> local record key.
@@ -31,12 +31,16 @@ def _time(value):
     return moment.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
-def _match(spot, db):
-    """The local bookmark of this deposit, or None: cards.nearby (same body + material within
-    cards.SAME_SPOT_M), or without a radius the same lat/lon to MATCH_DECIMALS."""
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _match(spot, records):
+    """The bookmark in `records` (one system) of this deposit, or None: cards.nearby (same body +
+    material within cards.SAME_SPOT_M), or without a radius the same lat/lon to MATCH_DECIMALS."""
     if spot.get("planet_radius"):
-        return cards.nearby(spot, db)
-    for record in cards.for_system(spot["system"], db):
+        return cards.nearby(spot, records=records)
+    for record in records:
         if (record.get("planet_name") == spot["planet_name"]
                 and (record.get("commodity") or "").lower() == spot["commodity"].lower()
                 and record.get("latitude") is not None and record.get("longitude") is not None
@@ -51,41 +55,58 @@ def apply(deposits, db=None):
 
     Unknown deposit: new bookmark, `commander` = its `spotted_by`. Known one: depleted is set
     (never cleared), amount taken from the server unless depleted, rigs = max(local, server); nothing else changes.
-    Raises sqlite3.Error / OSError when a write fails.
+    One connection and commit for the call; each system's bookmarks read once.
+    Raises sqlite3.Error / OSError when a write fails (nothing of the call is kept).
     """
     ids, new, skipped = set(), 0, 0
-    for deposit in deposits if isinstance(deposits, list) else []:
-        spot = share.check({KEYS[key]: value for key, value in deposit.items() if key in KEYS}
-                           if isinstance(deposit, dict) else None, REQUIRED)
-        if spot is None:
-            skipped += 1
-            continue
-        depleted_at = (_time(deposit.get("depleted_at")) or _time(deposit.get("marked_at"))
-                       or datetime.now(timezone.utc).isoformat(timespec="seconds")) \
-            if deposit.get("depleted") is True else None
-        record = _match(spot, db)
-        if record is None:
-            spot["marked_at"] = _time(deposit.get("marked_at")) or datetime.now(timezone.utc).isoformat(timespec="seconds")
-            spot["depleted_at"] = depleted_at
-            by = deposit.get("spotted_by")
-            spot["commander"] = by if isinstance(by, str) and 0 < len(by) <= share.MAX_TEXT else "@Team"
-            id = spotcard.save(spot, db=db)
-            if id is not None:              # None: INSERT OR IGNORE kept an existing row
-                ids.add(id)
-                new += 1
-            continue
-        changed = {}
-        if depleted_at and not record.get("depleted_at"):
-            changed["depleted_at"] = depleted_at
-        depleted = record.get("depleted_at") or changed.get("depleted_at")
-        if spot.get("amount") and spot["amount"] != record.get("amount") and not depleted:
-            changed["amount"] = spot["amount"]
-        if spot.get("rigs") is not None and spot["rigs"] > (record.get("rigs") or 0):
-            changed["rigs"] = spot["rigs"]
-        if changed:
-            id = record["id"]
-            ids.add(spotcard.save({**{k: v for k, v in record.items() if k not in ("id", "path", "distance_m")},
-                                   **changed}, id=id, db=db))
+    systems = {}                    # system -> cards.for_system() records, kept current while writing
+    with database.connect(db) as conn:
+        for deposit in deposits if isinstance(deposits, list) else []:
+            spot = share.check({KEYS[key]: value for key, value in deposit.items() if key in KEYS}
+                               if isinstance(deposit, dict) else None, REQUIRED)
+            if spot is None:
+                skipped += 1
+                continue
+            records = systems.get(spot["system"])
+            if records is None:
+                records = systems[spot["system"]] = cards.for_system(spot["system"], db, quiet=False)
+            written = _write(conn, deposit, spot, records)
+            if written is not None:
+                ids.add(written[0])
+                new += written[1]
+    if ids:
+        database.changed()
     if skipped:
         logger.warning(f"team download: {skipped} deposits skipped, not a valid bookmark")
     return ids, new, skipped
+
+
+def _write(conn, deposit, spot, records):
+    """Insert or merge one checked deposit. (id, 1 if new else 0), or None when nothing changed."""
+    depleted_at = (_time(deposit.get("depleted_at")) or _time(deposit.get("marked_at")) or _now()) \
+        if deposit.get("depleted") is True else None
+    record = _match(spot, records)
+    if record is None:
+        spot["marked_at"] = _time(deposit.get("marked_at")) or _now()
+        spot["depleted_at"] = depleted_at
+        by = deposit.get("spotted_by")
+        spot["commander"] = by if isinstance(by, str) and 0 < len(by) <= share.MAX_TEXT else "@Team"
+        id = database.write_bookmark(conn, spot)
+        if id is None:                  # INSERT OR IGNORE kept an existing row
+            return None
+        records.append({**spot, "id": id})
+        return id, 1
+    changed = {}
+    if depleted_at and not record.get("depleted_at"):
+        changed["depleted_at"] = depleted_at
+    depleted = record.get("depleted_at") or changed.get("depleted_at")
+    if spot.get("amount") and spot["amount"] != record.get("amount") and not depleted:
+        changed["amount"] = spot["amount"]
+    if spot.get("rigs") is not None and spot["rigs"] > (record.get("rigs") or 0):
+        changed["rigs"] = spot["rigs"]
+    if not changed:
+        return None
+    record.update(changed)
+    database.write_bookmark(conn, {k: v for k, v in record.items() if k not in ("id", "path", "distance_m")},
+                            record["id"])
+    return record["id"], 0

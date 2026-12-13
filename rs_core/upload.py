@@ -315,11 +315,11 @@ class UploadCore():
             self._mark_uploaded(ids)
             received += new
             self._download_rev = rev
-            self._save_upload_data()
             if ids:
                 logger.info(f'Download: {len(ids)} bookmarks written, {new} new, rev {rev}')
             if answer.get('more') is not True:
                 break
+        self._save_upload_data()            # the next page's POST saves the ones before
         return received, False
 
     def _upload_worker(self, stop) -> None:

@@ -12,6 +12,7 @@ import fastapi
 import fastapi.middleware.gzip
 import fastapi.responses
 import sqlalchemy
+import sqlalchemy.orm
 
 import deposits_orm
 import deposits_util
@@ -127,8 +128,11 @@ def changes(session, after):
     top = deposits_util.top_rev(session)
     if after > top:
         after = 0
-    rows = session.scalars(sqlalchemy.select(deposits_orm.Deposit).where(deposits_orm.Deposit.rev > after)
-                           .order_by(deposits_orm.Deposit.rev).limit(PAGE)).all()
+    Deposit = deposits_orm.Deposit
+    load = [sqlalchemy.orm.selectinload(relation) for relation in
+            (Deposit.system, Deposit.body, Deposit.material, Deposit.density, Deposit.amount, Deposit.commander)]
+    rows = session.scalars(sqlalchemy.select(Deposit).where(Deposit.rev > after).options(*load)
+                           .order_by(Deposit.rev).limit(PAGE)).all()
     out = [{'system': d.system.name if d.system else None, 'body': d.body.name if d.body else None,
             'material': d.material.name if d.material else None, 'location': d.location,
             'latitude': d.latitude, 'longitude': d.longitude, 'planet_radius': d.planet_radius,
@@ -245,27 +249,29 @@ def submit(data: dict):
         raise fastapi.HTTPException(status_code=429, detail="Too many requests")
 
     counts = {'new': 0, 'changed': 0, 'same': 0, 'skipped': 0}
-    with WRITE_LOCK, deposits_orm.SessionFactory() as session:
-        commander = session.get(deposits_orm.Commander, commander.id)
-        if commander is None or not commander.active:          # removed or disabled since the key check
-            raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
-        try:
-            for index, entry in enumerate(deposits):
-                fields, reason = clean_entry(entry)
-                if fields is None:
-                    counts['skipped'] += 1
-                    logger.warning(f'submit: CMDR {commander.name}, entry {index} skipped: {reason}')
-                    continue
-                result = store(session, commander, fields, now)
-                counts[result] += 1
-                if result != 'same':
-                    logger.info(f'submit: {result} {fields["body"]}, {fields["material"]}, CMDR {commander.name}')
-            issued = deposits_util.issue_token(session, commander, now) if token is None else None
-            session.commit()
-        except Exception:
-            session.rollback()
-            logger.exception(f'submit: CMDR {commander.name}, batch of {len(deposits)} rolled back')
-            raise fastapi.HTTPException(status_code=500, detail="Server error, batch not stored")
+    issued = None
+    if deposits or token is None:       # an empty poll with a token writes nothing: no WRITE_LOCK
+        with WRITE_LOCK, deposits_orm.SessionFactory() as session:
+            commander = session.get(deposits_orm.Commander, commander.id)
+            if commander is None or not commander.active:          # removed or disabled since the key check
+                raise fastapi.HTTPException(status_code=401, detail="Invalid access key")
+            try:
+                for index, entry in enumerate(deposits):
+                    fields, reason = clean_entry(entry)
+                    if fields is None:
+                        counts['skipped'] += 1
+                        logger.warning(f'submit: CMDR {commander.name}, entry {index} skipped: {reason}')
+                        continue
+                    result = store(session, commander, fields, now)
+                    counts[result] += 1
+                    if result != 'same':
+                        logger.info(f'submit: {result} {fields["body"]}, {fields["material"]}, CMDR {commander.name}')
+                issued = deposits_util.issue_token(session, commander, now) if token is None else None
+                session.commit()
+            except Exception:
+                session.rollback()
+                logger.exception(f'submit: CMDR {commander.name}, batch of {len(deposits)} rolled back')
+                raise fastapi.HTTPException(status_code=500, detail="Server error, batch not stored")
 
     logger.info(f'submit: CMDR {commander.name} via {"access key" if token is None else "upload token"}'
                 f'{", new upload token" if issued else ""}')
