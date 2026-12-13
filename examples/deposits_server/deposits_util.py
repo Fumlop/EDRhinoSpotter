@@ -57,7 +57,7 @@ TOKEN_DAYS = 42        # upload token lifetime, d; then the plugin sends the acc
 
 def authenticate(session, key, now):
     """(commander, token row or None) for an active commander's upload token or access key; (None, None)
-    otherwise. The access key keeps working: plugins before 7.4.0 send nothing else."""
+    otherwise. The access key keeps working: plugins before 8.0.0 send nothing else."""
     token = session.scalars(sa.select(deposits_orm.UploadToken)
                             .where(deposits_orm.UploadToken.token == key)).one_or_none()
     if token is not None and token.expires > now and token.commander.active:
@@ -71,7 +71,7 @@ def authenticate(session, key, now):
 
 def issue_token(session, commander, now):
     """New upload token for `commander`, valid TOKEN_DAYS; the commander's other tokens are deleted
-    (1 row per commander, also for plugins before 7.4.0 that send the access key every time)."""
+    (1 row per commander, also for plugins before 8.0.0 that send the access key every time)."""
     session.execute(sa.delete(deposits_orm.UploadToken)
                     .where(deposits_orm.UploadToken.commander_id == commander.id))
     token = deposits_orm.UploadToken(commander_id=commander.id, token=secrets.token_hex(32),

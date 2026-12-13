@@ -38,9 +38,9 @@ Output: `report.txt`. No grabs. Needs the live db at
 - Hostile server: a 307 re-sends the key elsewhere; a huge answer fills
   memory; a download with a `..` or control-character name writes cards
   outside their folder; a token valid for decades.
-- Team download (7.4.0): a server without `rev` in its answer gets empty
+- Team download (8.0.0): a server without `rev` in its answer gets empty
   download POSTs or `after` fields, or a download state is stored for it.
-- Upload token (7.4.0): a server without tokens gets no access key; a stored
+- Upload token (8.0.0): a server without tokens gets no access key; a stored
   token sent to another URL or after the Access Key changed; an expired token
   sent (a 401 round trip each batch) or a naive `expires` raising TypeError;
   a corrupt token entry in `upload_data.json` stopping uploads; a 401 to the

@@ -176,7 +176,7 @@ try:
     check("4 every bookmark sent", len(sent) == expected, f"{len(sent)} of {expected}")
     check("4 access key sent", got and posts[0].get("access_key") == "e2e-key")
     saved = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
-    check("4 server without upload tokens (pre-7.4.0): access key on every POST, no token stored",
+    check("4 server without upload tokens (pre-8.0.0): access key on every POST, no token stored",
           all(p.get("access_key") == "e2e-key" for p in posts) and saved.get("upload_token") is None,
           f"{len(posts)} posts, upload_token {saved.get('upload_token')}")
     check("4 server without rev (no download): no empty or 'after' POST, no download state stored",

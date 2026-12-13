@@ -1,11 +1,11 @@
-# E2E: example deposits server (examples/deposits_server), 7.4.0
+# E2E: example deposits server (examples/deposits_server), 8.0.0
 
 Harness: `rs_e2etest/deposits_server_e2e.py`, run with the plugin's Python.
 Server side: the example's own venv (`examples/deposits_server/.venv`,
 `pip install -r requirements.txt`), real `uvicorn` on 127.0.0.1, real
 `deposits_cli.py`, `DEPOSITS_DB` in the run folder. Client side: the real
 `rs_core.upload.UploadCore` on a copy of the live db (LOCALAPPDATA = run
-folder), EDMC's `config` stood in by a dict. Old schema: the pre-7.4.0 example
+folder), EDMC's `config` stood in by a dict. Old schema: the pre-8.0.0 example
 (`git show 13fa24c:examples/deposits_server/*`) run as shipped.
 Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
 
@@ -91,7 +91,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     Dave: 121 requests in 60 s -> 120 x 200, the 121st 429 (the 413s are
     refused before the key check and not counted); Alice still 200; an
     unknown key still 401.
-17. Upload token (7.4.0): Alice's first plugin upload sends the access key,
+17. Upload token (8.0.0): Alice's first plugin upload sends the access key,
     the answer's `upload_token` (64 hex) and `expires` land in
     `upload_data.json`; Bob's upload with his file kept goes in with his token.
     Next upload: token sent, no new one. Server sets it to 3 days left: still
@@ -100,7 +100,7 @@ Output: `rs_e2etest/out/<timestamp>/report.txt`, `server.log`, `upload.log`.
     (access key only): 200 with a token in the answer; 1 token row per
     commander. Bob disabled: the plugin's stored token refused, then his key,
     panel says check the Access Key.
-18. Download (7.4.0): Erin's PC (own db with 1 Monazite bookmark, own
+18. Download (8.0.0): Erin's PC (own db with 1 Monazite bookmark, own
     `upload_data.json`): one round uploads hers and pages every surface
     deposit down (200 a page); harness entries in Painite refused and counted
     in the log; spotter as commander; deposits without radius imported.

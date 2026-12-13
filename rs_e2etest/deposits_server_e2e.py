@@ -216,7 +216,7 @@ def main():
         check("0 example venv present (premise)", False, VPY)
         return
 
-    # 1. The pre-7.4.0 example, run as shipped, collects duplicates.
+    # 1. The pre-8.0.0 example, run as shipped, collects duplicates.
     old = os.path.join(OUT, "old_example")
     os.makedirs(old)
     for name in ("deposits_orm.py", "deposits_util.py", "deposits_server.py", "create_tables.py",

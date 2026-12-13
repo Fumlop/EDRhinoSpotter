@@ -181,7 +181,7 @@ class UploadCore():
         return token['token'] if expires > datetime.datetime.now(datetime.timezone.utc) else None
 
     def _take_answer(self, body) -> None:
-        """Keep "upload_token" / "expires" and note "rev" from a 200 body. Servers before 7.4.0 send none."""
+        """Keep "upload_token" / "expires" and note "rev" from a 200 body. Servers before 8.0.0 send none."""
         if isinstance(body.get('upload_token'), str) and isinstance(body.get('expires'), str):
             try:
                 expires = datetime.datetime.fromisoformat(body['expires'].replace('Z', '+00:00'))

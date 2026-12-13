@@ -66,14 +66,14 @@ Content-Type: application/json
 {"access_key": "<Access Key or upload token>", "deposits": [<bookmark>, ...]}
 ```
 
-Upload token (optional, 7.4.0): a 200 body with `"upload_token"` and
+Upload token (optional, 8.0.0): a 200 body with `"upload_token"` and
 `"expires"` (ISO 8601) gives the plugin a key to send instead of the Access
 Key until it expires. It is kept in `upload_data.json` with the URL and Access
 Key it belongs to; a change of either drops it. A 401 to a token: the plugin
 drops it and resends the same batch once with the Access Key. A server that
 sends no token gets the Access Key on every request.
 
-Team download (optional, 7.4.0): a 200 body with `"rev"` (int) tells the
+Team download (optional, 8.0.0): a 200 body with `"rev"` (int) tells the
 plugin the server has downloads. After its uploads, each check then sends
 `{"access_key", "deposits": [], "after": <rev>}` until `"more"` is false
 (50 POSTs at most) and stores the last `"rev"` in `upload_data.json`. The

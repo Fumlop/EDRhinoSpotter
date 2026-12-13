@@ -35,11 +35,11 @@ request (413), 120 requests per minute per key (429), 20 connections at once
 | `python deposits_cli.py add "CMDR Name"` | New commander, prints the key |
 | `python deposits_cli.py list` | All commanders, active or disabled, with keys |
 | `python deposits_cli.py disable "CMDR Name"` | That key is refused from now on |
-| `python deposits_cli.py upgrade` | Updates a database from the example before 7.4.0 (see below) |
+| `python deposits_cli.py upgrade` | Updates a database from the example before 8.0.0 (see below) |
 
 `DEPOSITS_DB` sets another database path.
 
-## Upgrading from the example before 7.4.0
+## Upgrading from the example before 8.0.0
 
 Stop the server, run `python deposits_cli.py upgrade`, start it again. The server refuses to start on an
 old database until then. It
@@ -54,7 +54,7 @@ with it gets an upload token back (valid 6 weeks); the plugin sends that
 token from then on. A token never renews itself: after 6 weeks it is
 refused once, the plugin sends the access key again and gets a new token -
 nothing for the commander to do. A new token ends the old one. `disable` stops both the key and
-every token of that commander. Plugins before 7.4.0 keep sending the access
+every token of that commander. Plugins before 8.0.0 keep sending the access
 key; that still works.
 
 ## What the server stores
@@ -73,7 +73,7 @@ key; that still works.
 ## Team download
 
 Every stored change raises the deposit's `rev` (a counter on the server, not
-a clock). Each answer carries the highest `rev`; plugins from 7.4.0 then ask
+a clock). Each answer carries the highest `rev`; plugins from 8.0.0 then ask
 with `"after": <their last rev>` and get the changed deposits, 200 per
 answer, gzip-compressed. Nothing changed: one small request per commander
 per 30 min. Teammates' deposits show in the plugin with the spotter's name.
