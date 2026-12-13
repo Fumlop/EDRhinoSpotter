@@ -45,14 +45,17 @@ Every 30 min, the bookmarks that are new or changed since their last
 successful upload, as `rs_api.bookmarks()` returns them ([API.md](API.md),
 Bookmark keys): system, system_address, body, location, latitude, longitude, heading,
 planet_radius, material, rigs, density, amount, depleted, depleted_at,
-marked_at, updated_at, commander, id. The first check after turning it on
+marked_at, updated_at, commander, id, terrain (8.1.0). The first check after turning it on
 sends all of them. After the update to 8.0.0 every bookmark is sent once more
-(`system_address` joined the checksum).
+(`system_address` joined the checksum), after 8.1.0 again (`terrain`).
 
 "Changed" is a checksum over system, body, material, location, latitude,
-longitude, rigs, density, amount, depleted, depleted_at, marked_at, kept in
+longitude, rigs, density, amount, depleted, depleted_at, mined_again_at, marked_at, terrain, kept in
 `%LOCALAPPDATA%\RhinoSpotter\upload_data.json` (Linux:
 `$XDG_DATA_HOME/RhinoSpotter`). Delete that file to send everything again.
+A team bookmark (one the download made, `team` true) counts only amount, depleted,
+depleted_at and mined_again_at: a Depleted mark set on it goes up, an edit of rigs,
+density, terrain or note does not (the server takes those from the spotter only).
 
 ## Server contract
 
@@ -80,12 +83,24 @@ plugin the server has downloads. After its uploads, each check then sends
 (50 POSTs at most) and stores the last `"rev"` in `upload_data.json`. The
 answer's `"deposits"` hold `system`, `system_address`, `body`, `material`, `location`,
 `latitude`, `longitude`, `planet_radius`, `rigs`, `density`, `amount`,
-`depleted`, `depleted_at`, `marked_at`, `spotted_by`. Unknown deposit: new
-bookmark, commander = `spotted_by` (`@Team` when missing or over 64 characters). Known one (same body + material within
+`depleted`, `depleted_at`, `marked_at`, `spotted_by`; from team server 1.2.0 also `id`, `terrain`,
+`depleted_by` and, because 8.1.0 asks with `"features": ["deleted"]`, deleted deposits with
+`"deleted": true`. Unknown deposit: new bookmark, `team` true, commander = `spotted_by`
+(`@Team` when missing or over 64 characters), `server_id` = `id`. Known one (same body + material within
 100 m): depleted set; cleared when `mined_again_at` is newer than the local mark; amount taken unless depleted, rigs =
-max. A deposit that fails the share-code checks (material, ranges) is skipped
+max; `server_id`, `depleted_by` taken; `terrain` replaced on team bookmarks only. A deposit that fails the share-code checks (material, ranges) is skipped
 and counted in the log. Downloaded bookmarks are not uploaded back until
-edited here. No `"rev"`: no download requests. With nothing to upload and no
+a Depleted mark on them changes here.
+
+Deleted on the server (8.1.0): a known bookmark gets `deleted_on_server`; it moves to the end of its
+location, dimmed, the location line says "N deleted on server", the card says so; Guide still works.
+Settings "Remove bookmarks deleted on server" asks with the count, then deletes the flagged team
+bookmarks. An unknown deleted deposit makes no bookmark.
+
+Hide list (8.1.0): deleting a bookmark that has a `server_id` keeps that id (db `meta` row `team_hidden`);
+its deposit is not downloaded again. Settings "Reload team bookmarks" empties the list and downloads
+from rev 0. After the update to 8.1.0 the plugin downloads from rev 0 once (`upload_data.json` version 2)
+to fill `server_id`, `terrain` and `depleted_by` on bookmarks it has. No `"rev"`: no download requests. With nothing to upload and no
 `"rev"` seen yet, the plugin sends one empty batch per EDMC start to ask.
 
 | Answer | Plugin |

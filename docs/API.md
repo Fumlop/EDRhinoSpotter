@@ -58,6 +58,11 @@ Linux plugin folder: `~/.local/share/EDMarketConnector/plugins/RhinoSpotter`.
 | `updated_at` | str / None | ISO 8601; last Edit or re-mark on the card. Tons mined, Mark depleted and the automatic lift leave it unchanged. `None`: never edited |
 | `commander` | str | |
 | `id` | int | stable while the bookmark exists |
+| `terrain` | str / None | `flat`, `hills` or None (8.1.0) |
+| `team` | bool | made by the team download (8.1.0); `commander` is the spotter |
+| `server_id` | int / None | the team server's deposit id (8.1.0) |
+| `depleted_by` | str / None | who set the Depleted mark on the team server (8.1.0) |
+| `deleted_on_server` | bool | the team server's admin deleted the deposit (8.1.0) |
 
 Distance between two marks: great-circle over `planet_radius`, as the plugin
 does it. No radius = no metric distance.
