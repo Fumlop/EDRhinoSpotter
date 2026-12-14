@@ -1,7 +1,7 @@
 # location_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/location_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/` (empty db), `main.start` + `main.build` on a withdrawn Tk
+`out/<harness>/` (empty db), `main.start` + `main.build` on a withdrawn Tk
 root, Status.json written to a scratch journal folder, `main.make_card()` run
 as the Bookmark button runs it; the No location popup is answered from a Tk
 `after` (spinbox typed, button invoked).

@@ -1,7 +1,7 @@
 """E2E harness for the data root off Windows. Checks and blind spots: datahome.md.
 
 Run from the plugin folder:  python rs_e2etest/datahome_e2e.py
-Writes rs_e2etest/out/<timestamp>-datahome/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>-datahome/report.txt. Exit code 1 on a failure.
 Every scenario is its own process; LOCALAPPDATA, XDG_DATA_HOME and USERPROFILE
 point into the run folder. The live data is never opened.
 """
@@ -9,13 +9,14 @@ point into the run folder. The live data is never opened.
 import hashlib
 import json
 import os
+import e2eout
 import subprocess
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S") + "-datahome")
+OUT = e2eout.fresh(__file__)
 
 
 def child():
@@ -115,7 +116,6 @@ def under(path, root):
 
 
 def main():
-    os.makedirs(OUT)
     # 1 Windows unchanged
     local = os.path.join(OUT, "win", "localappdata")
     a, _ = run("win", "roots", local=local)

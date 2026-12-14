@@ -1,7 +1,7 @@
 # E2E: Share map draws the bookmarks of the system on screen
 
 Harness: `rs_e2etest/sharemap_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, an empty scratch db. One body cached with `store.save`,
+`out/<harness>/`, an empty scratch db. One body cached with `store.save`,
 three bookmarks on it with `spotcard.save`, one map saved with
 `coverstore.save`. The real `scan.show` window on a withdrawn Tk root; the
 Share map button pressed with `invoke()`; `scan._open_card` replaced to record

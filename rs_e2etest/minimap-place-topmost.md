@@ -2,7 +2,7 @@
 
 Harness: `rs_e2etest/minimap_e2e.py`. Runs the real `rs_ui.minimap` and
 `rs_ui.overlay` in its own Tk process against the real desktop and the real
-Elite window. Output: `rs_e2etest/out/<timestamp>/report.txt` plus screenshots.
+Elite window. Output: `rs_e2etest/out/<harness>/report.txt` plus screenshots.
 
 ## Isolation: what the harness replaces, and what that hides
 

@@ -7,7 +7,7 @@ search box, `<n> bookmarks  ·  <n> bodies  ·  <n> maps` over the whole databas
     python rs_e2etest/totals_e2e.py
 
 Real window through `main.start` / `scan.show`, on a copy of the live db
-(sqlite3 backup API, read only) under `rs_e2etest/out/<timestamp>/localappdata`.
+(sqlite3 backup API, read only) under `rs_e2etest/out/<harness>/localappdata`.
 Expected numbers come from the harness's own SQL on the scratch db, not from
 `scan`. Writes `report.txt`; exit 1 on a failure, 2 without a live db.
 

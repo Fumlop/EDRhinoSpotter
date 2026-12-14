@@ -1,11 +1,11 @@
 """E2E harness for the in-plugin updater, rs_core/update.py. Checks and gaps: update.md.
 
 Run from anywhere:  python rs_e2etest/update_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 Network: github.com, codeload.github.com, api.github.com (read only).
-The install target is out/<timestamp>/plugin, a `git archive HEAD` of this repo:
+The install target is out/<harness>/plugin, a `git archive HEAD` of this repo:
 rs_core is imported from there, so install_async's default target is the copy.
-LOCALAPPDATA points at out/<timestamp>/localappdata before rs_core loads.
+LOCALAPPDATA points at out/<harness>/localappdata before rs_core loads.
 """
 
 import functools
@@ -14,6 +14,7 @@ import http.server
 import io
 import logging
 import os
+import e2eout
 import re
 import socket
 import subprocess
@@ -25,7 +26,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 COPY = os.path.join(OUT, "plugin")
 OLDER = "5.6.1"                     # RHINOSPOTTER_VERSION for the run

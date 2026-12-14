@@ -1,12 +1,13 @@
 """E2E harness: the RhinoData card pane and its map grow with the window. Checks and blind spots: resize.md.
 
 Run from the plugin folder:  python rs_e2etest/resize_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; the live db is
 copied in with sqlite3's backup API, read only.
 """
 
 import os
+import e2eout
 import sqlite3
 import sys
 import time
@@ -15,7 +16,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 
 SYSTEM, BODY, LOC = "Aramo", "Aramo AB 1 a", 11

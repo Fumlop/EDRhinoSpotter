@@ -1,9 +1,9 @@
 """E2E harness for the patched minimap layer. Checks and blind spots: layer.md.
 
 Run from the plugin folder:  python rs_e2etest/layer_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 
-One child with LOCALAPPDATA set to out/<timestamp>/, holding a sqlite backup
+One child with LOCALAPPDATA set to out/<harness>/, holding a sqlite backup
 copy of the live db. Every saved map is replayed stamp by stamp; the patched
 Coverage.layer() is compared pixel by pixel with a full _draw_layer.
 """
@@ -12,11 +12,11 @@ import gzip
 import json
 import math
 import os
+import e2eout
 import sqlite3
 import subprocess
 import sys
 import time
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -168,7 +168,7 @@ def child():
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out = e2eout.fresh(__file__)
     live = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
     copy = os.path.join(out, "RhinoSpotter", "db", "rhinospotter.db")
     os.makedirs(os.path.dirname(copy))

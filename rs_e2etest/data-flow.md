@@ -2,7 +2,7 @@
 
 Harness: `rs_e2etest/data_e2e.py`. Replaces `rs_tests/test_migrate.py`,
 `rs_tests/test_replay.py`, `rs_tests/test_api.py`. Output:
-`rs_e2etest/out/<timestamp>/report.txt`, one folder per scenario, one log file
+`rs_e2etest/out/<harness>/report.txt`, one folder per scenario, one log file
 per plugin process. Unit test -> check mapping: `coverage-data.md`.
 
 One harness, not three: the three modules share one file,

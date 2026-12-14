@@ -1,7 +1,7 @@
 # bookmark_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/bookmark_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/` (empty db), `main.start` + `main.build` on a withdrawn Tk
+`out/<harness>/` (empty db), `main.start` + `main.build` on a withdrawn Tk
 root, the Bookmark press run as the button runs it: `main._render_card(spot,
 token)`, its `_on_ui` report pumped through Tk.
 

@@ -1,7 +1,7 @@
 # logpaths_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/logpaths_e2e.py`. One child process, LOCALAPPDATA at
-`out/<timestamp>/` (under the home folder, so every plugin path is one to
+`out/<harness>/` (under the home folder, so every plugin path is one to
 hide). A FileHandler on the `RhinoSpotter` logger writes `plugin.log`; the
 check reads that file back. Output: `report.txt` with PASS/FAIL lines and
 every log line written.

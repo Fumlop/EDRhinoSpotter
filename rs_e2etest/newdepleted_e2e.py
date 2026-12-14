@@ -1,13 +1,14 @@
 """E2E harness: a new bookmark saved at Amount Depleted is greyed on the maps. Checks and blind spots: newdepleted.md.
 
 Run from the plugin folder:  python rs_e2etest/newdepleted_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt and minimap.png. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt and minimap.png. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; the db starts empty.
 """
 
 import json
 import math
 import os
+import e2eout
 import sys
 import time
 import traceback
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 JOURNALS = os.path.join(OUT, "journals")
 os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
 os.makedirs(JOURNALS)

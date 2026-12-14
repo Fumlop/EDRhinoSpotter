@@ -2,7 +2,7 @@
 spots: share.md.
 
 Run from the plugin folder:  python rs_e2etest/share_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 
 Two children, A (shares) and B (imports), each with LOCALAPPDATA set to its own
 folder before the interpreter starts. The code goes A -> B through the real
@@ -13,10 +13,10 @@ import box under the bookmarks in RhinoData.
 import base64
 import json
 import os
+import e2eout
 import subprocess
 import sys
 import zlib
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -292,7 +292,7 @@ def _clipboard(text=None):
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out = e2eout.fresh(__file__)
     saved = _clipboard()
     report, ok, code = [], True, ""
     try:

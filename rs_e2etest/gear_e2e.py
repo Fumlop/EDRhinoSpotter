@@ -2,18 +2,19 @@
 blind spots: gear.md.
 
 Run from the plugin folder:  python rs_e2etest/gear_e2e.py
-Writes rs_e2etest/out/<timestamp>-gear/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>-gear/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads.
 """
 
 import os
+import e2eout
 import sys
 import time
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S") + "-gear")
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
 os.makedirs(DATA)

@@ -2,13 +2,14 @@
 
 Run from the repo folder after `python installer/build.py`, screen clear, online:
     python rs_e2etest/standalone_update_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 """
 
 import ctypes
 import http.server
 import json
 import os
+import e2eout
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,7 @@ sys.path.insert(0, ROOT)
 from rs_core import palette, update                          # noqa: E402
 
 SETUP = os.path.join(ROOT, "installer", "dist", f"RhinoSpotter-{update.VERSION}-Setup.exe")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 APP = os.path.join(OUT, "app")
 EXE = os.path.join(APP, "RhinoSpotter.exe")
 MARKER = os.path.join(APP, "_internal", "e2e_marker")

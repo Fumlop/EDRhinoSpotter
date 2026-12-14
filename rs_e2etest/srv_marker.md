@@ -1,7 +1,7 @@
 # srv_marker_e2e: the SRV marker on the minimap is orange (#8)
 
 Run from the plugin folder: `python rs_e2etest/srv_marker_e2e.py`.
-Writes `rs_e2etest/out/<timestamp>/report.txt` and `minimap.png`. Exit code 1 on a failure.
+Writes `rs_e2etest/out/<harness>/report.txt` and `minimap.png`. Exit code 1 on a failure.
 
 Driven: `coverage.Coverage.add` along a 3 km track, then `coverage.render` with
 bookmarks, the centre and distances on, at 180, 240 and 480 px (480 also with

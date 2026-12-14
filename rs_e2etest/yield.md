@@ -1,7 +1,7 @@
 # yield_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/yield_e2e.py`. One child process, LOCALAPPDATA pointed at
-`out/<timestamp>/`, the real `load.journal_entry` over the real MiningRefined
+`out/<harness>/`, the real `load.journal_entry` over the real MiningRefined
 lines of a copy of `Journal.2026-09-21T211951.01.log` (171 t: 127 Diamond +
 44 Ruby), against a Status.json the harness writes at the bookmarks'
 coordinates.

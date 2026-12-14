@@ -1,6 +1,6 @@
 # cluster_e2e.py - what it covers and what it hides
 
-`python rs_e2etest/cluster_e2e.py`. LOCALAPPDATA pointed at `out/<timestamp>/`,
+`python rs_e2etest/cluster_e2e.py`. LOCALAPPDATA pointed at `out/<harness>/`,
 a sqlite backup copy of the live db. Real data: the location with the most
 bookmarks (Aramo AB 1 a, loc 10, 21 on 2026-09-25).
 

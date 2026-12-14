@@ -1,7 +1,7 @@
 """E2E harness for migrate, replay and rs_api. Checks and blind spots: data-flow.md.
 
 Run from the plugin folder:  python rs_e2etest/data_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt, one folder per scenario, one log
+Writes rs_e2etest/out/<harness>/report.txt, one folder per scenario, one log
 per plugin process under logs/. Exit code 1 on a failure.
 Every plugin process runs with LOCALAPPDATA set to its scenario folder before
 the interpreter starts. The live folder and the journals are only copied from.
@@ -11,6 +11,7 @@ import gzip
 import hashlib
 import json
 import os
+import e2eout
 import re
 import shutil
 import sqlite3
@@ -884,7 +885,7 @@ def main():
     live = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter")
     JOURNALS = os.path.join(os.environ["USERPROFILE"], "Saved Games", "Frontier Developments",
                             "Elite Dangerous")
-    OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+    OUT = e2eout.fresh(__file__)
     os.makedirs(os.path.join(OUT, "logs"))
     os.environ["LOCALAPPDATA"] = os.path.join(OUT, "parent")   # before any rs_core import
     sys.path.insert(0, PLUGIN)

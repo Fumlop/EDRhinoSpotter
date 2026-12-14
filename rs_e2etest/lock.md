@@ -2,7 +2,7 @@
 
 Harness: `rs_e2etest/lock_e2e.py`. Child processes call the real
 `load.plugin_start3` / `plugin_app` / `plugin_prefs` / `journal_entry` /
-`plugin_stop` on a bare Tk root, `LOCALAPPDATA` at `out/<timestamp>/`. The
+`plugin_stop` on a bare Tk root, `LOCALAPPDATA` at `out/<harness>/`. The
 standalone side (standalone.py refusing, the dialog) is tested on the
 standalone in `standalone_e2e.py`; here the other holder is a child
 that takes the lock as "RhinoSpotter standalone" through `instance.acquire`.

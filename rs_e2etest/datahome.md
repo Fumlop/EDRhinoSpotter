@@ -2,7 +2,7 @@
 
 Harness: `rs_e2etest/datahome_e2e.py`. Each scenario is a fresh Python process
 with its own environment, so each is a start. Output:
-`rs_e2etest/out/<timestamp>-datahome/report.txt` plus one plugin log per process.
+`rs_e2etest/out/<harness>-datahome/report.txt` plus one plugin log per process.
 
 The complaint (issue #9, Flatpak EDMC on Bazzite): bookmarks gone after a
 restart. The database was `~/RhinoSpotter/db/rhinospotter.db`, outside the

@@ -1,7 +1,7 @@
 # spot_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/spot_e2e.py`. One child process, LOCALAPPDATA at
-`out/<timestamp>/` (empty db), `load.plugin_start3` + `main.build` on a
+`out/<harness>/` (empty db), `load.plugin_start3` + `main.build` on a
 withdrawn Tk root, bookmarks written with `spotcard.save`, `scan.show` with
 window at -4000,-4000. The location lines are read back from the Tk widgets in
 pack order; the buttons are pressed with `Button.invoke()`. Output:

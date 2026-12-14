@@ -4,7 +4,7 @@ Harness: `rs_e2etest/paths_e2e.py`. Each scenario is a fresh Python process,
 so each is a start. It imports `rs_core.paths`, `spotmark` and `replay`
 directly, not `load.py` -> `rs_ui.main`; no module there takes a path at
 import (grep: `journal_dir` is only called inside functions).
-Output: `rs_e2etest/out/<timestamp>/report.txt`.
+Output: `rs_e2etest/out/<harness>/report.txt`.
 
 The complaint: a commander moved the Saved Games folder, and the plugin found
 neither Status.json nor the journals. Cause: `spotmark.STATUS_PATH` and

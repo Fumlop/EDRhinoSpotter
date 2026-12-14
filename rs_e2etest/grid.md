@@ -1,7 +1,7 @@
 # E2E: the 1 km grid in dim yellow
 
 Harness: `rs_e2etest/grid_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`. A `coverage.Coverage` painted by `add()` fixes, drawn
+`out/<harness>/`. A `coverage.Coverage` painted by `add()` fixes, drawn
 through `Coverage.layer` (the minimap) and `coverage.picture` (Share map, card
 map). Output: `report.txt`, `minimap.png`.
 

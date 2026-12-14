@@ -2,7 +2,7 @@
 
 Harness: `rs_e2etest/resize_e2e.py`. One process, a withdrawn Tk root, the
 real `scan.show` window over a copy of the live db (Aramo, a body with a
-bookmark on a saved map). Output: `out/<timestamp>/report.txt`. No grabs:
+bookmark on a saved map). Output: `out/<harness>/report.txt`. No grabs:
 widget widths are what is checked.
 
 Asked 2026-09-27: maximised, the card pane and its map use the room; the rail

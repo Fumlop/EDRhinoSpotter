@@ -1,15 +1,15 @@
 """E2E harness: the RhinoData rail folds by ground and sorts by the picked material. Checks and blind spots: railfold.md.
 
 Run from the plugin folder:  python rs_e2etest/railfold_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; the live db is
 copied in with sqlite3's backup API, read only.
 """
 
 import os
+import e2eout
 import sqlite3
 import sys
-import time
 import traceback
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -17,7 +17,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 
 HOME, AWAY = "Aramo", "HIP 44291"

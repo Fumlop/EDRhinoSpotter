@@ -1,7 +1,7 @@
 # rigtrace_e2e.py - plan rigs from a driven border, guide to each
 
 Run from the plugin folder: `python rs_e2etest/rigtrace_e2e.py`.
-LOCALAPPDATA at `rs_e2etest/out/<timestamp>/`, `RHINOSPOTTER_DEBUG` cleared.
+LOCALAPPDATA at `rs_e2etest/out/<harness>/`, `RHINOSPOTTER_DEBUG` cleared.
 Output: `report.txt`. Input: `rs_e2etest/data/trace-20260929-095343.csv`
 (a real lap, 91 fixes at 1 Hz, 3.1 m start-to-end, a known 4-rig spot).
 

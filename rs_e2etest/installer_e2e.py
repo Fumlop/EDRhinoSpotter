@@ -2,12 +2,13 @@
 
 Run from the repo folder after `python installer/build.py`:
     python rs_e2etest/installer_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 """
 
 import ctypes
 import json
 import os
+import e2eout
 import sqlite3
 import subprocess
 import sys
@@ -21,7 +22,7 @@ sys.path.insert(0, ROOT)
 from rs_core import update                                   # noqa: E402
 
 SETUP = os.path.join(ROOT, "installer", "dist", f"RhinoSpotter-{update.VERSION}-Setup.exe")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 APP = os.path.join(OUT, "app")
 DATA = os.path.join(OUT, "localappdata")
 STORE = os.path.join(DATA, "RhinoSpotter")

@@ -1,7 +1,7 @@
 # share_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/share_e2e.py`. Two child processes, each with its own
-LOCALAPPDATA under `out/<timestamp>/` - A shares to the real Windows
+LOCALAPPDATA under `out/<harness>/` - A shares to the real Windows
 clipboard, B types the code into the import box under the bookmarks in
 RhinoData and presses Import. B's window has no bodies (the empty view).
 The clipboard text found at the start is put back at the end.

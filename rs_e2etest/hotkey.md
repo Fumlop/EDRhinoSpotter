@@ -3,7 +3,7 @@
 Harness: `rs_e2etest/hotkey_e2e.py`. Runs the real `rs_ui.hotkey` start /
 restart / stop in its own Tk process: real `RegisterHotKey` on the
 module's own thread, real `GetMessageW` loop, callbacks bounced to Tk through
-the real `rs_ui.main._on_ui`. Output: `rs_e2etest/out/<timestamp>/report.txt`.
+the real `rs_ui.main._on_ui`. Output: `rs_e2etest/out/<harness>/report.txt`.
 Replaces the unit tests in `rs_tests/test_hotkey.py`; mapping in
 `coverage-hotkey.md`.
 

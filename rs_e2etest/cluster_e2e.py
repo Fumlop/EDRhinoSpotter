@@ -2,17 +2,17 @@
 spots: cluster.md.
 
 Run from the plugin folder:  python rs_e2etest/cluster_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt and <tag>-before/after.png.
+Writes rs_e2etest/out/<harness>/report.txt and <tag>-before/after.png.
 Exit code 1 on a failure.
 """
 
 import importlib.util
 import os
+import e2eout
 import sqlite3
 import subprocess
 import sys
 from collections import Counter
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -253,7 +253,7 @@ def child():
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out = e2eout.fresh(__file__)
     live = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
     copy = os.path.join(out, "RhinoSpotter", "db", "rhinospotter.db")
     os.makedirs(os.path.dirname(copy))

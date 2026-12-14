@@ -1,17 +1,17 @@
 """E2E harness: no home folder and no foreground window title in the plugin log. Checks and blind spots: logpaths.md.
 
 Run from the plugin folder:  python rs_e2etest/logpaths_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 
 The child's LOCALAPPDATA is the run folder, set before the interpreter starts,
 so the live database is never opened.
 """
 
 import os
+import e2eout
 import re
 import subprocess
 import sys
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -114,8 +114,7 @@ def child():
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S"))
-    os.makedirs(out, exist_ok=True)
+    out = e2eout.fresh(__file__)
     env = dict(os.environ, LOCALAPPDATA=out, E2E_LOG=os.path.join(out, "plugin.log"),
                PYTHONIOENCODING="utf-8")
     run = subprocess.run([sys.executable, os.path.abspath(__file__), "--child"],

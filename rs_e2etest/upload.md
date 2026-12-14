@@ -1,7 +1,7 @@
 # E2E: bookmark upload (PR #29), blocker fixes
 
 Harness: `rs_e2etest/upload_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, db seeded from a copy of the live one, a local HTTP
+`out/<harness>/`, db seeded from a copy of the live one, a local HTTP
 server on 127.0.0.1 as the team server, EDMC's `config` stood in by a dict.
 Output: `report.txt`. No grabs. Needs the live db at
 `%LOCALAPPDATA%/RhinoSpotter/db/rhinospotter.db` (copied, never written) and tkinter.

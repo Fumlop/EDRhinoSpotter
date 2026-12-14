@@ -1,7 +1,7 @@
 # E2E: scanner range ring round the Rhino (#42)
 
 Harness: `rs_e2etest/scanring_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `minimap.update` fed Status.json dicts, a
+`out/<harness>/`, the real `minimap.update` fed Status.json dicts, a
 stand-in game window as in ship_e2e. `coverage.render` is wrapped (called
 through, not replaced) to keep each picture; pixels are also read back from
 the Tk image `minimap._photo`. Output: `report.txt`, `srv_on.png`,

@@ -1,17 +1,17 @@
 """E2E harness: the plugin logs through EDMC's handlers whatever its folder is called. Checks: foldername.md.
 
 Run from the plugin folder:  python rs_e2etest/foldername_e2e.py
-Writes rs_e2etest/out/<timestamp>-foldername/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>-foldername/report.txt. Exit code 1 on a failure.
 
 Each child runs a copy of the plugin from out/<ts>/<folder>/<name>, LOCALAPPDATA
 set to the run folder, so the live database is never opened.
 """
 
 import os
+import e2eout
 import shutil
 import subprocess
 import sys
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -55,8 +55,7 @@ def child():
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S") + "-foldername")
-    os.makedirs(out)
+    out = e2eout.fresh(__file__)
     lines, failed = [], 0
 
     def check(name, ok, detail=""):

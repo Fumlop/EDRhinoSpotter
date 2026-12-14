@@ -1,12 +1,13 @@
 """E2E harness for finding the journal folder. Checks: paths.md.
 
 Run from the plugin folder:  python rs_e2etest/paths_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 Every scenario is its own process; LOCALAPPDATA points at the run folder.
 """
 
 import json
 import os
+import e2eout
 import subprocess
 import sys
 import time
@@ -14,7 +15,7 @@ import winreg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 MOVED = os.path.join(OUT, "D-Games", "Saved Games", "Frontier Developments", "Elite Dangerous")
 OTHER = os.path.join(OUT, "E-Other", "Elite Dangerous")
 TYPED = os.path.join(OUT, "F-Typed", "Elite Dangerous")

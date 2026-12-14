@@ -2,22 +2,22 @@
 the material pick (#10). Checks and blind spots: linux.md.
 
 Run from the plugin folder:  python rs_e2etest/linux_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads. Puts the arrow
 window on screen for ~2 s; registers the four default hotkeys while it runs.
 """
 
 import logging
 import os
+import e2eout
 import sys
 import threading
-import time
 import traceback
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S") + "-linux")
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
 os.makedirs(DATA)

@@ -1,7 +1,7 @@
 """E2E harness: plan rigs from a driven border, guide to each (Ctrl+Alt+R / Ctrl+Alt+P). Checks: rigtrace.md.
 
 Run from the plugin folder:  python rs_e2etest/rigtrace_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; RHINOSPOTTER_DEBUG is cleared.
 Input: rs_e2etest/data/trace-20260929-095343.csv, a real lap (91 fixes, 1 Hz).
 """
@@ -10,6 +10,7 @@ import csv
 import json
 import math
 import os
+import e2eout
 import sys
 import time
 import tkinter as tk
@@ -17,7 +18,7 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 JOURNALS = os.path.join(OUT, "journals")
 os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
 os.makedirs(JOURNALS)

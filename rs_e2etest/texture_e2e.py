@@ -1,9 +1,9 @@
 """E2E harness for the per-body ground texture pick. Checks and blind spots: texture.md.
 
 Run from the plugin folder:  python rs_e2etest/texture_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt and sheet-<family>.png. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt and sheet-<family>.png. Exit code 1 on a failure.
 
-Two children with LOCALAPPDATA set to out/<timestamp>/, holding a sqlite backup
+Two children with LOCALAPPDATA set to out/<harness>/, holding a sqlite backup
 copy of the live db, each with its own PYTHONHASHSEED. Each prints the texture
 file of every cached body; the two lists must match.
 """
@@ -11,11 +11,11 @@ file of every cached body; the two lists must match.
 import gzip
 import json
 import os
+import e2eout
 import sqlite3
 import subprocess
 import sys
 from collections import Counter
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -143,7 +143,7 @@ def child(out):
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out = e2eout.fresh(__file__)
     live = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
     copy = os.path.join(out, "RhinoSpotter", "db", "rhinospotter.db")
     os.makedirs(os.path.dirname(copy))

@@ -1,7 +1,7 @@
 # E2E: rig button choice and map/panel block (#43)
 
 Harness: `rs_e2etest/rigbutton_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, Status.json written to a run folder (`paths.journal_dir`),
+`out/<harness>/`, Status.json written to a run folder (`paths.journal_dir`),
 real `main.start`/`main.build` with the press thread, real button and key
 presses by `mouse_event` / `keybd_event` into a Tk stand-in titled like the
 game. Output: `report.txt`, `presses.csv`. No grabs.

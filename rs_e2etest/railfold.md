@@ -2,7 +2,7 @@
 
 Harness: `rs_e2etest/railfold_e2e.py`. One process, a withdrawn Tk root,
 `rs_ui.main.journal_entry` fed an FSDJump, a copy of the live db.
-Output: `rs_e2etest/out/<timestamp>/report.txt` (checks + the rail text of each state).
+Output: `rs_e2etest/out/<harness>/report.txt` (checks + the rail text of each state).
 
 Asked 2026-09-27: ground groups in the rail fold; with a material picked the
 group with the highest % of it on top; with all materials GROUND_ORDER; only the

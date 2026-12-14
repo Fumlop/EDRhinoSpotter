@@ -1,7 +1,7 @@
 # E2E: Bookmark hotkey and Location from the ship's target
 
 Harness: `rs_e2etest/markkey_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `main.start` + `main.build` panel on a withdrawn Tk
+`out/<harness>/`, the real `main.start` + `main.build` panel on a withdrawn Tk
 root, the real `_poll_landed` reading Status.json files written to a scratch
 journal folder, real `main.journal_entry` calls, the real `hotkey` callback table.
 Output: `report.txt`.

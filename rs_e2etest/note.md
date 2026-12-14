@@ -1,7 +1,7 @@
 # note_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/note_e2e.py`, screen clear, mouse and keyboard hands off ~40 s.
-LOCALAPPDATA pointed at `out/<timestamp>/`, seeded with a copy of the live db.
+LOCALAPPDATA pointed at `out/<harness>/`, seeded with a copy of the live db.
 Real RhinoData window (`scan.show`, withdrawn root) at +0+0 on Aramo AB 1 a loc 11,
 the first bookmark there picked. Clicks are `mouse_event` at the button's centre,
 typing is `keybd_event`; every click point is probed for a foreign window first

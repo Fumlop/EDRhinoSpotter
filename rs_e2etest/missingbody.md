@@ -1,7 +1,7 @@
 # missingbody_e2e.py - bookmarks on a body the body data lacks (issue 23)
 
 Run from the plugin folder: `python rs_e2etest/missingbody_e2e.py`.
-LOCALAPPDATA at `rs_e2etest/out/<timestamp>/`, db starts empty.
+LOCALAPPDATA at `rs_e2etest/out/<harness>/`, db starts empty.
 Output: `report.txt`.
 
 Rule under test: `scan._bodies()` lists every body that holds a bookmark. A

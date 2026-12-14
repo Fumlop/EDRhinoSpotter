@@ -8,7 +8,7 @@ game is open: it takes the foreground back and sits under the click-through rada
 
     python rs_e2etest/rigradar_e2e.py
 
-Writes `rs_e2etest/out/<timestamp>/report.txt`, `presses.csv` (copy) and
+Writes `rs_e2etest/out/<harness>/report.txt`, `presses.csv` (copy) and
 `radar-*.png` grabs; exit 1 on a failure. `LOCALAPPDATA` points at the run
 folder and `RHINOSPOTTER_DEBUG` is set before rs_core loads; the db starts empty.
 

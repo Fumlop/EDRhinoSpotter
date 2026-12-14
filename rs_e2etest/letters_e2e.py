@@ -2,18 +2,18 @@
 spots: letters.md.
 
 Run from the plugin folder:  python rs_e2etest/letters_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 Opens real menus and sends keys: leave the keyboard alone for ~15 s.
 """
 
 import ctypes
 import os
+import e2eout
 import sqlite3
 import subprocess
 import sys
 import threading
 import time
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -142,7 +142,7 @@ def child():
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out = e2eout.fresh(__file__)
     live = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
     copy = os.path.join(out, "RhinoSpotter", "db", "rhinospotter.db")
     os.makedirs(os.path.dirname(copy))

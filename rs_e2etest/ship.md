@@ -1,7 +1,7 @@
 # E2E: minimap in the ship over a mapped hotspot (#16)
 
 Harness: `rs_e2etest/ship_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `minimap.update` fed Status.json dicts, a
+`out/<harness>/`, the real `minimap.update` fed Status.json dicts, a
 stand-in game window as in minimap_e2e (Elite in front). Output:
 `report.txt`. No grabs: visibility is read with IsWindowVisible.
 
