@@ -4,7 +4,7 @@ Harness: `rs_e2etest/standalone_update_e2e.py`, run after `python installer/buil
 Installs the built `installer/dist/RhinoSpotter-<version>-Setup.exe` into the
 run folder, starts the installed `RhinoSpotter.exe` with `RHINOSPOTTER_VERSION=8.0.0`
 so the real `releases/latest` tag is newer, and presses Update with a real
-mouse click. Output: `rs_e2etest/out/<timestamp>/report.txt`, `install.log`,
+mouse click. Output: `rs_e2etest/out/<harness>/report.txt`, `install.log`,
 `rhinospotter.log`, button crops `update.png`, `retry.png`, `update_again.png`.
 
 Takes about 2 min; the screen must be clear (a real click, and the button is

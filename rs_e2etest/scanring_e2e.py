@@ -1,19 +1,20 @@
 """E2E harness: scanner range ring round the Rhino (#42). Checks and blind spots: scanring.md.
 
 Run from the plugin folder:  python rs_e2etest/scanring_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt and 4 PNGs. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt and 4 PNGs. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; the db starts empty.
 """
 
 import math
 import os
+import e2eout
 import sys
 import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
 os.environ["LOCALAPPDATA"] = OUT
 sys.path.insert(0, PLUGIN)

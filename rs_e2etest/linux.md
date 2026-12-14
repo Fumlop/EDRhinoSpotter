@@ -5,7 +5,7 @@ switched off in-process (`overlay.win32` -> False, no X11 grab,
 `overlay._game_rect` -> None). Drives the real `main.journal_entry`,
 `minimap.prefs`, `overlay.start` / `_tick` and the arrow's Tk drag bindings.
 Seeded from a read-only copy of the live db (real bookmarks).
-Output: `rs_e2etest/out/<timestamp>/report.txt`. No screenshot: the arrow's
+Output: `rs_e2etest/out/<harness>/report.txt`. No screenshot: the arrow's
 transparent colour shows the desktop behind it (screenshot rule).
 
 ## Ways it can fail end to end

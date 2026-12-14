@@ -1,6 +1,6 @@
 # layer_e2e.py - what it covers and what it hides
 
-`python rs_e2etest/layer_e2e.py`. LOCALAPPDATA pointed at `out/<timestamp>/`,
+`python rs_e2etest/layer_e2e.py`. LOCALAPPDATA pointed at `out/<harness>/`,
 seeded with a copy of the live db. Every saved map is replayed stamp by stamp
 through `Coverage.add`; after each stamp `Coverage.layer()` (patched in place
 around the new disc) is compared pixel by pixel with a full `_draw_layer` of

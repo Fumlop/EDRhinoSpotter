@@ -6,7 +6,7 @@ panel from `rs_ui.main.build` docked on its Bookmarks tab,
 real `rs_standalone.journal` tailing a fake Saved Games folder, real
 `main._poll_landed` reading the fake Status.json, real database under the run
 folder. Part B starts `standalone.py` and the EDMC hooks in `load.py` as child
-processes for the lock. Output: `rs_e2etest/out/<timestamp>/report.txt`.
+processes for the lock. Output: `rs_e2etest/out/<harness>/report.txt`.
 
 `LOCALAPPDATA` = `<run>/localappdata`, `USERPROFILE` = `<run>/profile`, so the
 journal folder is the default path under the run folder. Real journals are

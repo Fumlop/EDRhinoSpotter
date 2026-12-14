@@ -1,7 +1,7 @@
 # E2E: a new bookmark saved at Amount Depleted is greyed on the maps
 
 Harness: `rs_e2etest/newdepleted_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `main.start` + `main.build` panel and `scan.show`
+`out/<harness>/`, the real `main.start` + `main.build` panel and `scan.show`
 window on a withdrawn Tk root, a Status.json in a scratch journal folder
 (`paths.journal_dir` pointed there). The new bookmark goes through
 `main.make_card`, Set active through the card's own button (`invoke()`), the

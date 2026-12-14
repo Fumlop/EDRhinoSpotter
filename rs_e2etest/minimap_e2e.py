@@ -1,12 +1,13 @@
 """E2E harness for minimap placing and topmost. Checks: minimap-place-topmost.md.
 
 Run from the plugin folder:  python rs_e2etest/minimap_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt and screenshots. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt and screenshots. Exit code 1 on a failure.
 Live data is never opened: LOCALAPPDATA points at the run folder before rs_core loads.
 """
 
 import logging
 import os
+import e2eout
 import shutil
 import sys
 import time
@@ -16,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 LIVE = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter")
 LIVE_DB = os.path.join(LIVE, "db", "rhinospotter.db")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 
 os.makedirs(os.path.join(DATA, "RhinoSpotter", "db"))

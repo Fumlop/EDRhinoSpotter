@@ -1,7 +1,7 @@
 # team_e2e.py - team bookmarks in the window and Settings (8.1.0, #51, #52)
 
 `python rs_e2etest/team_e2e.py`, screen clear, mouse and keyboard hands off ~30 s.
-LOCALAPPDATA pointed at `out/<timestamp>/`, seeded with a copy of the live db.
+LOCALAPPDATA pointed at `out/<harness>/`, seeded with a copy of the live db.
 Three team bookmarks planted on Aramo AB 1 a loc 11 beside a live bookmark with coordinates:
 CMDR Mate's (server id 9101, depleted by CMDR Miner) and two of CMDR Junk deleted on the
 server (9102, 9103), 8 rigs each. Real RhinoData window (`scan.show`, withdrawn root) at +0+0;

@@ -2,7 +2,7 @@
 
 Harness: `rs_e2etest/scan_arrive_e2e.py`. One process, a withdrawn Tk root,
 `rs_ui.main.journal_entry` fed FSDJump lines, a copy of the live db.
-Output: `rs_e2etest/out/<timestamp>/report.txt`.
+Output: `rs_e2etest/out/<harness>/report.txt`.
 
 The complaint (2026-09-22): Aramo -> 43 G. Canis Minoris -> Aramo, the open
 window still showed Canis. `journal_entry` only updated the panel's landable

@@ -1,7 +1,7 @@
 # E2E: compact EDMC panel (issue #34)
 
 Harness: `rs_e2etest/compact_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `main.build` panel on a withdrawn Tk root, the real
+`out/<harness>/`, the real `main.build` panel on a withdrawn Tk root, the real
 `main.open_scan` RhinoData window, Status.json in a scratch journal folder.
 Output: `report.txt` with check results and the panel's requested heights, px.
 

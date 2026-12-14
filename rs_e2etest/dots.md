@@ -1,7 +1,7 @@
 # E2E: bookmark dots - pale dot, hollow ring once depleted
 
 Harness: `rs_e2etest/dots_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, an empty scratch db. Four bookmarks on one body written
+`out/<harness>/`, an empty scratch db. Four bookmarks on one body written
 with `spotcard.save`; two get tons through `yields.TALLY.refined` (the
 MiningRefined path), one of them is marked with `cards.set_depleted`. The
 dots are read back through `minimap._bookmarks` (minimap) and

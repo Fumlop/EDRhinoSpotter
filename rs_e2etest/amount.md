@@ -1,7 +1,7 @@
 # E2E: the panel's Amount starts at High
 
 Harness: `rs_e2etest/amount_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `main.build` panel on a withdrawn Tk root, a
+`out/<harness>/`, the real `main.build` panel on a withdrawn Tk root, a
 Status.json on the ground written to a scratch journal folder
 (`paths.journal_dir` pointed there), the real `main.make_card` press.
 Output: `report.txt`.

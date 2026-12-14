@@ -2,7 +2,7 @@
 Checks and blind spots: standalone.md.
 
 Run from the plugin folder:  python rs_e2etest/standalone_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA and USERPROFILE point at the run folder before rs_core loads; one
 real journal is read from the user's Saved Games folder and copied, filtered:
 no Shutdown, no FSSDiscoveryScan (no Spansh request). Hotkeys are four
@@ -15,6 +15,7 @@ import ctypes
 import glob
 import json
 import os
+import e2eout
 import queue
 import shutil
 import sqlite3
@@ -31,7 +32,7 @@ LIVE_ROOT = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter")
 LIVE_DB = os.path.join(LIVE_ROOT, "db", "rhinospotter.db")
 REAL_JOURNALS = os.path.join(os.environ["USERPROFILE"], "Saved Games", "Frontier Developments",
                              "Elite Dangerous")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 JOURNAL_TAIL = ("Saved Games", "Frontier Developments", "Elite Dangerous")
 
 
@@ -55,7 +56,6 @@ def live_snapshot():
             os.path.exists(os.path.join(LIVE_ROOT, "db", "instance.lock")))
 
 
-os.makedirs(OUT)
 live_before = live_snapshot()
 ENV_A, ROOT_A, JDIR_A = env_for("a")
 os.environ.update(LOCALAPPDATA=ENV_A["LOCALAPPDATA"], USERPROFILE=ENV_A["USERPROFILE"],

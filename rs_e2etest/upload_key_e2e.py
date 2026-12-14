@@ -1,7 +1,7 @@
 """E2E: upload checksums keyed by bookmark id; version 2 coordinate keys migrated. Checks: upload_key.md.
 
 Run from the plugin folder:  py -3.13 rs_e2etest/upload_key_e2e.py
-Copies the live db (sqlite backup, read only) and upload_data.json into rs_e2etest/out/<timestamp>/,
+Copies the live db (sqlite backup, read only) and upload_data.json into rs_e2etest/out/<harness>/,
 points LOCALAPPDATA there before rs_core loads. Writes report.txt there. Exit 1 on FAIL.
 """
 
@@ -11,6 +11,7 @@ import importlib.util
 import json
 import logging
 import os
+import e2eout
 import shutil
 import sqlite3
 import subprocess
@@ -21,7 +22,7 @@ import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 LIVE = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter")
 STORE = os.path.join(OUT, "RhinoSpotter")
 os.makedirs(os.path.join(STORE, "db"))

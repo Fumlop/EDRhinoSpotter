@@ -1,7 +1,7 @@
 """E2E harness: RhinoData marks and picks the bookmark the ship is at.
 
 Run from the plugin folder:  python rs_e2etest/here_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA and the journal folder are the run folder; Status.json is written
 by the harness. The window is drawn off-screen (-4000, -4000).
 
@@ -35,14 +35,13 @@ Ways it can fail end to end:
 import json
 import math
 import os
+import e2eout
 import sys
-import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
-os.makedirs(OUT, exist_ok=True)
+OUT = e2eout.fresh(__file__)
 os.environ["LOCALAPPDATA"] = OUT
 sys.path.insert(0, PLUGIN)
 

@@ -1,7 +1,7 @@
 """E2E harness: team bookmarks in the RhinoData window and Settings (8.1.0, #51, #52). Checks and blind spots: team.md.
 
 Run from the plugin folder, screen clear, hands off ~30 s:  python rs_e2etest/team_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt and card.png. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt and card.png. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; the live db is copied in with
 sqlite3's backup API, read only. Real clicks (mouse_event) into the real window; Windows
 message boxes answered with a real click on their button. Tk runs on the main thread, this driver on another.
@@ -9,6 +9,7 @@ message boxes answered with a real click on their button. Tk runs on the main th
 
 import ctypes
 import os
+import e2eout
 import sqlite3
 import sys
 import threading
@@ -21,7 +22,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 SYSTEM, BODY, LOC = "Aramo", "Aramo AB 1 a", 11
 

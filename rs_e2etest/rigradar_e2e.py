@@ -1,7 +1,7 @@
 """E2E harness: mouse press tracker and rig radar. Checks and blind spots: rigradar.md.
 
 Run from the plugin folder:  python rs_e2etest/rigradar_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt, presses.csv, radar-*.png. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt, presses.csv, radar-*.png. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; the db starts empty.
 """
 
@@ -11,6 +11,7 @@ import glob
 import json
 import math
 import os
+import e2eout
 import shutil
 import sys
 import threading
@@ -21,7 +22,7 @@ from ctypes import wintypes
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 LIVE_TRACE = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "trace")
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 JOURNALS = os.path.join(OUT, "journals")
 os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
 os.makedirs(JOURNALS)

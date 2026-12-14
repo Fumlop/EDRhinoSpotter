@@ -1,7 +1,7 @@
 # E2E: the panel above the RhinoData bookmark list (plugin)
 
 Harness: `rs_e2etest/scanpanel_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `main.build` panel on a withdrawn Tk root, the real
+`out/<harness>/`, the real `main.build` panel on a withdrawn Tk root, the real
 `main.open_scan` RhinoData window, a Status.json in the SRV on a body written to
 a scratch journal folder, the real `main.make_card` press. Output: `report.txt`
 with the widget tree of the copy.

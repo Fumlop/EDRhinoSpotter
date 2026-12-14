@@ -3,7 +3,7 @@
 Harness: `rs_e2etest/update_e2e.py`. Replaces `rs_tests/test_update.py`.
 Runs the real `rs_core.update` against the real GitHub release page and the
 real codeload zips of `Fumlop/EDRhinoSpotter`, and installs over a scratch
-copy of the plugin. Output: `rs_e2etest/out/<timestamp>/report.txt`.
+copy of the plugin. Output: `rs_e2etest/out/<harness>/report.txt`.
 
 ## Isolation: what the harness replaces, and what that hides
 

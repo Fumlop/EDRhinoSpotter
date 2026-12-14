@@ -1,6 +1,6 @@
 # diamond_e2e.py - what it covers and what it hides
 
-`python rs_e2etest/diamond_e2e.py`. LOCALAPPDATA at `out/<timestamp>/`, a
+`python rs_e2etest/diamond_e2e.py`. LOCALAPPDATA at `out/<harness>/`, a
 sqlite backup copy of the live db. `scan._location_map` called for real on
 the location with the most bookmarks, into a withdrawn Tk frame.
 

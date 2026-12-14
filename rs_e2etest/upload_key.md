@@ -1,6 +1,6 @@
 # E2E: upload checksums keyed by bookmark id
 
-Harness: `rs_e2etest/upload_key_e2e.py`. Output: `rs_e2etest/out/<timestamp>/report.txt`.
+Harness: `rs_e2etest/upload_key_e2e.py`. Output: `rs_e2etest/out/<harness>/report.txt`.
 
 ## Bug
 

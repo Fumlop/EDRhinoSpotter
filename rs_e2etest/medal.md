@@ -1,6 +1,6 @@
 # medal_e2e.py - what it covers and what it hides
 
-`python rs_e2etest/medal_e2e.py`. LOCALAPPDATA pointed at `out/<timestamp>/`,
+`python rs_e2etest/medal_e2e.py`. LOCALAPPDATA pointed at `out/<harness>/`,
 seeded with a copy of the live db. Real RhinoData window (`scan.show`, withdrawn
 root), system Aramo. Through the Edit dialog's save (`scan._save_edit`):
 Aramo A 1 six bookmarks to 6, 7, 2, 4, 5, 7, the first 7 marked depleted

@@ -1,7 +1,7 @@
 """E2E harness: Location and Rigs readable under EDMC's dark theme (issue #28). Checks: darkfields.md.
 
 Run from the plugin folder:  python rs_e2etest/darkfields_e2e.py
-Writes rs_e2etest/out/<timestamp>-darkfields/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>-darkfields/report.txt. Exit code 1 on a failure.
 
 Each case is a child process: LOCALAPPDATA in the run folder, a stub `config`,
 and a stub `theme` whose register/_update_widget are EDMC 6.x theme.py's
@@ -10,9 +10,9 @@ and a stub `theme` whose register/_update_widget are EDMC 6.x theme.py's
 
 import json
 import os
+import e2eout
 import subprocess
 import sys
-from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -178,8 +178,7 @@ def luminance(rgb):
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S") + "-darkfields")
-    os.makedirs(out)
+    out = e2eout.fresh(__file__)
     lines, failed = [], 0
 
     def check(name, ok, detail=""):

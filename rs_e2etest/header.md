@@ -1,7 +1,7 @@
 # header_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/header_e2e.py`. One child process, LOCALAPPDATA at
-`out/<timestamp>/` (empty db), `load.plugin_start3` + `main.build` on a
+`out/<harness>/` (empty db), `load.plugin_start3` + `main.build` on a
 withdrawn Tk root, bookmarks written with `spotcard.save`, `scan.show` with the
 real `mining_sheet.json` (`main._sheet`), window at -4000,-4000. The location
 line is read back from the Tk labels: the "N deposits  ·  ..." label in the

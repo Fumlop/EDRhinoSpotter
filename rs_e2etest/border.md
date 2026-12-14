@@ -1,6 +1,6 @@
 # border_e2e.py - what it covers and what it hides
 
-`python rs_e2etest/border_e2e.py`. One child, LOCALAPPDATA at `out/<timestamp>/`
+`python rs_e2etest/border_e2e.py`. One child, LOCALAPPDATA at `out/<harness>/`
 (empty db), the real `rs_ui.minimap` fed Status readings through
 `minimap.update`, the hotkeys called as `hotkey` does (`center_here`,
 `border_here`) with `_here` set to the fix.

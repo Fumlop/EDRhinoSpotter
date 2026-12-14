@@ -1,7 +1,7 @@
 # guide_e2e.py - what it covers and what it hides
 
 `python rs_e2etest/guide_e2e.py`. One process, LOCALAPPDATA and the journal
-folder at `out/<timestamp>/`, Status.json written by the harness, the real
+folder at `out/<harness>/`, Status.json written by the harness, the real
 `rs_ui.overlay` started from the real RhinoData card (`scan._toggle_guide`),
 ticks pumped through Tk. `overlay.HERE_MS` and `POLL_MS` shortened.
 

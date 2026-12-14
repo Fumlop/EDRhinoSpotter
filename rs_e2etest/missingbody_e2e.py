@@ -1,17 +1,18 @@
 """E2E harness: bookmarks on a body the register lacks (issue 23). Checks and blind spots: missingbody.md.
 
 Run from the plugin folder:  python rs_e2etest/missingbody_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 """
 
 import os
+import e2eout
 import sys
 import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 JOURNALS = os.path.join(OUT, "journals")
 os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
 os.makedirs(JOURNALS)

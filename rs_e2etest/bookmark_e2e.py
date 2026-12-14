@@ -2,12 +2,13 @@
 spots: bookmark.md.
 
 Run from the plugin folder:  python rs_e2etest/bookmark_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 """
 
 import json
 import math
 import os
+import e2eout
 import subprocess
 import sys
 from datetime import datetime
@@ -122,8 +123,7 @@ def child():
 
 
 def main():
-    out = os.path.join(HERE, "out", datetime.now().strftime("%Y%m%d-%H%M%S"))
-    os.makedirs(out)
+    out = e2eout.fresh(__file__)
     env = dict(os.environ, LOCALAPPDATA=out, PYTHONIOENCODING="utf-8")
     run = subprocess.run([sys.executable, os.path.abspath(__file__), "--child"], cwd=PLUGIN,
                          env=env, capture_output=True, text=True, encoding="utf-8")

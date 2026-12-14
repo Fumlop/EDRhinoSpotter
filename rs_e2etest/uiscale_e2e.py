@@ -2,12 +2,13 @@
 
 Run from the plugin folder:  python rs_e2etest/uiscale_e2e.py
 One child process per case (the px constants are read at import). Writes
-rs_e2etest/out/<timestamp>/report.txt and case-*.json. Exit code 1 on a failure.
+rs_e2etest/out/<harness>/report.txt and case-*.json. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder; the live db is copied in with sqlite3's backup API, read only.
 """
 
 import json
 import os
+import e2eout
 import sqlite3
 import subprocess
 import sys
@@ -135,7 +136,7 @@ def child(out, applied, seen):
 
 
 def parent():
-    out = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+    out = e2eout.fresh(__file__)
     live = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
     got = {}
     for name, applied, seen in CASES:

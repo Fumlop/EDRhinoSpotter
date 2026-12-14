@@ -1,7 +1,7 @@
 """E2E harness for the yield tally. Checks and blind spots: yield.md.
 
 Run from the plugin folder:  python rs_e2etest/yield_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt and one folder per scenario.
+Writes rs_e2etest/out/<harness>/report.txt and one folder per scenario.
 Exit code 1 on a failure.
 
 The child runs the real load.journal_entry over the real MiningRefined lines of
@@ -13,6 +13,7 @@ live database is never opened.
 
 import json
 import os
+import e2eout
 import shutil
 import subprocess
 import sys
@@ -438,9 +439,7 @@ def _refined_lines(path):
 
 
 def main():
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = os.path.join(HERE, "out", stamp)
-    os.makedirs(out, exist_ok=True)
+    out = e2eout.fresh(__file__)
 
     source = _find_journal()
     if source is None:

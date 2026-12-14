@@ -1,7 +1,7 @@
 # E2E: still depleted vs depleted again (issue 21)
 
 Harness: `rs_e2etest/recheck_e2e.py`. One process, LOCALAPPDATA at
-`out/<timestamp>/`, the real `main.start` + `main.build` panel and the real
+`out/<harness>/`, the real `main.start` + `main.build` panel and the real
 `scan.show` window on a withdrawn Tk root, a Status.json written to a scratch
 journal folder (`paths.journal_dir` pointed there). Presses go through the
 card's own "Mark depleted" button (`invoke()`), tons through

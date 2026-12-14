@@ -3,11 +3,12 @@ Checks and blind spots: x11.md.
 
 Linux only, with an X server and xdotool:
     xvfb-run -a python rs_e2etest/x11_e2e.py
-Writes rs_e2etest/out/<timestamp>-x11/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>-x11/report.txt. Exit code 1 on a failure.
 """
 
 import logging
 import os
+import e2eout
 import subprocess
 import sys
 import textwrap
@@ -16,8 +17,7 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S") + "-x11")
-os.makedirs(OUT)
+OUT = e2eout.fresh(__file__)
 sys.path.insert(0, PLUGIN)
 
 import tkinter as tk                                     # noqa: E402

@@ -1,13 +1,14 @@
 """E2E harness: one RhinoSpotter per data folder, plugin side. Checks and blind spots: lock.md.
 
 Run from the plugin folder:  python rs_e2etest/lock_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 Every child runs with LOCALAPPDATA at the run folder; the live data is not opened.
 """
 
 import glob
 import json
 import os
+import e2eout
 import subprocess
 import sys
 import time
@@ -15,7 +16,7 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 DATA = os.path.join(OUT, "localappdata")
 LOCK = os.path.join(DATA, "RhinoSpotter", "db", "instance.lock")
 os.makedirs(DATA)

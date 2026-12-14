@@ -1,7 +1,7 @@
 """E2E harness: bookmark upload (PR #29). Checks and blind spots: upload.md.
 
 Run from the plugin folder:  python rs_e2etest/upload_e2e.py
-Writes rs_e2etest/out/<timestamp>/report.txt. Exit code 1 on a failure.
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 LOCALAPPDATA points at the run folder before rs_core loads; db copied from the live one.
 """
 
@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import os
+import e2eout
 import shutil
 import socket
 import subprocess
@@ -22,7 +23,7 @@ import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "out", time.strftime("%Y%m%d-%H%M%S"))
+OUT = e2eout.fresh(__file__)
 LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
 os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
 shutil.copy(LIVE_DB, os.path.join(OUT, "RhinoSpotter", "db", "rhinospotter.db"))

@@ -4,7 +4,7 @@ Harness: `rs_e2etest/installer_e2e.py`, run after `python installer/build.py`.
 Installs the built `installer/dist/RhinoSpotter-<version>-Setup.exe` silently
 into the run folder, starts the installed `RhinoSpotter.exe` against a test
 data folder and a fake journal folder, checks it, stops it, uninstalls it.
-Output: `rs_e2etest/out/<timestamp>/report.txt`, `install.log`, a screenshot.
+Output: `rs_e2etest/out/<harness>/report.txt`, `install.log`, a screenshot.
 
 ## What the harness replaces, and what that hides
 

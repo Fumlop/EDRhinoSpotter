@@ -1,6 +1,6 @@
 # texture_e2e.py - what it covers and what it hides
 
-`python rs_e2etest/texture_e2e.py`. LOCALAPPDATA pointed at `out/<timestamp>/`,
+`python rs_e2etest/texture_e2e.py`. LOCALAPPDATA pointed at `out/<harness>/`,
 seeded with a copy of the live db. Two child processes, PYTHONHASHSEED 1 and 2.
 Writes `report.txt` and `sheet-<family>.png` (the 6 files of each family, 240 px).
 
