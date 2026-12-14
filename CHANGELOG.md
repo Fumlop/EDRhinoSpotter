@@ -1,5 +1,16 @@
 # Changelog
 
+## 8.2.1
+
+**Fixed**
+
+- Team download: a deposit without `planet_radius` is matched within 100 m through the radius of a bookmark on the same body (8.2.0: only the same lat/lon to 4 decimals, so a teammate's upload from a bookmark without radius became a second bookmark). A missing `planet_radius` on a bookmark is filled from the download.
+- Bookmarks deleted on the team server (shown dimmed) get no tons: a ton refined there counts on the nearest other bookmark of the material, or none. The Bookmark press on that spot updates the nearest other bookmark within 100 m, or makes a new one; the dimmed one stays as it is until Settings > Remove bookmarks deleted on server.
+
+**Tests**
+
+- `rs_e2etest/radius_flagged_e2e.py` 15/15 (premise `radius_flagged.md`); on 8.2.0 8 of them fail.
+
 ## 8.2.0
 
 **Added**

@@ -94,8 +94,9 @@ answer's `"deposits"` hold `system`, `system_address`, `body`, `material`, `loca
 `depleted_by` and, because 8.1.0 asks with `"features": ["deleted"]`, deleted deposits with
 `"deleted": true`; from team server 1.5.0 also `body_id`. Unknown deposit: new bookmark, `team` true, commander = `spotted_by`
 (`@Team` when missing or over 64 characters), `server_id` = `id`. Known one (same body + material within
-100 m): depleted set; cleared when `mined_again_at` is newer than the local mark; amount taken unless depleted, rigs =
-max; `server_id`, `depleted_by` taken; a missing `system_address` or `body_id` (8.1.2) filled; `terrain` replaced on team bookmarks only. A deposit that fails the share-code checks (material, ranges) is skipped
+100 m; a deposit without `planet_radius` is measured with the radius of a bookmark on that body
+(8.2.1), with none the same lat/lon to 4 decimals): depleted set; cleared when `mined_again_at` is newer than the local mark; amount taken unless depleted, rigs =
+max; `server_id`, `depleted_by` taken; a missing `system_address` or `body_id` (8.1.2) or `planet_radius` (8.2.1) filled; `terrain` replaced on team bookmarks only. A deposit that fails the share-code checks (material, ranges) is skipped
 and counted in the log. Downloaded bookmarks are not uploaded back until
 a Depleted mark on them changes here.
 
