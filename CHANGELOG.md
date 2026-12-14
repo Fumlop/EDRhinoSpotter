@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.2.0
+
+**Added**
+
+- Standalone: the installed exe checks for a release at start; Bookmark turns into Update. Update downloads `Standalone_RhinoSpotter-X.Y.Z-Setup.exe` from the release to `%TEMP%`, runs it `/SILENT /restart=1` and closes; Setup installs and starts RhinoSpotter again (`RhinoSpotter.iss` `RestartAfterUpdate`). A failed download leaves the app running with Retry update. From source (`python standalone.py`): no check.
+
+**Fixed**
+
+- Upload: one bookmark uploaded every 30 min with nothing changed. Checksums were keyed by system, body, latitude, longitude; two bookmarks at one spot (different material) shared the key and one checksum. Now keyed by bookmark id (`upload_data.json` version 3); version 1-2 checksums are moved to the id where they match, so only the bookmark that never matched is sent once. `download_rev` kept.
+
+**Tests**
+
+- `rs_e2etest/upload_key_e2e.py` 13/13 on a copy of the live db: 8.1.2's `upload.py` sends one bookmark in each of 3 rounds (#386, #817, #386); 8.2.0 sends #386 once, then nothing; Reload team bookmarks with uploads off keeps the version 2 file.
+- `rs_e2etest/upload_e2e.py` check 20 changes an own bookmark (the newest row was a team one; rigs is not in the team checksum, it passed only through the bug); checks 5 and 25 pass again. `upload_body_id_e2e.py` check 1 starts from empty checksums.
+- `rs_e2etest/standalone_update_e2e.py`: written, not run yet.
+
 ## 8.1.2
 
 **Added**
