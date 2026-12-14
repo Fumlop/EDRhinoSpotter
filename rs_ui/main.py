@@ -101,6 +101,7 @@ NO_MATERIAL = "select material"
 ALL_MATERIALS = "All"
 
 _card_button = None      # Bookmark, until there is an update to install
+_exit_for_setup = None   # standalone exe: closes the app after Update started Setup.exe; None in EDMC
 _target = None           # (BodyName, index): the last mining location Status.json had as Destination
 # Status.json Altitude under which a targeted location fills Loc, m: the 2 km radar range.
 PREFILL_M = 2000
@@ -180,11 +181,14 @@ def refused():
     return f"RhinoSpotter off: {_refused} is running on the same data. Close it and restart."
 
 
-def build(parent, updates=True, docked=False):
-    """The panel. `updates`: look for a release once, at start; standalone.py passes False.
-    `docked`: standalone.py, the panel inside RhinoData: no version, count or RhinoData button."""
+def build(parent, updates=True, docked=False, exit_for_setup=None):
+    """The panel. `updates`: look for a release once, at start; standalone.py passes it for the exe only.
+    `docked`: standalone.py, the panel inside RhinoData: no version, count or RhinoData button.
+    `exit_for_setup`: standalone exe; Update runs the release's Setup.exe (update.run_setup_async),
+    then calls this to close the app."""
     global _frame, _status, _upload_bar, _scan_count, _card_button, _landed_after, _hidden, _rhino, _hint_label, _toggle
-    global _loc, _rigs, _material, _density, _amount, _search, _menu, _filter, _fields
+    global _loc, _rigs, _material, _density, _amount, _search, _menu, _filter, _fields, _exit_for_setup
+    _exit_for_setup = exit_for_setup
 
     if _refused is not None:
         frame = tk.Frame(parent)
@@ -1134,7 +1138,10 @@ def _install_update():
         return
     _mirror("card", _card_button, text="Updating...", state="disabled")
     _set_status(f"downloading from {update.RELEASES_PAGE}")
-    update.install_async(_on_update_installed)
+    if _exit_for_setup:
+        update.run_setup_async(_on_update_installed)
+    else:
+        update.install_async(_on_update_installed)
 
 
 def _on_update_installed(ok, message):
@@ -1144,6 +1151,9 @@ def _on_update_installed(ok, message):
 
 def _report_update(ok, message):
     _set_status(message)
+    if ok and _exit_for_setup:
+        _exit_for_setup()       # Setup.exe replaces the running exe's files
+        return
     if not _card_button:
         return
     if ok:

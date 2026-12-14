@@ -57,6 +57,9 @@ turning it on sends all of them. After the update to 8.0.0 every bookmark is sen
 longitude, rigs, density, amount, depleted, depleted_at, mined_again_at, marked_at, terrain, body_id, kept in
 `%LOCALAPPDATA%\RhinoSpotter\upload_data.json` (Linux:
 `$XDG_DATA_HOME/RhinoSpotter`). Delete that file to send everything again.
+One checksum per bookmark id (file version 3, 8.2.0; before: per system, body, latitude,
+longitude, which two materials at one spot shared). A downgrade below 8.2.0 sends every
+bookmark once more and downloads every team deposit again.
 A team bookmark (one the download made, `team` true) counts only amount, depleted,
 depleted_at and mined_again_at: a Depleted mark set on it goes up, an edit of rigs,
 density, terrain or note does not (the server takes those from the spotter only).

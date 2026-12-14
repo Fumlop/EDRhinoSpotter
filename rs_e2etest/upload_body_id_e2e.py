@@ -53,6 +53,7 @@ upload.config = types.SimpleNamespace(get_str=lambda key, default='': values.get
                                       get_bool=lambda key, default=False: default)
 
 core = upload.UploadCore()
+core._uploaded_bookmarks_checksums, core._legacy_checksums = {}, {}    # every bookmark new, whatever the scratch file holds
 batch = core._get_new_bookmarks()[:3]
 core._send_to_server(batch)
 server.shutdown()

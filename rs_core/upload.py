@@ -24,7 +24,9 @@ except ImportError:         # running outside EDMC
 
 
 UPLOAD_DATA_FILEPATH = pathlib.Path(database.ROOT, 'upload_data.json')
-UPLOAD_DATA_VERSION = 2         # 2 (8.1.0): download_rev from 1 read as 0, once: every deposit again with id, terrain, depleted_by
+# 2 (8.1.0): download_rev from 1 read as 0, once: every deposit again with id, terrain, depleted_by
+# 3 (8.2.0): checksums keyed by bookmark id; version 1-2 coordinate keys moved where the checksum matches
+UPLOAD_DATA_VERSION = 3
 
 NEW_BOOKMARKS_CHECK_INTERVAL        = 60 * 30   # s between checks
 UPLOAD_RETRY_WAIT                   = 5         # s between attempts
@@ -109,6 +111,7 @@ class UploadCore():
     def _load_upload_data(self) -> None:
         """Checksums and upload token from UPLOAD_DATA_FILEPATH; {} and None on any read error."""
         self._uploaded_bookmarks_checksums = {}
+        self._legacy_checksums = {}         # version 1-2 file: coordinate keys, until _get_new_bookmarks
         self._owner_id = self._upload_token = self._download_rev = None
         if not UPLOAD_DATA_FILEPATH.exists():
             return
@@ -121,19 +124,25 @@ class UploadCore():
         except (OSError, ValueError, AttributeError) as exc:
             logger.error(f'Upload: upload_data.json unreadable, starting empty: {exc!r}')
             return
-        self._uploaded_bookmarks_checksums = checksums
+        version = data.get('version') if isinstance(data.get('version'), int) else 1
+        if version >= 3:
+            self._uploaded_bookmarks_checksums = checksums
+        else:
+            self._legacy_checksums = checksums
         self._owner_id = data.get('owner')
         token = data.get('upload_token')
         if isinstance(token, dict) and all(isinstance(token.get(k), str) for k in ('token', 'expires')):
             self._upload_token = token
         if isinstance(data.get('download_rev'), int):
-            self._download_rev = data['download_rev'] if data.get('version') == UPLOAD_DATA_VERSION else 0
+            self._download_rev = data['download_rev'] if version >= 2 else 0
 
     def _save_upload_data(self) -> None:
-        """Checksums to UPLOAD_DATA_FILEPATH."""
+        """Checksums to UPLOAD_DATA_FILEPATH; version 2 with the coordinate keys while not migrated."""
+        legacy = bool(self._legacy_checksums)     # reload_team, worker stopped: saves before a migration
         data = {
-            'version': UPLOAD_DATA_VERSION,
-            'uploaded_bookmark_checksums': self._uploaded_bookmarks_checksums,
+            'version': 2 if legacy else UPLOAD_DATA_VERSION,
+            'uploaded_bookmark_checksums': (self._legacy_checksums if legacy
+                                            else self._uploaded_bookmarks_checksums),
             'owner': self._owner_id,
             'upload_token': self._upload_token,
             'download_rev': self._download_rev,
@@ -149,18 +158,41 @@ class UploadCore():
         return md5.hexdigest()
 
     def _get_bookmark_dict_key(self, bookmark) -> str:
-        """Checksum key: system, body, lat, lon."""
+        """Checksum key: the bookmarks.id row id, as a string (JSON object key)."""
+        return str(bookmark['id'])
+
+    @staticmethod
+    def _legacy_key(bookmark) -> str:
+        """Version 1-2 checksum key: system, body, lat, lon. Two materials at one spot share it."""
         system, body = bookmark['system'] or '', bookmark['body'] or ''
         body_name = body[len(system)+1:] if system and body.startswith(system) else body
         return f"{system}, {body_name} ({bookmark['latitude']}, {bookmark['longitude']})"
 
     def _get_new_bookmarks(self) -> list:
-        """rs_api.bookmarks() not uploaded yet, or changed since their last upload."""
-        bookmarks = []
-        for bookmark in rs_api.bookmarks():
+        """rs_api.bookmarks() not uploaded yet, or changed since their last upload.
+
+        After a version 1-2 file: a legacy checksum equal to the bookmark's moves to its id;
+        of two bookmarks on one legacy key, the one that does not match is sent once.
+        """
+        bookmarks, adopted = [], 0
+        marks = rs_api.bookmarks()
+        for bookmark in marks:
             key = self._get_bookmark_dict_key(bookmark)
-            if self._uploaded_bookmarks_checksums.get(key) != self._get_bookmark_checksum(bookmark):
+            checksum = self._get_bookmark_checksum(bookmark)
+            if (key not in self._uploaded_bookmarks_checksums
+                    and self._legacy_checksums.get(self._legacy_key(bookmark)) == checksum):
+                self._uploaded_bookmarks_checksums[key] = checksum
+                adopted += 1
+            if self._uploaded_bookmarks_checksums.get(key) != checksum:
                 bookmarks.append(bookmark)
+        if marks:                                 # [] on a db read error: keep everything for the next check
+            for key in self._uploaded_bookmarks_checksums.keys() - {self._get_bookmark_dict_key(b) for b in marks}:
+                del self._uploaded_bookmarks_checksums[key]     # deleted bookmark; saved with the next POST
+        if self._legacy_checksums and marks:
+            logger.info(f'Upload: {adopted} checksums moved to bookmark ids, '
+                        f'{len(self._legacy_checksums)} coordinate keys dropped')
+            self._legacy_checksums = {}
+            self._save_upload_data()
         return bookmarks
 
     @staticmethod

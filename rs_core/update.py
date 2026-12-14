@@ -15,6 +15,7 @@ import io
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import threading
 import urllib.request
@@ -27,7 +28,7 @@ try:
 except ImportError:         # a bare interpreter without it
     requests = None
 
-VERSION = "8.1.2"
+VERSION = "8.2.0"
 
 # For testing the update path without publishing a throwaway release: set
 # RHINOSPOTTER_VERSION to something older and the running plugin will see the
@@ -44,6 +45,14 @@ RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
 CODELOAD_ZIP = f"https://codeload.github.com/{REPO}/legacy.zip/refs/tags/{{tag}}"
 TIMEOUT = 10
 DOWNLOAD_TIMEOUT = 60
+
+# Standalone: the release asset edmc.md step 5 uploads. RHINOSPOTTER_SETUP_URL
+# replaces the whole URL (rs_e2etest/standalone_update_e2e.py serves a local build).
+SETUP_ASSET = "Standalone_RhinoSpotter-{version}-Setup.exe"
+SETUP_URL = f"https://github.com/{REPO}/releases/download/{{tag}}/{SETUP_ASSET}"
+# Inno Setup: progress window only, no questions; /restart=1 is
+# RhinoSpotter.iss RestartAfterUpdate, which starts RhinoSpotter.exe after the install.
+SETUP_ARGS = ("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/restart=1")
 
 # A GitHub zipball wraps everything in one folder named <owner>-<repo>-<sha>.
 ZIP_PREFIX = REPO.replace("/", "-") + "-"
@@ -253,6 +262,47 @@ def install_async(callback, plugin_dir=None):
             return
         ok = install(payload, target)
         callback(ok, f"{tag} installed, restart EDMC" if ok else "install failed, see the log")
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return thread
+
+
+def run_setup_async(callback):
+    """Download the latest release's standalone Setup.exe to %TEMP% and start it, off the UI thread.
+
+    `callback(ok, message)` lands on a worker thread. ok: Setup is running and
+    the caller has to exit, so Setup can replace RhinoSpotter.exe and _internal.
+    """
+    def run():
+        tag = fetch_latest()
+        if not tag:
+            callback(False, "no answer from GitHub")
+            return
+        version = tag.lstrip("v")
+        url = os.environ.get("RHINOSPOTTER_SETUP_URL") or SETUP_URL.format(tag=tag, version=version)
+        payload = download(url)
+        if not payload:
+            callback(False, "download failed")
+            return
+        if not payload.startswith(b"MZ"):
+            logger.error(f"update: {url} is not an exe ({len(payload)} bytes)")
+            callback(False, "download failed")
+            return
+        path = os.path.join(tempfile.gettempdir(), SETUP_ASSET.format(version=version))
+        try:
+            with open(path, "wb") as handle:
+                handle.write(payload)
+            # PyInstaller's _PYI*/_MEI* variables would reach the restarted exe through Setup.
+            env = {key: value for key, value in os.environ.items()
+                   if not key.upper().startswith(("_PYI", "_MEI"))}
+            subprocess.Popen([path, *SETUP_ARGS], env=env, close_fds=True)
+        except OSError as err:
+            logger.error(f"update: could not start Setup: {err}")
+            callback(False, "Setup did not start - press Retry update")
+            return
+        logger.info(f"update: Setup for {tag} started, {len(payload)} bytes")
+        callback(True, f"installing {tag}, RhinoSpotter restarts")
 
     thread = threading.Thread(target=run, daemon=True)
     thread.start()

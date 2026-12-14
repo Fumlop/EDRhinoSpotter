@@ -16,7 +16,9 @@ Status.json in `Saved Games\Frontier Developments\Elite Dangerous` (wherever
 Windows has Saved Games); another folder is picked in Settings, Journal folder.
 
 Same data as the plugin; the two never run together (`rs_core/instance.py`).
-No update check: install the next Setup.exe over it, or pull the branch.
+The installed exe checks `releases/latest` at start; Bookmark turns into Update,
+which downloads `Standalone_RhinoSpotter-X.Y.Z-Setup.exe`, runs it `/SILENT /restart=1`
+and closes; Setup starts it again. From source: no check, pull the branch.
 Uninstalling leaves the data.
 
 | What | Where |
@@ -56,7 +58,8 @@ installer/           Setup.exe: build.py (PyInstaller + Inno Setup), RhinoSpotte
   with a Settings button (a Toplevel with the Journal folder row and
   `main.prefs`; OK is `main.prefs_changed`, a new folder restarts the tail via
   `paths.forget`). Redraws the window when `len(register)`, `register.system`
-  or `database.revision()` move (1 s). No update check.
+  or `database.revision()` move (1 s). Frozen exe only (`sys.frozen`): update check,
+  `main.build(exit_for_setup=App.close)` -> `update.run_setup_async`.
 - **rs_standalone/config.py** - EDMC's `config` interface
   (get_str/get_bool/get_int/get_list/set/delete) over `standalone.json`,
   rewritten through `atomic` on every change. Also `journaldir`, read by `paths`.
@@ -75,6 +78,9 @@ installer/           Setup.exe: build.py (PyInstaller + Inno Setup), RhinoSpotte
 
 ## Changes (not yet in a release)
 
+- In-app update for the installed exe: Update downloads the release's Setup.exe, runs it
+  silently, closes, and Setup restarts it (`RhinoSpotter.iss` `RestartAfterUpdate`).
+  E2E `rs_e2etest/standalone_update_e2e.py` written, not run yet.
 - Settings: Journal folder (Browse..., Default); the tail moves to it on OK, no restart.
 - Fixed: crashed at start on 5.8.0+, its config had no get_list/delete.
 - Journal feed keeps only what the plugin reads (cmdr, system, body ids).
