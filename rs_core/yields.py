@@ -52,14 +52,15 @@ def nearest(records, body, lat, lon, radius, material=None, within=ATTRIBUTE_M):
     """(record, metres) for the bookmark a ton belongs to, or None.
 
     On `body`, within `within` metres, nearest first. With `material`, only
-    bookmarks whose `commodity` is that material.
+    bookmarks whose `commodity` is that material. Team bookmarks flagged
+    `deleted_on_server` are skipped: no tons, no live spot.
     """
     if not radius or lat is None or lon is None:
         return None
     wanted = (material or "").lower()
     best = None
     for record in records:
-        if not cards.same_body(record, body):
+        if record.get("deleted_on_server") or not cards.same_body(record, body):
             continue
         if record.get("latitude") is None or record.get("longitude") is None:
             continue

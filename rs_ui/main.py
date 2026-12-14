@@ -1064,7 +1064,9 @@ def _render_card(spot, token):
     the reason it is not."""
     try:
         # Any material: a mark on a bookmarked spot corrects that bookmark.
-        old = cards.nearby(spot, any_material=True)
+        # Not one flagged deleted_on_server: those take no update.
+        live = [r for r in cards.for_system(spot.get("system")) if not r.get("deleted_on_server")]
+        old = cards.nearby(spot, any_material=True, records=live)
         if old is None:
             # depleted_at: the card's depleted date and the regen countdown (yields.regrow).
             if spot.get("amount") == "Depleted":

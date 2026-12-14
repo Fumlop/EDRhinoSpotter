@@ -81,9 +81,15 @@ def _now():
 
 def _match(spot, records):
     """The bookmark in `records` (one system) of this deposit, or None: cards.nearby (same body +
-    material within cards.SAME_SPOT_M), or without a radius the same lat/lon to MATCH_DECIMALS."""
-    if spot.get("planet_radius"):
-        return cards.nearby(spot, records=records)
+    material within cards.SAME_SPOT_M), radius the deposit's, else a bookmark's on the same body;
+    with neither, the same lat/lon to MATCH_DECIMALS."""
+    radius = spot.get("planet_radius") or next(
+        (record["planet_radius"] for record in records if record.get("planet_radius")
+         and cards.same_body(record, spot["planet_name"], spot.get("system_address"),
+                             spot.get("body_id"))),
+        None)
+    if radius:
+        return cards.nearby({**spot, "planet_radius": radius}, records=records)
     for record in records:
         if (record.get("planet_name") == spot["planet_name"]
                 and (record.get("commodity") or "").lower() == spot["commodity"].lower()
@@ -98,7 +104,8 @@ def apply(deposits, db=None):
     """Write server deposits into the bookmarks. Returns (set of ids written, new count, skipped count).
 
     Unknown deposit: new bookmark, `team` true, `commander` = its `spotted_by`. Known one: depleted is set; cleared
-    only when the server sends `mined_again_at` newer than the local mark, amount taken from the server unless depleted, rigs = max(local, server), a missing system_address or body_id filled;
+    only when the server sends `mined_again_at` newer than the local mark, amount taken from the server unless
+    depleted, rigs = max(local, server), a missing system_address, body_id or planet_radius filled;
     `server_id`, `depleted_by` and `deleted_on_server` taken; `terrain` replaced on team bookmarks only.
     A deposit with `deleted` true makes no new bookmark; one whose `id` is on the hide list is skipped.
     One connection and commit for the call; each system's bookmarks read once.
@@ -172,7 +179,7 @@ def _write(conn, deposit, spot, records):
         changed["amount"] = spot["amount"]
     if spot.get("rigs") is not None and spot["rigs"] > (record.get("rigs") or 0):
         changed["rigs"] = spot["rigs"]
-    for key in ("system_address", "body_id"):
+    for key in ("system_address", "body_id", "planet_radius"):
         if spot.get(key) is not None and record.get(key) is None:
             changed[key] = spot[key]
     if server_id is not None and record.get("server_id") != server_id:
