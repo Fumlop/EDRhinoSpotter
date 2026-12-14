@@ -9,7 +9,10 @@ EDMC > File > Settings > RhinoSpotter, under the separator:
 
 1. Tick **Upload bookmarks to a team server** (checked every 30 min). A notice
    lists what is sent.
-2. **Server URL (https required)**: the address the server's admin gave you.
+2. **Server URL (https required)**: the address the server's admin gave you, in full.
+   For the [team server](https://github.com/Fumlop/EDRhinoSpotterTeamServer) it ends in
+   `/submit`: `https://deposits.example.org/submit`; a server on this PC:
+   `http://127.0.0.1:9000/submit`. Without `/submit` the server answers 404.
    `http://` is refused except to localhost / 127.0.0.1 / ::1.
 3. **Access Key**: the key the admin gave you.
 4. **Send my CMDR name**: on by default; off sends `commander` as `anonymous`.
@@ -45,13 +48,13 @@ Every 30 min, the bookmarks that are new or changed since their last
 successful upload, as `rs_api.bookmarks()` returns them ([API.md](API.md),
 Bookmark keys): system, system_address, body, location, latitude, longitude, heading,
 planet_radius, material, rigs, density, amount, depleted, depleted_at,
-marked_at, updated_at, commander, id, terrain (8.1.0), body_id (8.1.1; not in the checksum:
-only bookmarks new or changed after the update send it). The first check after turning it on
-sends all of them. After the update to 8.0.0 every bookmark is sent once more
-(`system_address` joined the checksum), after 8.1.0 again (`terrain`).
+marked_at, updated_at, commander, id, terrain (8.1.0), body_id (8.1.1). The first check after
+turning it on sends all of them. After the update to 8.0.0 every bookmark is sent once more
+(`system_address` joined the checksum), after 8.1.0 again (`terrain`), after 8.1.2 again
+(`body_id`; the team server matches the same deposit, no duplicates).
 
 "Changed" is a checksum over system, body, material, location, latitude,
-longitude, rigs, density, amount, depleted, depleted_at, mined_again_at, marked_at, terrain, kept in
+longitude, rigs, density, amount, depleted, depleted_at, mined_again_at, marked_at, terrain, body_id, kept in
 `%LOCALAPPDATA%\RhinoSpotter\upload_data.json` (Linux:
 `$XDG_DATA_HOME/RhinoSpotter`). Delete that file to send everything again.
 A team bookmark (one the download made, `team` true) counts only amount, depleted,
@@ -86,10 +89,10 @@ answer's `"deposits"` hold `system`, `system_address`, `body`, `material`, `loca
 `latitude`, `longitude`, `planet_radius`, `rigs`, `density`, `amount`,
 `depleted`, `depleted_at`, `marked_at`, `spotted_by`; from team server 1.2.0 also `id`, `terrain`,
 `depleted_by` and, because 8.1.0 asks with `"features": ["deleted"]`, deleted deposits with
-`"deleted": true`. Unknown deposit: new bookmark, `team` true, commander = `spotted_by`
+`"deleted": true`; from team server 1.5.0 also `body_id`. Unknown deposit: new bookmark, `team` true, commander = `spotted_by`
 (`@Team` when missing or over 64 characters), `server_id` = `id`. Known one (same body + material within
 100 m): depleted set; cleared when `mined_again_at` is newer than the local mark; amount taken unless depleted, rigs =
-max; `server_id`, `depleted_by` taken; `terrain` replaced on team bookmarks only. A deposit that fails the share-code checks (material, ranges) is skipped
+max; `server_id`, `depleted_by` taken; a missing `system_address` or `body_id` (8.1.2) filled; `terrain` replaced on team bookmarks only. A deposit that fails the share-code checks (material, ranges) is skipped
 and counted in the log. Downloaded bookmarks are not uploaded back until
 a Depleted mark on them changes here.
 
