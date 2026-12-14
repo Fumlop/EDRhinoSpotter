@@ -61,6 +61,7 @@ BOOKMARK_CHECKSUM_FIELDS = [
     'mined_again_at',           # 8.0.0: added with system_address
     'marked_at',
     'terrain',                  # 8.1.0: added; every bookmark is uploaded once more after the update
+    'body_id',                  # 8.1.2: added, as terrain; team server 1.5.0 keys bodies by it
 ]
 # Team bookmarks (downloaded): only these count; the server ignores a teammate's position, rigs, density, terrain.
 TEAM_CHECKSUM_FIELDS = ['amount', 'depleted', 'depleted_at', 'mined_again_at']

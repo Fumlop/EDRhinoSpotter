@@ -37,7 +37,7 @@ FONTS = r"C:\Windows\Fonts"
 
 @functools.lru_cache(maxsize=64)
 def _font(name, size):
-    """ImageFont for (name, size) from C:\Windows\Fonts, or load_default().
+    """ImageFont for (name, size) from FONTS, or load_default().
 
     Cached: the minimap requests 3 faces per frame and truetype() re-reads the
     file on every call. Fewer than 64 distinct pairs are used.

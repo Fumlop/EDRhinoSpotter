@@ -11,7 +11,8 @@ from rs_core import cards, database, share, yields
 from rs_core.logging import logger
 
 # Server name -> local record key.
-KEYS = {"system": "system", "system_address": "system_address", "body": "planet_name", "material": "commodity",
+KEYS = {"system": "system", "system_address": "system_address", "body": "planet_name", "body_id": "body_id",
+        "material": "commodity",
         "location": "location_index", "latitude": "latitude", "longitude": "longitude",
         "planet_radius": "planet_radius", "rigs": "rigs", "amount": "amount", "density": "density"}
 MATCH_DECIMALS = 4      # without planet_radius: same deposit when lat and lon agree to 4 decimals
@@ -97,7 +98,7 @@ def apply(deposits, db=None):
     """Write server deposits into the bookmarks. Returns (set of ids written, new count, skipped count).
 
     Unknown deposit: new bookmark, `team` true, `commander` = its `spotted_by`. Known one: depleted is set; cleared
-    only when the server sends `mined_again_at` newer than the local mark, amount taken from the server unless depleted, rigs = max(local, server), a missing system_address filled;
+    only when the server sends `mined_again_at` newer than the local mark, amount taken from the server unless depleted, rigs = max(local, server), a missing system_address or body_id filled;
     `server_id`, `depleted_by` and `deleted_on_server` taken; `terrain` replaced on team bookmarks only.
     A deposit with `deleted` true makes no new bookmark; one whose `id` is on the hide list is skipped.
     One connection and commit for the call; each system's bookmarks read once.
@@ -171,8 +172,9 @@ def _write(conn, deposit, spot, records):
         changed["amount"] = spot["amount"]
     if spot.get("rigs") is not None and spot["rigs"] > (record.get("rigs") or 0):
         changed["rigs"] = spot["rigs"]
-    if spot.get("system_address") is not None and record.get("system_address") is None:
-        changed["system_address"] = spot["system_address"]
+    for key in ("system_address", "body_id"):
+        if spot.get(key) is not None and record.get(key) is None:
+            changed[key] = spot[key]
     if server_id is not None and record.get("server_id") != server_id:
         changed["server_id"] = server_id
     if record.get("depleted_by") != by and (by or "depleted_by" in record):

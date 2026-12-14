@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.1.2
+
+**Added**
+
+- `body_id` in the upload checksum: after the update every own bookmark is uploaded once more, so the team server (1.5.0 keys bodies by it) gets it for bookmarks uploaded before 8.1.1. The server matches them to the stored deposits: no duplicates.
+- Team download: `body_id` (team server 1.5.0) taken into team bookmarks and filled on known ones that have none, as `system_address`; matching then uses the game's IDs (`cards.same_body`).
+
+**Fixed**
+
+- `SyntaxWarning: invalid escape sequence '\W'` from `rs_core/spotcard.py` (docstring with `C:\Windows`).
+- docs/UPLOAD.md: the team server URL ends in `/submit` (without it: 404).
+
+**Tests**
+
+- `rs_e2etest/upload_body_id_e2e.py` 4/4: an 8.1.1 `upload_data.json` (checksums from the v8.1.1 tag) makes 8.1.2 send all 448 own bookmarks once, then none. Team server repo `e2e/deposits_server_e2e.py` check 27: body_id from the download on the team copy.
+
 ## 8.1.1
 
 **Added**

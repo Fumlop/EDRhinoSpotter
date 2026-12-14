@@ -1,12 +1,15 @@
-"""E2E: the upload POST carries body_id (8.1.1) and body_id is not in the checksum.
+"""E2E: the upload POST carries body_id (8.1.1); body_id in the checksum (8.1.2): one full re-upload, then none.
 
 Run: py -3.13 rs_e2etest/upload_body_id_e2e.py, with LOCALAPPDATA set to a scratch folder that
 holds RhinoSpotter/db/rhinospotter.db (a copy of the live db). A loopback HTTP server records the
 POST body; the real rs_core.upload.UploadCore sends to it. Exit 1 on FAIL.
 """
+import ast
+import hashlib
 import http.server
 import json
 import os
+import subprocess
 import sys
 import threading
 import types
@@ -56,11 +59,32 @@ server.shutdown()
 
 sent = received[0]['deposits'] if received else []
 with_id = [entry.get('body_id') for entry in sent]
+
+# 8.1.1's field list from its tag: the checksums an 8.1.1 upload_data.json holds.
+source = subprocess.run(['git', 'show', 'v8.1.1:rs_core/upload.py'], cwd=PLUGIN, capture_output=True,
+                        text=True, encoding='utf-8').stdout
+old_fields = next(ast.literal_eval(node.value) for node in ast.parse(source).body
+                  if isinstance(node, ast.Assign) and node.targets[0].id == 'BOOKMARK_CHECKSUM_FIELDS')
+own = [b for b in upload.rs_api.bookmarks() if not b.get('team')]
+
+
+def old_checksum(bookmark):
+    md5 = hashlib.md5()
+    for field in old_fields:
+        md5.update(str(bookmark[field]).encode('utf-8'))
+    return md5.hexdigest()
+
+
+core._uploaded_bookmarks_checksums = {core._get_bookmark_dict_key(b): old_checksum(b) for b in own}
+after_update = len([b for b in core._get_new_bookmarks() if not b.get('team')])
+core._uploaded_bookmarks_checksums = {core._get_bookmark_dict_key(b): core._get_bookmark_checksum(b) for b in own}
+after_resend = len(core._get_new_bookmarks())
 checks = [
     ('1 one POST with 3 deposits', len(received) == 1 and len(sent) == 3, len(sent)),
     ('2 every deposit has an int body_id', all(isinstance(v, int) for v in with_id), with_id),
-    ('3 body_id not in BOOKMARK_CHECKSUM_FIELDS (no re-upload)',
-     'body_id' not in upload.BOOKMARK_CHECKSUM_FIELDS, upload.BOOKMARK_CHECKSUM_FIELDS),
+    ('3 upload_data.json of 8.1.1 (git tag): every own bookmark sent once more (body_id joined the checksum)',
+     'body_id' not in old_fields and own and after_update == len(own), f'{after_update} of {len(own)}'),
+    ('4 after that upload: nothing sent again', after_resend == 0, after_resend),
 ]
 
 failed = 0
