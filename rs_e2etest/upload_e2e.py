@@ -347,7 +347,8 @@ try:
     after_first = len(posts)
     with sqlite3.connect(database.PATH) as db:
         db.execute("UPDATE bookmarks SET rigs = 99, data = json_set(data, '$.rigs', 99) "
-                   "WHERE id = (SELECT MAX(id) FROM bookmarks)")
+                   "WHERE id = (SELECT MAX(id) FROM bookmarks "
+                   "WHERE COALESCE(json_extract(data, '$.team'), 0) = 0)")   # team: rigs not in the checksum
     t0 = time.monotonic()
     awake.update(True)                                   # what Settings OK calls
     second = wait_for(lambda: len(posts) > after_first, 3.0)
