@@ -81,7 +81,7 @@ def uninstall_key_exists():
 
 def rhino_pids():
     out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq RhinoSpotter.exe", "/FO", "CSV", "/NH"],
-                         capture_output=True, text=True).stdout
+                         capture_output=True, encoding="oem", errors="replace").stdout
     return {int(row.split('","')[1]) for row in out.splitlines() if row.startswith('"RhinoSpotter.exe"')}
 
 
