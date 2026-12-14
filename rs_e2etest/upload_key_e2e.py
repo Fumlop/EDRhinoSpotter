@@ -153,6 +153,22 @@ check("8 reload_team, worker stopped: file stays version 2 with its coordinate k
       and kept.get("download_rev") == 0, f"version {kept.get('version')}, rev {kept.get('download_rev')}")
 after_reload = rounds(upload.UploadCore(), 1)[0]
 check("8 migration after that: the same set as round 1", after_reload == old[0], str(after_reload))
+
+# 9. a deleted bookmark's checksum leaves the file
+gone = str(marks[0]["id"])
+db = sqlite3.connect(os.path.join(STORE, "db", "rhinospotter.db"))
+with db:
+    db.execute("DELETE FROM bookmarks WHERE id = ?", (marks[0]["id"],))
+db.close()                                          # the copy is removed at the end
+pruned = upload.UploadCore()
+had = gone in pruned._uploaded_bookmarks_checksums
+nothing = pruned._get_new_bookmarks()
+pruned._save_upload_data()
+with open(FILE, encoding="utf-8") as handle:
+    left = json.load(handle)["uploaded_bookmark_checksums"]
+check("9 deleted bookmark: its id dropped from upload_data.json, nothing new",
+      had and gone not in left and nothing == [] and len(left) == len(marks) - 1,
+      f"id {gone}: before {had}, after {gone in left}, {len(left)} keys")
 server.shutdown()
 
 failed = [r for r in results if not r[1]]

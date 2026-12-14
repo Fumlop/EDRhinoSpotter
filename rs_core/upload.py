@@ -185,7 +185,10 @@ class UploadCore():
                 adopted += 1
             if self._uploaded_bookmarks_checksums.get(key) != checksum:
                 bookmarks.append(bookmark)
-        if self._legacy_checksums and marks:      # [] on a db read error: keep them for the next check
+        if marks:                                 # [] on a db read error: keep everything for the next check
+            for key in self._uploaded_bookmarks_checksums.keys() - {self._get_bookmark_dict_key(b) for b in marks}:
+                del self._uploaded_bookmarks_checksums[key]     # deleted bookmark; saved with the next POST
+        if self._legacy_checksums and marks:
             logger.info(f'Upload: {adopted} checksums moved to bookmark ids, '
                         f'{len(self._legacy_checksums)} coordinate keys dropped')
             self._legacy_checksums = {}

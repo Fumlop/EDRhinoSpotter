@@ -32,6 +32,7 @@ and sends to a loopback recorder answering 200.
 | 6 | `download_rev` of the version 2 file loaded (before a send: the stub URL is another owner) | a full team download after the update |
 | 7 | the migration line in the log | the migration not run |
 | 8 | `reload_team()` with the worker stopped on the version 2 file: file stays version 2, coordinate keys kept, rev 0; the next check migrates the same as round 1 | `_save_upload_data` writing version 3 with an empty id map: a full re-upload |
+| 9 | a bookmark row deleted in the copy: its id gone from `upload_data.json` after the next check and save, nothing new | checksums of deleted bookmarks piling up |
 
 ## What the harness replaces, and what that hides
 
