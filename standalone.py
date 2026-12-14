@@ -10,8 +10,9 @@ Needs Pillow and requests.
 EDMC's modules are stood in for before rs_ui loads: `config` is
 rs_standalone/config.py, `myNotebook` is tkinter (the five widgets minimap.py
 takes from it have the same names there). The journal feed is
-rs_standalone/journal.py. No update check: the updater writes a release over
-this folder.
+rs_standalone/journal.py. Update check in the installed exe only (sys.frozen):
+Update runs the release's Setup.exe and closes the app (update.run_setup_async).
+From source: no check.
 """
 
 import logging
@@ -61,7 +62,9 @@ class App:
         self.redraw_key = None
         self.after_ids = {}
         self.dock = tk.Frame(root)
-        main.build(self.dock, updates=False, docked=True).pack(fill="x")
+        frozen = getattr(sys, "frozen", False)      # PyInstaller exe from the Setup.exe
+        main.build(self.dock, updates=frozen, docked=True,
+                   exit_for_setup=self.close if frozen else None).pack(fill="x")
         tk.Button(self.dock, text="Settings", width=13, command=self.open_settings).pack(
             anchor="w", padx=4, pady=(0, 6))
         widgets.restyle(self.dock)

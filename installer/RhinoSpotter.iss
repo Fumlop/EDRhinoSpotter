@@ -38,3 +38,11 @@ Name: "{userdesktop}\RhinoSpotter"; Filename: "{app}\RhinoSpotter.exe"; Tasks: d
 
 [Run]
 Filename: "{app}\RhinoSpotter.exe"; Description: "Start RhinoSpotter"; Flags: nowait postinstall skipifsilent
+; The in-app Update (rs_core/update.py SETUP_ARGS) runs Setup /SILENT /restart=1.
+Filename: "{app}\RhinoSpotter.exe"; Flags: nowait; Check: RestartAfterUpdate
+
+[Code]
+function RestartAfterUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:restart|0}') = '1';
+end;
