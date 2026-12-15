@@ -1,0 +1,301 @@
+"""E2E harness: the systems list folded under the RhinoData totals line. Checks and blind spots: systems.md.
+
+Run from the plugin folder:  python rs_e2etest/systems_e2e.py
+Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure, 2 without a live db.
+LOCALAPPDATA points at the run folder before rs_core loads; the live db is
+copied in with sqlite3's backup API, read only.
+"""
+
+import hashlib
+import os
+import e2eout
+import sqlite3
+import sys
+import traceback
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.dirname(HERE)
+LIVE_DB = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
+OUT = e2eout.fresh(__file__)
+DATA = os.path.join(OUT, "localappdata")
+
+if not os.path.exists(LIVE_DB):
+    sys.exit(2)
+live_before = hashlib.sha256(open(LIVE_DB, "rb").read()).hexdigest()
+os.makedirs(os.path.join(DATA, "RhinoSpotter", "db"))
+src = sqlite3.connect(f"file:{LIVE_DB}?mode=ro", uri=True)
+dst = sqlite3.connect(os.path.join(DATA, "RhinoSpotter", "db", "rhinospotter.db"))
+src.backup(dst)
+src.close()
+dst.close()
+os.environ["LOCALAPPDATA"] = DATA
+sys.path.insert(0, PLUGIN)
+
+import tkinter as tk                                     # noqa: E402
+
+from rs_core import coverage, database                   # noqa: E402
+from rs_ui import main, scan                             # noqa: E402
+
+assert database.PATH.startswith(DATA), database.PATH
+
+LONG = "Systems E2E Sector With A Name Far Too Long For The Rail AB-C d12-345"
+results = []
+dumps = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+
+
+def expected(focus=None):
+    """[(system, bookmarks)] newest mark first, counted in Python from the scratch db rows."""
+    with sqlite3.connect(database.PATH) as conn:
+        rows = conn.execute("SELECT id, system, commodity FROM bookmarks "
+                            "WHERE system IS NOT NULL").fetchall()
+    newest, counts = {}, {}
+    for row_id, system, commodity in rows:
+        newest[system] = max(newest.get(system, 0), row_id)
+        hit = not focus or (commodity or "").lower() == focus.lower()
+        counts[system] = counts.get(system, 0) + (1 if hit else 0)
+    return [(system, counts[system]) for system in sorted(newest, key=newest.get, reverse=True)]
+
+
+def descend(widget):
+    found = []
+    for child in widget.winfo_children():
+        found.append(child)
+        found.extend(descend(child))
+    return found
+
+
+def fold():
+    """The 'N bookmarks' label of the totals row, arrow first."""
+    return next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Label)
+                and str(w.cget("text"))[:2] in ("▶ ", "▼ ") and " bookmark" in str(w.cget("text")))
+
+
+def unfolded():
+    return str(fold().cget("text")).startswith("▼")
+
+
+def rows():
+    """[(name label, count label, row frame)] of the systems list, top to bottom."""
+    found = []
+    for frame in descend(scan._panes["rail"]):
+        kids = frame.winfo_children()
+        inner = kids[0].winfo_children() if len(kids) == 1 and isinstance(kids[0], tk.Frame) else []
+        if len(inner) == 2 and all(isinstance(w, tk.Label) for w in inner):
+            count = next(w for w in inner if w.pack_info()["side"] == "right")
+            found.append((next(w for w in inner if w is not count), count, frame))
+    return found
+
+
+def listed():
+    """[(system, bookmarks)] as drawn; an empty count cell is 0."""
+    return [(str(name.cget("text")), int((str(count.cget("text")) or "0 bm").split()[0]))
+            for name, count, _ in rows()]
+
+
+def click(widget):
+    widget.event_generate("<Button-1>")
+    root.update()
+
+
+def click_system(system):
+    click(next(frame for name, _, frame in rows() if str(name.cget("text")) == system))
+
+
+def texts():
+    return [str(w.cget("text")) for w in descend(scan._window) if isinstance(w, (tk.Label, tk.Button))]
+
+
+def dump(title):
+    dumps.append(f"--- {title}: {str(fold().cget('text'))!r}")
+    dumps.extend(f"  {system}  {n}" for system, n in listed())
+
+
+def jump(system):
+    main.journal_entry("CMDR Test", False, system, None,
+                       {"event": "FSDJump", "StarSystem": system}, {})
+    root.update()
+
+
+def reopen(focus=None):
+    if scan.is_open():
+        scan._window.destroy()
+        root.update()
+    scan.show(root, main._register, main._sheet, focus, variable=var,
+              materials=(main.ALL_MATERIALS,) + ((focus,) if focus else ()))
+    root.update()
+
+
+coverage.clear_old_textures = lambda: None               # plugin folder, not under test
+scan.spotmark.read_status = lambda: {}
+main.start(PLUGIN)
+root = tk.Tk()
+root.withdraw()
+var = tk.StringVar()
+
+try:
+    want = expected()
+    assert len(want) >= 2, "live db needs bookmarks in 2+ systems"
+    with sqlite3.connect(database.PATH) as conn:
+        by_material = conn.execute(
+            "SELECT commodity, count(DISTINCT system) FROM bookmarks "
+            "WHERE system IS NOT NULL AND commodity IS NOT NULL GROUP BY commodity").fetchall()
+    partial = [material for material, n in by_material if n < len(want)]
+    assert partial, "live db needs a material bookmarked in some systems and not in others"
+    # home: a system with cached bodies, so a fold rebuilds the rail without a full _draw.
+    home = None
+    for system, _ in want:
+        jump(system)
+        reopen()
+        if scan._panes.get("body") is not None:
+            home = system
+            break
+    assert home, "live db needs a bookmarked system with cached bodies"
+    away = next(system for system, _ in want if system != home)
+    dumps.append(f"home={home} away={away} focus={partial[0]}")
+
+    # 1: folded on open
+    check("1 open: folded, bodies listed", not unfolded() and rows() == []
+          and any("landable" in t for t in texts()), repr(fold().cget("text")))
+    check("1 fold fits the rail", fold().master.winfo_reqwidth() <= scan.RAIL_WIDTH - 26,
+          f"{fold().master.winfo_reqwidth()} px of {scan.RAIL_WIDTH - 26}")
+
+    # 2: unfold
+    outer = scan._window.winfo_children()[0]
+    middle_card = [w for w in outer.winfo_children() if w is not scan._panes.get("rail")]
+    draws, real_draw = [], scan._draw
+    scan._draw = lambda: (draws.append(1), real_draw())
+    click(fold())
+    dump("2 unfolded")
+    check("2 click unfolds: every system, newest mark first, its bookmarks",
+          unfolded() and listed() == want, f"{listed()} vs {want}")
+    check("2 the list replaces the bodies", not any("landable" in t for t in texts()))
+    check("2 only the rail rebuilt: no _draw, middle and card the same widgets",
+          not draws and all(w.winfo_exists() for w in middle_card), f"{len(draws)} draws")
+    scan._draw = real_draw
+
+    # 3: the shown system's row
+    lit = [str(name.cget("text")) for name, _, _ in rows() if str(name.cget("fg")) == scan.GOLD]
+    check("3 only the shown system's row is gold", lit == [home], repr(lit))
+
+    # 4: survives a full redraw
+    scan.refresh()
+    root.update()
+    check("4 unfolded survives scan.refresh()", unfolded() and listed() == want, repr(listed()))
+
+    # 5: control, toggle a no-op (the binding holds the function: rebind by a redraw)
+    click(fold())
+    real_toggle = scan._toggle_systems
+    scan._toggle_systems = lambda: None
+    scan.refresh()
+    root.update()
+    click(fold())
+    check("5 control: with _toggle_systems a no-op the click unfolds nothing",
+          not unfolded() and rows() == [], repr(listed()))
+    scan._toggle_systems = real_toggle
+    scan.refresh()
+    root.update()
+
+    # 6: second click folds
+    click(fold())
+    opened = unfolded()
+    click(fold())
+    check("6 second click folds it: bodies back", opened and not unfolded() and rows() == []
+          and any("landable" in t for t in texts()))
+
+    # 7: pick another system
+    click(fold())
+    click_system(away)
+    check("7 row of another system: shown, list folded, Back offered",
+          scan._state["system"] == away and not unfolded() and rows() == []
+          and f"RhinoData - {away}" in scan._window.title()
+          and any(t.endswith(f"Back to {home}") for t in texts()),
+          f"system={scan._state['system']!r} title={scan._window.title()!r}")
+
+    # 8: pick the shown system
+    click(fold())
+    lit = [str(name.cget("text")) for name, _, _ in rows() if str(name.cget("fg")) == scan.GOLD]
+    click_system(away)
+    check("8 row of the shown system: gold, folds only",
+          lit == [away] and scan._state["system"] == away and not unfolded(), repr(lit))
+
+    # 9: pick the ship's system
+    click(fold())
+    click_system(home)
+    check("9 row of the ship's system: back to live, no Back button",
+          scan._state["system"] is None and not unfolded()
+          and f"RhinoData - {home}" in scan._window.title()
+          and not any("Back to " in t for t in texts()),
+          f"system={scan._state['system']!r} title={scan._window.title()!r}")
+
+    # 10: a search hit folds the list
+    click(fold())
+    search = next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Entry))
+    search.insert(0, away[:scan.SEARCH_MIN + 1])
+    root.update()
+    hit = next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Label)
+               and str(w.cget("text")).startswith(away[:24]) and str(w.cget("text")).endswith(" bm"))
+    click(hit)
+    check("10 search hit with the list unfolded: shown, list folded",
+          scan._state["system"] == away and not unfolded() and rows() == [],
+          f"system={scan._state['system']!r}")
+    scan._back_to_live()
+    root.update()
+
+    # 11: closed while unfolded
+    click(fold())
+    reopen()
+    check("11 reopened after a close while unfolded: folded", not unfolded() and rows() == [])
+
+    # 12: material filter
+    for focus in partial[:2]:
+        reopen(focus)
+        click(fold())
+        dump(f"12 focus {focus}")
+        want_focus = expected(focus)
+        dim = sorted(str(name.cget("text")) for name, _, _ in rows()
+                     if str(name.cget("fg")) == scan.DIM)
+        blank = sorted(str(name.cget("text")) for name, count, _ in rows()
+                       if not str(count.cget("text")))
+        without = sorted(system for system, n in want_focus if not n and system != home)
+        check(f"12 {focus}: only its bookmarks counted, every system listed",
+              listed() == want_focus and any(not n for _, n in want_focus),
+              f"{listed()} vs {want_focus}")
+        check(f"12 {focus}: a system without it is dimmed, no count",
+              dim == without and set(without) <= set(blank), f"dim={dim} blank={blank}")
+
+    # 13: a name longer than the rail
+    with sqlite3.connect(database.PATH) as conn:
+        conn.execute("INSERT INTO bookmarks (system, planet_name, commodity, data) "
+                     "SELECT ?, planet_name, commodity, data FROM bookmarks LIMIT 1", (LONG,))
+    reopen()
+    click(fold())
+    name, count, frame = rows()[0]
+    inner = count.master
+    check("13 long name: listed first, its count inside the row",
+          str(name.cget("text")) == LONG and str(count.cget("text")) == "1 bm"
+          and count.winfo_ismapped()
+          and count.winfo_x() + count.winfo_width() <= inner.winfo_width()
+          and frame.winfo_width() <= scan.RAIL_WIDTH,
+          f"count x={count.winfo_x()} w={count.winfo_width()} of {inner.winfo_width()}, "
+          f"row {frame.winfo_width()} of {scan.RAIL_WIDTH}")
+except Exception:
+    check("harness ran without an exception", False, traceback.format_exc())
+finally:
+    root.destroy()
+
+check("0 live db unchanged", hashlib.sha256(open(LIVE_DB, "rb").read()).hexdigest() == live_before)
+
+lines = [f"{'PASS' if ok else 'FAIL'} {name}" + (f"  [{detail}]" if detail else "")
+         for name, ok, detail in results]
+lines += [""] + dumps
+passed = sum(ok for _, ok, _ in results)
+lines.append(f"{passed}/{len(results)} passed  ->  {OUT}")
+open(os.path.join(OUT, "report.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+print("\n".join(lines))
+sys.exit(0 if passed == len(results) else 1)

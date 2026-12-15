@@ -112,6 +112,7 @@ _state = {
     "import": "",         # what is typed in the import box
     "system": None,       # a system browsed from the search box, or None for the live one
     "search": "",         # what is typed in the search box
+    "systems": False,     # the rail lists the systems with bookmarks, not the bodies
     "here": None,         # _key() of the bookmark within yields.ATTRIBUTE_M of the SRV
     "here_picked": None,  # the last "here" put on the card; a hand pick after it stays
 }
@@ -222,7 +223,7 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
     _size(_window)
     _window.bind("<Configure>", _on_resize, add="+")
 
-    _reset(view="bookmarks", here=None, here_picked=None,
+    _reset(view="bookmarks", here=None, here_picked=None, systems=False,
            opened={(here, location)} if here and location is not None else set())
     _scroll.clear()
     if here:
@@ -571,6 +572,10 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
     head = tk.Frame(parent, bg=PANEL)
     head.pack(fill="x", padx=13, pady=(14, 0))
     _search_box(head)
+    if _state["systems"]:
+        _rail_footer(parent, sheet)
+        _rail_systems(_scrollable(parent, "systems", bg=PANEL, padx=(0, 0)), focus, register.system)
+        return
     name = tk.Label(head, text=register.system or "no system yet", bg=PANEL, fg=FG,
                     anchor="w", justify="left", font=("Segoe UI", 12, "bold"),
                     wraplength=RAIL_WIDTH - 26)
@@ -642,13 +647,17 @@ def _shown_register(live):
     return _browsed
 
 
-def _bookmarked_systems():
-    """[(system, bookmarks), ...] of the systems holding bookmarks, most recently marked first."""
+def _bookmarked_systems(focus=None):
+    """[(system, bookmarks), ...] of the systems holding bookmarks, most recently marked first.
+
+    `focus`: only its bookmarks are counted; a system without any stays listed, with 0.
+    """
+    counted = "count(CASE WHEN lower(commodity) = lower(?) THEN 1 END)" if focus else "count(*)"
     try:
         with database.connect() as conn:
             return conn.execute(
-                "SELECT system, count(*) FROM bookmarks WHERE system IS NOT NULL "
-                "GROUP BY system ORDER BY max(id) DESC").fetchall()
+                f"SELECT system, {counted} FROM bookmarks WHERE system IS NOT NULL "
+                "GROUP BY system ORDER BY max(id) DESC", (focus,) if focus else ()).fetchall()
     except (sqlite3.Error, OSError) as err:
         logger.warning(f"scan: could not list the bookmarked systems: {err}")
         return []
@@ -697,8 +706,7 @@ def _search_box(parent):
     hits.pack(fill="x")
     line = _totals_line(totals)
     if line:
-        tk.Label(parent, text=line, bg=PANEL, fg=DIM, anchor="w",
-                 font=("Segoe UI", 8)).pack(fill="x", pady=(3, 0))
+        _totals_row(parent, line, foldable=bool(totals[0]))
 
     def redraw(*_):
         text = typed.get().strip().lower()
@@ -723,18 +731,72 @@ def _search_box(parent):
     redraw()
 
 
+def _totals_row(parent, line, foldable):
+    """The totals line. `foldable`: its 'N bookmarks' is the fold of the systems list."""
+    row = tk.Frame(parent, bg=PANEL)
+    row.pack(fill="x", pady=(3, 0))
+    marks, dot, rest = line.partition("  ·  ")
+    if foldable:
+        marks = ("▼ " if _state["systems"] else "▶ ") + marks
+    fold = tk.Label(row, text=marks, bg=PANEL, fg=ACCENT if foldable else DIM,
+                    font=("Segoe UI", 8))
+    fold.pack(side="left")
+    tk.Label(row, text=dot + rest, bg=PANEL, fg=DIM, font=("Segoe UI", 8)).pack(side="left")
+    if foldable:
+        widgets.clickable(fold, _toggle_systems)
+
+
+def _toggle_systems():
+    """The rail lists the systems with bookmarks, or the bodies again; rebuilds the rail only."""
+    _state["systems"] = not _state["systems"]
+    refresh_rail()
+
+
+def _rail_systems(parent, focus, shown):
+    """The rail with the systems list unfolded: a row per system holding bookmarks."""
+    for system, marks in _bookmarked_systems(focus):
+        _rail_system(parent, system, marks, system == shown)
+
+
+def _rail_system(parent, system, marks, chosen):
+    """One system row: name, bookmarks; the whole row shows the system and folds the list."""
+    row = tk.Frame(parent, bg=PANEL)
+    row.pack(fill="x")
+    inner = tk.Frame(row, bg=PANEL)
+    inner.pack(side="left", fill="x", expand=True, padx=(13, 13), pady=5)
+    # Packed before the name: a name too long for the rail is cut, not the count.
+    tk.Label(inner, text=f"{marks} bm" if marks else "", bg=PANEL, fg=GOLD, anchor="e",
+             font=("Consolas", 9)).pack(side="right")
+    tk.Label(inner, text=system, bg=PANEL,
+             fg=GOLD if chosen else FG_SOFT if marks else DIM, anchor="w",
+             font=("Consolas", 10, "bold" if chosen else "normal")).pack(side="left")
+    widgets.clickable(row, lambda: _pick_system(system))
+
+
+def _pick_system(system):
+    """A row of the systems list. The shown system: fold only; the ship's: _back_to_live."""
+    live = _scan[0] if _scan else None
+    target = None if live is not None and system == live.system else system
+    if target == _state["system"]:
+        _toggle_systems()
+    elif target is None:
+        _back_to_live()
+    else:
+        _browse(target)
+
+
 def _browse(system):
     """Show a searched system. Nothing about marking changes - the panel's
     Bookmark button reads the journal, not this."""
     if system == _state["system"]:
         return
-    _reset(system=system, body=None,
+    _reset(system=system, body=None, systems=False,
            status=f"Showing {system}. Bookmark still marks where the ship is.")
     _draw()
 
 
 def _back_to_live():
-    _reset(system=None, search="", body=None)
+    _reset(system=None, search="", body=None, systems=False)
     _draw()
 
 
@@ -1952,7 +2014,7 @@ def refresh_rail():
             or body["name"] != shown["name"]):
         _draw()
         return
-    _remember_scroll(("rail",))
+    _remember_scroll(("rail", "systems"))
     for child in rail.winfo_children():
         child.destroy()
     _rail(rail, register, sheet, focus, variable, materials, listed, body, live)
