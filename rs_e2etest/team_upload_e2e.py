@@ -141,9 +141,15 @@ check("5 own bookmark edited: sent", now == [9], f"{now}")
 
 if os.path.exists(upload.UPLOAD_DATA_FILEPATH):
     os.remove(upload.UPLOAD_DATA_FILEPATH)
-now = sent(upload.UploadCore())
+core = upload.UploadCore()
+now = sent(core)
 check("6 upload_data.json lost: own 9, marked 3 and mined 4 sent; not 1, 2 (depleted by a teammate), 5",
       now == [3, 4, 9], f"{now}")
+
+values[upload.UPLOAD_ACCESS_KEY_KEY] = "e2e-other-key"          # another team: new owner
+core._use_owner(core._settings()[2])
+now = sent(core)
+check("7 other Access Key (another team): no teammate's bookmark sent", core._owner_id is not None and now == [], f"{now}")
 server.shutdown()
 
 failed = sum(line.startswith("FAIL") for line in results)

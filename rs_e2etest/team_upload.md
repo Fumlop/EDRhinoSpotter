@@ -22,6 +22,7 @@ on 127.0.0.1 that records each POST. Output: `report.txt`.
 4. A ton mined at a teammate's bookmark depleted 15 d ago: sent once, with `mined_again_at`.
 5. Amount edited on a teammate's bookmark: not sent.
 6. upload_data.json deleted: own ones and those of 3 and 4 sent, no other teammate's.
+7. Access Key changed (another team): no teammate's bookmark is sent.
 
 ## Not covered
 
