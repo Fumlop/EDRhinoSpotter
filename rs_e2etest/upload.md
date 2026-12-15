@@ -55,7 +55,7 @@ Output: `report.txt`. No grabs. Needs the live db at
    `$XDG_DATA_HOME/RhinoSpotter`.
 2. `UPLOAD_DATA_FILEPATH` under `out/<ts>/RhinoSpotter`.
 3. Disabled 2 s: no POST, no worker thread, < 50 ms CPU.
-4. Enabled: one POST per 50, together every bookmark `rs_api.bookmarks()` returns,
+4. Enabled: one POST per 50, together every own bookmark `rs_api.bookmarks()` returns (a teammate's only when mined again or marked depleted here, 8.2.2),
    access key sent, CMDR names as stored, `upload_data.json` written.
 5. Next check: no second POST.
 6. Fresh data, CMDR name off: commander `anonymous`.

@@ -19,6 +19,7 @@ goes back into the ship. A launch within reach of a saved map carries it on.
 
 import base64
 import io
+import math
 import os
 import itertools
 import pathlib
@@ -43,7 +44,7 @@ except ImportError:      # running outside EDMC
 ENABLED_KEY = "rhinospotter_minimap_enabled"
 CORNER_KEY = "rhinospotter_minimap_corner"
 KEEP_KEY = "rhinospotter_minimap_keep"
-# The map in the ship over a saved map, not painted (#16).
+# The map in the ship over a saved map or near a bookmark, not painted (#16).
 SHIP_KEY = "rhinospotter_minimap_ship"
 # Dotted scanner range ring round the Rhino (#42).
 SCAN_RING_KEY = "rhinospotter_minimap_scanring"
@@ -114,6 +115,9 @@ _placed = None
 _photo = None            # the PhotoImage on the canvas - Tk drops it unreferenced
 _drawn = None            # what the last picture was of, so standing still is free
 _coverage = None
+# (Coverage, label): the empty map in the ship around a bookmark with no saved map near.
+# Never painted, saved or handed to the SRV.
+_unmapped = None
 _saved = None            # (map, version, centered, border, location) last handed to _writes
 _here = None             # (lat, lon) of the last SRV fix, for the hotkeys
 _notice = None           # (text, until monotonic) on the hint line, e.g. "set center first"
@@ -424,7 +428,7 @@ def update(root, status, system=None, ids=None, ground=None):
     Nothing raises out of here: the caller is the panel's poll, and a raise
     would stop it rescheduling - Bookmark would stop greying out with it.
     """
-    global _coverage, _in_srv, _failed, _here
+    global _coverage, _in_srv, _failed, _here, _unmapped
     if not status:
         # A read that landed mid-write. Not a reason to take the map down and
         # count the next fix as a fresh launch.
@@ -441,7 +445,7 @@ def update(root, status, system=None, ids=None, ground=None):
             if _in_srv:
                 _docked(system)
             _in_srv = _failed = False
-            if ship_view() and _over_map(root, status, system, ids):
+            if ship_view() and _over_map(root, status, system, ids, ground):
                 return
             _down("not in the SRV" if not int(status.get("Flags") or 0) & coverage.IN_SRV
                   else "in the SRV, but Status.json has no body or coordinates")
@@ -451,6 +455,9 @@ def update(root, status, system=None, ids=None, ground=None):
             _in_srv = False
             _down(f"in the SRV, but not the Rhino ({_srv_type})")
             return
+        if _is_unmapped():
+            _coverage = None
+        _unmapped = None
         previous = _coverage
         address, body_id = ids(system, fix[0]) if ids else (None, None)
         _coverage = coverage.follow(
@@ -485,27 +492,61 @@ def update(root, status, system=None, ids=None, ground=None):
         hide()
 
 
-def _over_map(root, status, system, ids):
+def _over_map(root, status, system, ids, ground=None):
     """In the ship: the map in memory, or the body's saved map, that reaches the
     ship, shown with the ship on it - only with a centre or a drop (saved or
     live); the grid sits on the centre, else the drop (Coverage.anchor).
-    Nothing painted or saved; no map created. True when shown. A miss reads
-    coverstore.maps, ~7 ms for 3 maps."""
-    global _coverage
+    With none, an empty map around a bookmark (_around_bookmark). Nothing
+    painted or saved. True when shown. A miss reads coverstore.maps, ~7 ms for
+    3 maps."""
+    global _coverage, _unmapped
     fix = ship_fix(status)
     if fix is None:
         return False
     body, lat, lon, _, heading = fix
     address = ids(system, body)[0] if ids else None
-    found = coverage.over(_coverage, body, lat, lon, system_address=address,
+    found = coverage.over(None if _is_unmapped() else _coverage, body, lat, lon,
+                          system_address=address,
                           saved=lambda name: coverstore.maps(name, system_address=address))
-    if found is None or not (found.centered or found.dropped):
-        return False
+    if found is not None and (found.centered or found.dropped):
+        _unmapped = None
+    else:
+        around = _around_bookmark(system, fix, address)
+        if around is None:
+            if _is_unmapped():
+                _coverage = None        # else coverage.over takes it for a driven map
+            _unmapped = None
+            return False
+        _unmapped = around
+        found = _unmapped[0]
+        found.ground = ground(system, body) if ground else None
     if found.system_address is None:
         found.system_address = address
     _coverage = found
     _show_map(root, status, system, lat, lon, heading, True, body, ship=True)
     return True
+
+
+def _is_unmapped():
+    """Whether the map in memory is the empty one around a bookmark."""
+    return _unmapped is not None and _coverage is _unmapped[0]
+
+
+def _around_bookmark(system, fix, address):
+    """(Coverage, label) with its origin on the nearest bookmark within
+    coverage.REACH_M of the ship, active before depleted; None without one.
+    The same Coverage while that bookmark stays the nearest: its layer is kept."""
+    body, lat, lon, radius, _ = fix
+    here = coverage.Coverage(body, lat, lon, radius, address)
+    near = [(depleted, math.hypot(*here.xy(mlat, mlon)), (mlat, mlon), code)
+            for mlat, mlon, code, depleted, _, _ in _bookmarks(system, body)
+            if here.reaches(mlat, mlon)]
+    if not near:
+        return None
+    _, _, spot, code = min(near, key=lambda row: row[:2])
+    if _unmapped is not None and _unmapped[0].body == body and _unmapped[0].origin == spot:
+        return _unmapped
+    return coverage.Coverage(body, *spot, radius, address), f"Nearest {code or 'bookmark'}"
 
 
 def _show_map(root, status, system, lat, lon, heading, in_reach, body, ship=False):
@@ -542,7 +583,7 @@ def _show_map(root, status, system, lat, lon, heading, in_reach, body, ship=Fals
              side, zoom(), where, in_reach, header, _coverage.version,
              _distances_shown(),
              tuple(round(v) for v in _coverage.anchor()), _coverage.centered,
-             _coverage.border_m, _hint(), marks, ship)
+             _coverage.border_m, _hint(), marks, ship, _is_unmapped())
     if state != _drawn:
         _draw(side, x, y, heading, in_reach, header, marks, _distances_shown(), base, view, ship,
               not ship and scan_ring())
@@ -807,7 +848,7 @@ def hide():
 def stop():
     """EDMC is closing: the window goes, the map is written first."""
     global _window, _canvas, _handle, _shown, _placed, _photo, _drawn
-    global _coverage, _saved, _in_srv, _failed, _marks, _why, _placing, _held
+    global _coverage, _saved, _in_srv, _failed, _marks, _why, _placing, _held, _unmapped
     _writes.flush()
     if _window is not None:
         try:
@@ -815,6 +856,7 @@ def stop():
         except tk.TclError:
             pass
     _window = _canvas = _handle = _placed = _photo = _drawn = _coverage = _saved = _marks = None
+    _unmapped = None
     _shown = _in_srv = _failed = _placing = False
     _why = _held = None
     _fresh.clear()
@@ -868,7 +910,8 @@ def prefs(parent, worth=(), panel=True):
     line(lambda f: nb.Checkbutton(
         f, text="Keep it up when you alt-tab out of the game", variable=_keep))
     line(lambda f: nb.Checkbutton(
-        f, text=f"Show it in the ship under {SHIP_CEILING_M / 1000:.0f} km over a saved map - not painted",
+        f, text=f"Show it in the ship under {SHIP_CEILING_M / 1000:.0f} km near a saved map or a bookmark"
+                " - not painted",
         variable=_ship))
     line(lambda f: nb.Label(f, text="Corner"),
          lambda f: nb.OptionMenu(f, _corner, _corner.get(), *CORNERS))
@@ -1322,6 +1365,8 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
     to_x, to_y = _coverage.anchor()
     distance = ((to_x - x) ** 2 + (to_y - y) ** 2) ** 0.5
     label = "Center" if _coverage.centered else "Droppoint"
+    if _is_unmapped():
+        label = _unmapped[1]
     _canvas.create_text(pad, foot,
                         text=f"{label}  {guide.metres(distance)} "
                              f"{guide.compass(coverage.bearing(x, y, to_x, to_y))}",
@@ -1342,11 +1387,16 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
     notice = _hint()
     if notice:
         _canvas.create_text(pad, foot + band, text=notice, fill=palette.WARN, font=small, anchor="w")
+    elif _is_unmapped():
+        _canvas.create_text(pad, foot + band, text="No map yet: drive the Rhino", fill=palette.WARN,
+                            font=small, anchor="w")
     else:
         keys_row(1, (hotkey.CENTER, "center"), (hotkey.BORDER, "border"))
     keys_row(2, (hotkey.SIZE, "zoom"), (hotkey.MARK, "bookmark"))
     keys_row(3, (hotkey.TRACE, "plan rigs"), None, tags="plan_rigs")
-    if in_reach:
+    if _is_unmapped():
+        pass                     # 0 km² painted: the line above says so
+    elif in_reach:
         _canvas.create_text(width - pad, foot, text=f"{_coverage.painted_km2():.0f} km²",
                             fill=palette.ACCENT, font=bold, anchor="e")
     else:

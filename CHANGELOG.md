@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.2.2
+
+**Changed**
+
+- Minimap in the ship, under 2 km: without a saved map, but with a bookmark within 10 km, an empty map shows all bookmarks, with distance and direction to the nearest active one (a depleted one when there is no other). Before: nothing, so a teammate's bookmark on ground you never drove had no map. Nothing is painted or saved; the first drive in the Rhino starts the map at the droppoint, as before.
+
+**Fixed**
+
+- Upload: a teammate's bookmark is sent only when you mined there after a Depleted mark, or marked it depleted yourself. Before, every mark the plugin took off after 40 days was uploaded too (13 at one start); the server ignored it, the next full download set the mark again, and so on at each start. Team server 2.0.0 takes marks off after 40 days itself. An Amount edited on a teammate's bookmark stays on your PC.
+
+**Tests**
+
+- `rs_e2etest/team_upload_e2e.py` 10/10 (premise `team_upload.md`); on 8.2.1 5 of the first 9 pass.
+- `rs_e2etest/upload_e2e.py`: teammates' bookmarks are no longer expected in the upload.
+- `rs_e2etest/ship_e2e.py` checks 14-20 (premise `ship.md`), 42/42.
+
 ## 8.2.1
 
 **Fixed**
@@ -25,7 +41,7 @@
 
 - `rs_e2etest/upload_key_e2e.py` 14/14 on a copy of the live db: 8.1.2's `upload.py` sends one bookmark in each of 3 rounds (#386, #817, #386); 8.2.0 sends #386 once, then nothing; Reload team bookmarks with uploads off keeps the version 2 file; a deleted bookmark leaves the file.
 - `rs_e2etest/upload_e2e.py` check 20 changes an own bookmark (the newest row was a team one; rigs is not in the team checksum, it passed only through the bug); checks 5 and 25 pass again. `upload_body_id_e2e.py` check 1 starts from empty checksums.
-- `rs_e2etest/standalone_update_e2e.py`: written, not run yet.
+- `rs_e2etest/standalone_update_e2e.py` 24/24: the built 8.2.0 Setup.exe installed, Update clicked with real mouse events; an HTML download gives Retry update and the app stays; the Setup.exe download closes the app (exit 0), Setup replaces `_internal` and starts it again.
 
 ## 8.1.2
 

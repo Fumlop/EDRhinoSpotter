@@ -33,7 +33,8 @@ u = ctypes.WinDLL("user32", use_last_error=True)
 u.IsWindowVisible.argtypes = [wintypes.HWND]
 u.FindWindowW.restype = wintypes.HWND
 
-BODY, OTHER = "E2E Ship 1 a", "E2E Ship 2 b"
+BODY, OTHER, TEAM = "E2E Ship 1 a", "E2E Ship 2 b", "E2E Ship 3 c"
+SYSTEM = "E2E Ship"
 RADIUS = 1_500_000.0
 LAT, LON = 10.0, 20.0
 SRV_FLAGS = coverage.IN_SRV | 0x200000
@@ -94,9 +95,32 @@ def ship(lat, lon=LON, altitude=30.0, body=BODY, flags2=0):
             "Longitude": lon, "PlanetRadius": RADIUS, "Heading": 90, "Altitude": altitude}
 
 
-def tick(status):
-    minimap.update(root, status)
+def tick(status, system=None):
+    minimap.update(root, status, system)
     root.update()
+
+
+def bookmark(metres, material, depleted=False, east=0.0):
+    """A team bookmark on TEAM, `metres` north of LAT. Its db id."""
+    lon = LON + math.degrees(east / (RADIUS * math.cos(math.radians(LAT))))
+    with database.connect() as conn:
+        id = database.write_bookmark(conn, {
+            "system": SYSTEM, "planet_name": TEAM, "commodity": material, "rigs": 5, "team": True,
+            "latitude": north(metres), "longitude": lon, "planet_radius": RADIUS,
+            "commander": "E2E Mate", "marked_at": "2026-12-10T18:58:52+00:00",
+            "depleted_at": "2026-12-11T10:00:00+00:00" if depleted else None})
+    database.changed()
+    return id
+
+
+def texts():
+    c = minimap._canvas
+    return [c.itemcget(i, "text") for i in c.find_all() if c.type(i) == "text"]
+
+
+def grab(name):
+    """The map as drawn (the photo, not the screen), to look at."""
+    minimap._photo.write(os.path.join(OUT, name + ".png"), format="png")
 
 
 def shown():
@@ -210,6 +234,75 @@ try:
     tick(ship(LAT, body=OTHER))
     check("8 body with no saved map: not shown", not shown())
     check("8 and no map created for it", saved_maps(OTHER) == [], f"{saved_maps(OTHER)}")
+
+    # 14-20. bookmarks on a body with no saved map (8.2.2)
+    real_notice, minimap._notice = minimap._notice, None
+    bookmark(9000, "Monazite")
+    tick(ship(north(-2000), body=TEAM), SYSTEM)
+    check("14 nearest bookmark 11 km off: not shown", not shown())
+    tick(ship(north(0), body=TEAM), SYSTEM)
+    first = minimap._coverage
+    code = minimap._code("Monazite")
+    check("14 bookmark 9 km off, no saved map: shown, the way to it, says no map yet",
+          shown() and f"Nearest {code}  9.0 km N" in texts() and any("No map yet" in t for t in texts())
+          and not any("km²" in t for t in texts()), texts())
+    tick(ship(north(1000), body=TEAM), SYSTEM)
+    check("15 1 km on: distance follows, the same map kept", f"Nearest {code}  8.0 km N" in texts()
+          and minimap._coverage is first, texts())
+    tick(ship(north(1000), body=TEAM, altitude=2100), SYSTEM)
+    check("15 2100 m: down", not shown())
+
+    bookmark(2500, "Iridium", depleted=True)
+    bookmark(0, "Periclase Dunite", east=2000)
+    tick(ship(north(1000), body=TEAM), SYSTEM)
+    pd = minimap._code("Periclase Dunite")
+    check("16 depleted one nearer (1.5 km), active one at 2.2 km: the way to the active one",
+          f"Nearest {pd}  2.2 km SE" in texts(), texts())
+    marks = [m for m in minimap._drawn if isinstance(m, tuple) and m and isinstance(m[0], tuple) and len(m[0]) == 6]
+    check("16 all 3 bookmarks on the map, one depleted",
+          len(marks) == 1 and len(marks[0]) == 3 and sum(bool(m[3]) for m in marks[0]) == 1, f"{marks}")
+    grab("16-empty-map")
+    minimap.center_here()
+    check("17 centre key in the ship, 6 fixes: nothing painted, no map written",
+          minimap._coverage.version == 0 and not minimap._coverage.centered and saved_maps(TEAM) == [],
+          f"{minimap._coverage.version}, {saved_maps(TEAM)}")
+
+    # Out of reach of every bookmark and back: still the empty map, not a driven one
+    tick(ship(north(-12000), body=TEAM), SYSTEM)
+    away = shown(), minimap._coverage
+    tick(ship(north(1000), body=TEAM), SYSTEM)
+    check("17 12 km off: down, the empty map dropped; back: the empty map again",
+          away == (False, None) and shown() and minimap._is_unmapped()
+          and any("No map yet" in t for t in texts()), f"{away}, {texts()}")
+    tick(ship(north(-12000), body=TEAM), SYSTEM)
+
+    shell = minimap._coverage
+    tick(srv(north(1000), body=TEAM), SYSTEM)
+    cover = minimap._coverage
+    check("18 SRV out: a new map of its own with its origin at the drop, painted, usual texts",
+          cover is not shell and cover.origin == (north(1000), LON) and cover.version > 0 and minimap._unmapped is None
+          and any(t.startswith("Droppoint") for t in texts()) and any("km²" in t for t in texts()), texts())
+    check("18 and saved as map 1", saved_maps(TEAM) == ["map 1"], f"{saved_maps(TEAM)}")
+    tick(ship(north(1000), body=TEAM), SYSTEM)
+    check("18 docked: the driven map stays, not the empty one",
+          shown() and minimap._coverage is cover and minimap._unmapped is None)
+
+    tick(ship(north(14000), body=TEAM), SYSTEM)
+    check("19 14 km off: the empty map again (bookmark 5 km S)", shown() and f"Nearest {code}  5.0 km S" in texts(), texts())
+    tick(ship(north(10500), body=TEAM), SYSTEM)
+    check("19 back within 10 km of the driven map: that one, from the file",
+          shown() and minimap._unmapped is None and minimap._coverage.name == "map 1" and minimap._coverage.version > 0,
+          texts())
+
+    minimap.config.values[minimap.SHIP_KEY] = False
+    tick(ship(north(14000), body=TEAM), SYSTEM)
+    check("20 ship switch off: no empty map either", not shown())
+    minimap.config.values[minimap.SHIP_KEY] = True
+    tick(ship(north(14000), body=TEAM, flags2=minimap.ON_FOOT), SYSTEM)
+    check("20 on foot: not shown", not shown())
+    check("20 still one map file", saved_maps(TEAM) == ["map 1"], f"{saved_maps(TEAM)}")
+    minimap._notice = real_notice
+    tick(srv(north(300)))
 
     # 9. on foot
     tick(ship(north(300), flags2=minimap.ON_FOOT))
