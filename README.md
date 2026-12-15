@@ -140,6 +140,7 @@ Borderless or windowed mode only.
 - Shows up in the SRV while Elite is in front. It paints 2 km (your scanner range) around where you drive; 12 km across, north up.
 - Your bookmarks are dots with a material code: green = active, red = depleted.
 - In the ship, under 2 km over a saved map: the map, with a dashed 2 km ring where an SRV dropped here would scan.
+- No saved map there, but a bookmark within 10 km (yours or a teammate's): an empty map with the dots, and the way to the nearest active one.
 - At 2x zoom: a solid line to the nearest bookmark of the same material, a dotted one to the next cheaper one.
 - Saved per body. Come back within 10 km and it continues the same map.
 - "Painted" means you drove within 2 km of it, not that the game confirms a scan.

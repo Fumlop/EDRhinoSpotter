@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.2.2
+
+**Changed**
+
+- Minimap in the ship, under 2 km: without a saved map, but with a bookmark within 10 km, an empty map shows all bookmarks, with distance and direction to the nearest active one (a depleted one when there is no other). Before: nothing, so a teammate's bookmark on ground you never drove had no map. Nothing is painted or saved; the first drive in the Rhino starts the map at the droppoint, as before.
+
+**Tests**
+
+- `rs_e2etest/ship_e2e.py` checks 14-20 (premise `ship.md`), 42/42.
+
 ## 8.2.1
 
 **Fixed**

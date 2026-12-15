@@ -28,7 +28,7 @@ try:
 except ImportError:         # a bare interpreter without it
     requests = None
 
-VERSION = "8.2.1"
+VERSION = "8.2.2"
 
 # For testing the update path without publishing a throwaway release: set
 # RHINOSPOTTER_VERSION to something older and the running plugin will see the
