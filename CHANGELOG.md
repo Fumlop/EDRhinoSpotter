@@ -6,8 +6,14 @@
 
 - Minimap in the ship, under 2 km: without a saved map, but with a bookmark within 10 km, an empty map shows all bookmarks, with distance and direction to the nearest active one (a depleted one when there is no other). Before: nothing, so a teammate's bookmark on ground you never drove had no map. Nothing is painted or saved; the first drive in the Rhino starts the map at the droppoint, as before.
 
+**Fixed**
+
+- Upload: a teammate's bookmark is sent only when you mined there after a Depleted mark, or marked it depleted yourself. Before, every mark the plugin took off after 40 days was uploaded too (13 at one start); the server ignored it, the next full download set the mark again, and so on at each start. Team server 2.0.0 takes marks off after 40 days itself. An Amount edited on a teammate's bookmark stays on your PC.
+
 **Tests**
 
+- `rs_e2etest/team_upload_e2e.py` 9/9 (premise `team_upload.md`); on 8.2.1 4 of 9 pass.
+- `rs_e2etest/upload_e2e.py`: teammates' bookmarks are no longer expected in the upload.
 - `rs_e2etest/ship_e2e.py` checks 14-20 (premise `ship.md`), 42/42.
 
 ## 8.2.1

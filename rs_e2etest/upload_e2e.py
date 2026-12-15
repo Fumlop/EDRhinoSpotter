@@ -147,7 +147,16 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{server.server_address[1]}/upload"
 upload.NEW_BOOKMARKS_CHECK_INTERVAL = 0.5    # s; read by the worker on each wait
-expected = len(rs_api.bookmarks())
+
+
+def to_send():
+    """Bookmarks the plugin has to upload: own ones, and teammates' ones this commander mined
+    after a Depleted mark or marked depleted (8.2.2)."""
+    return [b for b in rs_api.bookmarks()
+            if not b["team"] or b["mined_again_at"] or (b["depleted"] and not b["depleted_by"])]
+
+
+expected = len(to_send())
 
 try:
     # 1. Linux: no LOCALAPPDATA
@@ -184,7 +193,7 @@ try:
     got = done(core)
     sent = deposits()
     check("4 enabled: uploaded in batches of 50", got and len(posts) == -(-expected // 50), f"{len(posts)} posts")
-    check("4 every bookmark sent", len(sent) == expected, f"{len(sent)} of {expected}")
+    check("4 every own bookmark sent, teammates' only where mined again or marked by me", len(sent) == expected, f"{len(sent)} of {expected}")
     check("4 access key sent", got and posts[0].get("access_key") == "e2e-key")
     saved = json.loads(upload.UPLOAD_DATA_FILEPATH.read_text(encoding="utf-8"))
     check("4 server without upload tokens (pre-8.0.0): access key on every POST, no token stored",
@@ -193,7 +202,7 @@ try:
     check("4 server without rev (no download): no empty or 'after' POST, no download state stored",
           all(p["deposits"] and "after" not in p for p in posts) and saved.get("download_rev") is None,
           f"{[len(p['deposits']) for p in posts]}, download_rev {saved.get('download_rev')}")
-    stored = [b.get("commander") for b in rs_api.bookmarks()]
+    stored = [b.get("commander") for b in to_send()]
     check("4 CMDR names sent as stored by default",
           bool(sent) and [b.get("commander") for b in sent] == stored)
     check("4 upload_data.json written",
@@ -317,8 +326,8 @@ try:
     nameless.stop()
     count = len(deposits())
     check("17 premise: rs_api returns a bookmark with system None", premise)
-    check("17 bookmark without system: all uploaded", count == len(rs_api.bookmarks()),
-          f"{count} of {len(rs_api.bookmarks())}")
+    check("17 bookmark without system: all uploaded", count == len(to_send()),
+          f"{count} of {len(to_send())}")
 
     # 18. worker only with URL and access key set
     config.set(upload.UPLOAD_URL_KEY, URL)
@@ -374,7 +383,7 @@ try:
         time.sleep(0.02)
     batched.stop()
     config.set(upload.UPLOAD_URL_KEY, URL)
-    total = len(rs_api.bookmarks())
+    total = len(to_send())
     sizes = [len(p["deposits"]) for p in posts]
     check("21 one POST per 50 bookmarks", sizes == [min(50, total - i) for i in range(0, total, 50)], str(sizes))
     check("21 progress seen rising, total right",
@@ -447,7 +456,7 @@ try:
         return deposits()
 
     upload.UPLOAD_DATA_FILEPATH.unlink(missing_ok=True)
-    marks = rs_api.bookmarks()
+    marks = to_send()
     sent = one_round()
     by_key = {(d["system"], d["body"], d["latitude"], d["longitude"]): d for d in sent}
     with_address = [b for b in marks if b["system_address"] is not None]
@@ -475,7 +484,7 @@ try:
     address = with_address[0]["system_address"]
     picked = rs_api.bookmarks(system_address=address)
     check("25 rs_api.bookmarks(system_address=...) returns exactly that system's bookmarks",
-          picked and len(picked) == sum(1 for b in marks if b["system_address"] == address)
+          picked and len(picked) == sum(1 for b in rs_api.bookmarks() if b["system_address"] == address)
           and all(b["system_address"] == address for b in picked), f"{len(picked)} for {address}")
 
     # 24. Hostile server: redirect, oversized answer, bad names in a download

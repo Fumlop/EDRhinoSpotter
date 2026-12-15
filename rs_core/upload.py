@@ -168,8 +168,17 @@ class UploadCore():
         body_name = body[len(system)+1:] if system and body.startswith(system) else body
         return f"{system}, {body_name} ({bookmark['latitude']}, {bookmark['longitude']})"
 
+    @staticmethod
+    def _is_teammates(bookmark) -> bool:
+        """A team bookmark with no mark of this commander: no ton mined there after a Depleted mark
+        (`mined_again_at`), no Depleted mark without a teammate's name (`depleted_by`). Taken off
+        Depleted by time (yields.regrow) counts as none: the server does that itself."""
+        mine = bookmark['mined_again_at'] or (bookmark['depleted'] and not bookmark['depleted_by'])
+        return bool(bookmark.get('team')) and not mine
+
     def _get_new_bookmarks(self) -> list:
-        """rs_api.bookmarks() not uploaded yet, or changed since their last upload.
+        """rs_api.bookmarks() not uploaded yet, or changed since their last upload; a teammate's
+        (_is_teammates) is never sent, its checksum only noted.
 
         After a version 1-2 file: a legacy checksum equal to the bookmark's moves to its id;
         of two bookmarks on one legacy key, the one that does not match is sent once.
@@ -183,7 +192,11 @@ class UploadCore():
                     and self._legacy_checksums.get(self._legacy_key(bookmark)) == checksum):
                 self._uploaded_bookmarks_checksums[key] = checksum
                 adopted += 1
-            if self._uploaded_bookmarks_checksums.get(key) != checksum:
+            if self._uploaded_bookmarks_checksums.get(key) == checksum:
+                continue
+            if self._is_teammates(bookmark):
+                self._uploaded_bookmarks_checksums[key] = checksum
+            else:
                 bookmarks.append(bookmark)
         if marks:                                 # [] on a db read error: keep everything for the next check
             for key in self._uploaded_bookmarks_checksums.keys() - {self._get_bookmark_dict_key(b) for b in marks}:
