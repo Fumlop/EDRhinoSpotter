@@ -92,6 +92,18 @@ def rows():
     return found
 
 
+def body_rows():
+    """Row frames of the rail's bodies: row -> inner -> name, medal, distance, count (scan._rail_body)."""
+    found = []
+    for frame in descend(scan._panes["rail"]):
+        kids = frame.winfo_children()
+        inner = kids[0].winfo_children() if len(kids) == 1 and isinstance(kids[0], tk.Frame) else []
+        labels = [str(w.cget("text")) for w in inner if isinstance(w, tk.Label)]
+        if len(inner) == 4 and any(t.endswith(" Ls") or t == "-" for t in labels):
+            found.append(frame)
+    return found
+
+
 def listed():
     """[(system, bookmarks)] as drawn; an empty count cell is 0."""
     return [(str(name.cget("text")), int((str(count.cget("text")) or "0 bm").split()[0]))
@@ -142,26 +154,27 @@ try:
     want = expected()
     assert len(want) >= 2, "live db needs bookmarks in 2+ systems"
     with sqlite3.connect(database.PATH) as conn:
-        by_material = conn.execute(
-            "SELECT commodity, count(DISTINCT system) FROM bookmarks "
-            "WHERE system IS NOT NULL AND commodity IS NOT NULL GROUP BY commodity").fetchall()
-    partial = [material for material, n in by_material if n < len(want)]
-    assert partial, "live db needs a material bookmarked in some systems and not in others"
-    # home: a system with cached bodies, so a fold rebuilds the rail without a full _draw.
+        materials = [row[0] for row in conn.execute(
+            "SELECT DISTINCT commodity FROM bookmarks "
+            "WHERE system IS NOT NULL AND commodity IS NOT NULL ORDER BY commodity")]
+    # home: its body pane is drawn (a fold then rebuilds the rail only) and its rail has body rows.
     home = None
     for system, _ in want:
         jump(system)
         reopen()
-        if scan._panes.get("body") is not None:
+        if scan._panes.get("body") is not None and body_rows():
             home = system
             break
-    assert home, "live db needs a bookmarked system with cached bodies"
+    assert home, "live db needs a bookmarked system whose rail lists a body"
     away = next(system for system, _ in want if system != home)
+    partial = [material for material in materials
+               if any(not n and system != home for system, n in expected(material))]
+    assert partial, "live db needs a material that a system other than home does not hold"
     dumps.append(f"home={home} away={away} focus={partial[0]}")
 
     # 1: folded on open
-    check("1 open: folded, bodies listed", not unfolded() and rows() == []
-          and any("landable" in t for t in texts()), repr(fold().cget("text")))
+    check("1 open: folded, bodies listed", not unfolded() and rows() == [] and body_rows(),
+          f"{fold().cget('text')!r} {len(body_rows())} body rows")
     check("1 fold fits the rail", fold().master.winfo_reqwidth() <= scan.RAIL_WIDTH - 26,
           f"{fold().master.winfo_reqwidth()} px of {scan.RAIL_WIDTH - 26}")
 
@@ -174,14 +187,23 @@ try:
     dump("2 unfolded")
     check("2 click unfolds: every system, newest mark first, its bookmarks",
           unfolded() and listed() == want, f"{listed()} vs {want}")
-    check("2 the list replaces the bodies", not any("landable" in t for t in texts()))
+    check("2 the list replaces the system heading and the bodies; the material picker stays",
+          body_rows() == [] and not any("landable" in t for t in texts())
+          and "MATERIAL FILTER" in texts(), f"{len(body_rows())} body rows")
     check("2 only the rail rebuilt: no _draw, middle and card the same widgets",
           not draws and all(w.winfo_exists() for w in middle_card), f"{len(draws)} draws")
-    scan._draw = real_draw
 
     # 3: the shown system's row
     lit = [str(name.cget("text")) for name, _, _ in rows() if str(name.cget("fg")) == scan.GOLD]
     check("3 only the shown system's row is gold", lit == [home], repr(lit))
+    picked = scan._state["body"]
+    click_system(home)
+    check("3 its row clicked, not browsing: folded, no _draw, the picked body kept",
+          not unfolded() and rows() == [] and not draws and scan._state["system"] is None
+          and picked is not None and scan._state["body"] == picked,
+          f"{len(draws)} draws, body {scan._state['body']!r}")
+    scan._draw = real_draw
+    click(fold())
 
     # 4: survives a full redraw
     scan.refresh()
@@ -205,8 +227,8 @@ try:
     click(fold())
     opened = unfolded()
     click(fold())
-    check("6 second click folds it: bodies back", opened and not unfolded() and rows() == []
-          and any("landable" in t for t in texts()))
+    check("6 second click folds it: bodies back",
+          opened and not unfolded() and rows() == [] and body_rows())
 
     # 7: pick another system
     click(fold())
@@ -234,23 +256,35 @@ try:
           f"system={scan._state['system']!r} title={scan._window.title()!r}")
 
     # 10: a search hit folds the list
+    def search_hit():
+        return next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Label)
+                    and str(w.cget("text")).startswith(away[:24])
+                    and str(w.cget("text")).endswith(" bm"))
+
     click(fold())
+    opened = unfolded()
     search = next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Entry))
     search.insert(0, away[:scan.SEARCH_MIN + 1])
     root.update()
-    hit = next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Label)
-               and str(w.cget("text")).startswith(away[:24]) and str(w.cget("text")).endswith(" bm"))
-    click(hit)
+    click(search_hit())
     check("10 search hit with the list unfolded: shown, list folded",
-          scan._state["system"] == away and not unfolded() and rows() == [],
+          opened and scan._state["system"] == away and not unfolded() and rows() == [],
           f"system={scan._state['system']!r}")
+    click(fold())
+    opened = unfolded()
+    click(search_hit())
+    check("10 search hit on the system already shown: list folded",
+          opened and scan._state["system"] == away and not unfolded() and rows() == [],
+          f"opened={opened} system={scan._state['system']!r}")
     scan._back_to_live()
     root.update()
 
     # 11: closed while unfolded
     click(fold())
+    opened = unfolded()
     reopen()
-    check("11 reopened after a close while unfolded: folded", not unfolded() and rows() == [])
+    check("11 reopened after a close while unfolded: folded",
+          opened and not unfolded() and rows() == [])
 
     # 12: material filter
     for focus in partial[:2]:
@@ -263,11 +297,13 @@ try:
         blank = sorted(str(name.cget("text")) for name, count, _ in rows()
                        if not str(count.cget("text")))
         without = sorted(system for system, n in want_focus if not n and system != home)
+        lit = [str(name.cget("text")) for name, _, _ in rows() if str(name.cget("fg")) == scan.GOLD]
         check(f"12 {focus}: only its bookmarks counted, every system listed",
               listed() == want_focus and any(not n for _, n in want_focus),
               f"{listed()} vs {want_focus}")
-        check(f"12 {focus}: a system without it is dimmed, no count",
-              dim == without and set(without) <= set(blank), f"dim={dim} blank={blank}")
+        check(f"12 {focus}: the systems without it dimmed, no count; the shown one stays gold",
+              without and dim == without and set(without) <= set(blank) and lit == [home],
+              f"dim={dim} blank={blank} gold={lit}")
 
     # 13: a name longer than the rail
     with sqlite3.connect(database.PATH) as conn:
@@ -284,6 +320,24 @@ try:
           and frame.winfo_width() <= scan.RAIL_WIDTH,
           f"count x={count.winfo_x()} w={count.winfo_width()} of {inner.winfo_width()}, "
           f"row {frame.winfo_width()} of {scan.RAIL_WIDTH}")
+
+    # 14: the last bookmark deleted while unfolded
+    opened = unfolded()
+    with sqlite3.connect(database.PATH) as conn:
+        conn.execute("DELETE FROM bookmarks")
+        maps = conn.execute("SELECT count(*) FROM maps").fetchone()[0]
+    scan.refresh()
+    root.update()
+    rail = [w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Label)]
+    plain = [w for w in rail if str(w.cget("text")) == "0 bookmarks"]
+    arrows = [w for w in rail if str(w.cget("text"))[:2] in ("▶ ", "▼ ")
+              and " bookmark" in str(w.cget("text"))]
+    for label in plain:
+        click(label)
+    check("14 every bookmark deleted while unfolded: folded, heading back, no fold to click",
+          opened and not scan._state["systems"] and rows() == [] and arrows == []
+          and any("landable" in t for t in texts()) and len(plain) == (1 if maps else 0),
+          f"systems={scan._state['systems']} arrows={len(arrows)} plain={len(plain)} maps={maps}")
 except Exception:
     check("harness ran without an exception", False, traceback.format_exc())
 finally:

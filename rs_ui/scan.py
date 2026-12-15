@@ -110,7 +110,7 @@ _state = {
     "grounds_for": None,  # the body whose ground was last unfolded by _rail
     "status": "",
     "import": "",         # what is typed in the import box
-    "system": None,       # a system browsed from the search box, or None for the live one
+    "system": None,       # a system browsed (search box, systems list), or None for the live one
     "search": "",         # what is typed in the search box
     "systems": False,     # the rail lists the systems with bookmarks, not the bodies
     "here": None,         # _key() of the bookmark within yields.ATTRIBUTE_M of the SRV
@@ -568,13 +568,20 @@ def _loc(index):
 
 
 def _rail(parent, register, sheet, focus, variable, materials, listed, body, live=None):
-    """The search box, the system, the material picker, and every body under it."""
+    """The search box, the system, the material picker, and every body under it.
+
+    With the systems list unfolded: the search box, the picker, a row per system.
+    """
     head = tk.Frame(parent, bg=PANEL)
     head.pack(fill="x", padx=13, pady=(14, 0))
     _search_box(head)
     if _state["systems"]:
+        if variable is not None and materials:
+            _picker(parent, variable, materials, focus)
         _rail_footer(parent, sheet)
-        _rail_systems(_scrollable(parent, "systems", bg=PANEL, padx=(0, 0)), focus, register.system)
+        systems = _scrollable(parent, "systems", bg=PANEL, padx=(0, 0))
+        for system, marks in _bookmarked_systems(focus):
+            _rail_system(systems, system, marks, system == register.system)
         return
     name = tk.Label(head, text=register.system or "no system yet", bg=PANEL, fg=FG,
                     anchor="w", justify="left", font=("Segoe UI", 12, "bold"),
@@ -583,7 +590,7 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
     # <Button-1> on the system name runs rs_ui/rhino.py; no label says so.
     name.bind("<Button-1>", lambda event: rhino.run(name.winfo_toplevel()))
 
-    # Only while a searched system is shown.
+    # Only while a system other than the ship's is shown.
     if _state["system"] and live is not None and live.system:
         back = widgets.button(head, f"\u25c0  Back to {live.system}", _back_to_live)
         back.config(fg=GOOD, font=("Segoe UI", 9, "bold"))
@@ -705,8 +712,11 @@ def _search_box(parent):
     hits = tk.Frame(parent, bg=PANEL)
     hits.pack(fill="x")
     line = _totals_line(totals)
+    foldable = bool(line and totals[0])
+    if not foldable:
+        _state["systems"] = False     # no fold left to close the list with
     if line:
-        _totals_row(parent, line, foldable=bool(totals[0]))
+        _totals_row(parent, line, foldable)
 
     def redraw(*_):
         text = typed.get().strip().lower()
@@ -747,15 +757,9 @@ def _totals_row(parent, line, foldable):
 
 
 def _toggle_systems():
-    """The rail lists the systems with bookmarks, or the bodies again; rebuilds the rail only."""
+    """The rail lists the systems with bookmarks, or the bodies again."""
     _state["systems"] = not _state["systems"]
     refresh_rail()
-
-
-def _rail_systems(parent, focus, shown):
-    """The rail with the systems list unfolded: a row per system holding bookmarks."""
-    for system, marks in _bookmarked_systems(focus):
-        _rail_system(parent, system, marks, system == shown)
 
 
 def _rail_system(parent, system, marks, chosen):
@@ -786,9 +790,11 @@ def _pick_system(system):
 
 
 def _browse(system):
-    """Show a searched system. Nothing about marking changes - the panel's
-    Bookmark button reads the journal, not this."""
+    """Show another system, picked in the search box or the systems list. Nothing
+    about marking changes - the panel's Bookmark button reads the journal, not this."""
     if system == _state["system"]:
+        if _state["systems"]:
+            _toggle_systems()
         return
     _reset(system=system, body=None, systems=False,
            status=f"Showing {system}. Bookmark still marks where the ship is.")
