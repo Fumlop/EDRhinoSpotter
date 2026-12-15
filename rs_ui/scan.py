@@ -629,8 +629,8 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
 def arrived():
     """Redraw an open window for the system just jumped to, without raising it.
 
-    Drops the picked body, bookmark and map of the old system. A system browsed
-    from the search box stays shown.
+    Drops the picked body, bookmark and map of the old system. A browsed system
+    stays shown.
     """
     if not is_open():
         return
@@ -640,9 +640,9 @@ def arrived():
 
 
 def _shown_register(live):
-    """The live register, or a searched system's from the body cache (Register.adopt).
+    """The live register, or a browsed system's from the body cache (Register.adopt).
 
-    The searched one is kept in _browsed between draws: adopt() re-reads the cache.
+    The browsed one is kept in _browsed between draws: adopt() re-reads the cache.
     """
     global _browsed
     system = _state["system"]
@@ -698,7 +698,10 @@ def _totals_line(totals):
 
 
 def _search_box(parent):
-    """SYSTEMS WITH BOOKMARKS box: up to SEARCH_HITS matches from SEARCH_MIN letters; a pick browses it."""
+    """SYSTEMS WITH BOOKMARKS box: up to SEARCH_HITS matches from SEARCH_MIN letters; a pick browses it.
+
+    Under it the totals row; without bookmarks to fold, _state["systems"] is cleared here.
+    """
     typed = tk.StringVar(value=_state["search"])
     entry = tk.Entry(parent, textvariable=typed, bg=BG, fg=FG, insertbackground=FG,
                      relief="solid", borderwidth=1, highlightthickness=0,
@@ -778,7 +781,8 @@ def _rail_system(parent, system, marks, chosen):
 
 
 def _pick_system(system):
-    """A row of the systems list. The shown system: fold only; the ship's: _back_to_live."""
+    """A row of the systems list. The ship's system: _back_to_live while another
+    is browsed, else fold only; the browsed one: fold only; any other: _browse."""
     live = _scan[0] if _scan else None
     target = None if live is not None and system == live.system else system
     if target == _state["system"]:

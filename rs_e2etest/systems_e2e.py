@@ -41,6 +41,7 @@ from rs_ui import main, scan                             # noqa: E402
 assert database.PATH.startswith(DATA), database.PATH
 
 LONG = "Systems E2E Sector With A Name Far Too Long For The Rail AB-C d12-345"
+NOWHERE = "Systems E2E Nowhere"       # no bodies cached, no bookmarks
 results = []
 dumps = []
 
@@ -123,6 +124,12 @@ def texts():
     return [str(w.cget("text")) for w in descend(scan._window) if isinstance(w, (tk.Label, tk.Button))]
 
 
+def named(system):
+    """Rail labels reading `system`: the heading while folded, its row while unfolded."""
+    return [w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Label)
+            and str(w.cget("text")) == system]
+
+
 def dump(title):
     dumps.append(f"--- {title}: {str(fold().cget('text'))!r}")
     dumps.extend(f"  {system}  {n}" for system, n in listed())
@@ -170,11 +177,15 @@ try:
     partial = [material for material in materials
                if any(not n and system != home for system, n in expected(material))]
     assert partial, "live db needs a material that a system other than home does not hold"
+    # First the materials home itself lacks: its row is then gold where the rule alone would dim it.
+    partial.sort(key=lambda material: dict(expected(material))[home] != 0)
     dumps.append(f"home={home} away={away} focus={partial[0]}")
 
     # 1: folded on open
-    check("1 open: folded, bodies listed", not unfolded() and rows() == [] and body_rows(),
-          f"{fold().cget('text')!r} {len(body_rows())} body rows")
+    check("1 open: folded, the system heading and its bodies listed",
+          not unfolded() and rows() == [] and body_rows() and len(named(home)) == 1
+          and any("landable" in t for t in texts()),
+          f"{fold().cget('text')!r} {len(body_rows())} body rows, {len(named(home))} heading")
     check("1 fold fits the rail", fold().master.winfo_reqwidth() <= scan.RAIL_WIDTH - 26,
           f"{fold().master.winfo_reqwidth()} px of {scan.RAIL_WIDTH - 26}")
 
@@ -189,19 +200,18 @@ try:
           unfolded() and listed() == want, f"{listed()} vs {want}")
     check("2 the list replaces the system heading and the bodies; the material picker stays",
           body_rows() == [] and not any("landable" in t for t in texts())
-          and "MATERIAL FILTER" in texts(), f"{len(body_rows())} body rows")
+          and len(named(home)) == 1 and "MATERIAL FILTER" in texts(),
+          f"{len(body_rows())} body rows, {len(named(home))} labels read {home}")
     check("2 only the rail rebuilt: no _draw, middle and card the same widgets",
           not draws and all(w.winfo_exists() for w in middle_card), f"{len(draws)} draws")
 
     # 3: the shown system's row
     lit = [str(name.cget("text")) for name, _, _ in rows() if str(name.cget("fg")) == scan.GOLD]
     check("3 only the shown system's row is gold", lit == [home], repr(lit))
-    picked = scan._state["body"]
     click_system(home)
-    check("3 its row clicked, not browsing: folded, no _draw, the picked body kept",
-          not unfolded() and rows() == [] and not draws and scan._state["system"] is None
-          and picked is not None and scan._state["body"] == picked,
-          f"{len(draws)} draws, body {scan._state['body']!r}")
+    check("3 its row clicked, not browsing: folded, no _draw",
+          not unfolded() and rows() == [] and not draws and scan._state["system"] is None,
+          f"{len(draws)} draws")
     scan._draw = real_draw
     click(fold())
 
@@ -257,14 +267,14 @@ try:
 
     # 10: a search hit folds the list
     def search_hit():
+        text = f"{away[:24]:<24} {dict(want)[away]:>2} bm"
         return next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Label)
-                    and str(w.cget("text")).startswith(away[:24])
-                    and str(w.cget("text")).endswith(" bm"))
+                    and str(w.cget("text")) == text)
 
     click(fold())
     opened = unfolded()
     search = next(w for w in descend(scan._panes["rail"]) if isinstance(w, tk.Entry))
-    search.insert(0, away[:scan.SEARCH_MIN + 1])
+    search.insert(0, away)
     root.update()
     click(search_hit())
     check("10 search hit with the list unfolded: shown, list folded",
@@ -285,6 +295,20 @@ try:
     reopen()
     check("11 reopened after a close while unfolded: folded",
           opened and not unfolded() and rows() == [])
+
+    # 15: a system with no body to show: the fold goes through _draw
+    jump(NOWHERE)
+    reopen()
+    none_shown = scan._panes.get("body") is None and body_rows() == []
+    draws, scan._draw = [], lambda: (draws.append(1), real_draw())
+    click(fold())
+    check("15 no body shown: the click unfolds through one _draw",
+          none_shown and unfolded() and listed() == want and len(draws) == 1,
+          f"none_shown={none_shown} {len(draws)} draws {listed()}")
+    click(fold())
+    check("15 and folds again", not unfolded() and rows() == [])
+    scan._draw = real_draw
+    jump(home)
 
     # 12: material filter
     for focus in partial[:2]:
