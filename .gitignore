@@ -13,6 +13,9 @@ lab/
 # of the repo until something imports it again.
 lib/
 
+# Editor settings of this PC.
+.vscode/settings.json
+
 # Release zips, built from a tag and uploaded, not kept.
 RhinoSpotter-*.zip
 
