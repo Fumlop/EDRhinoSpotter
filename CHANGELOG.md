@@ -41,7 +41,7 @@
 
 - `rs_e2etest/upload_key_e2e.py` 14/14 on a copy of the live db: 8.1.2's `upload.py` sends one bookmark in each of 3 rounds (#386, #817, #386); 8.2.0 sends #386 once, then nothing; Reload team bookmarks with uploads off keeps the version 2 file; a deleted bookmark leaves the file.
 - `rs_e2etest/upload_e2e.py` check 20 changes an own bookmark (the newest row was a team one; rigs is not in the team checksum, it passed only through the bug); checks 5 and 25 pass again. `upload_body_id_e2e.py` check 1 starts from empty checksums.
-- `rs_e2etest/standalone_update_e2e.py`: written, not run yet.
+- `rs_e2etest/standalone_update_e2e.py` 24/24: the built 8.2.0 Setup.exe installed, Update clicked with real mouse events; an HTML download gives Retry update and the app stays; the Setup.exe download closes the app (exit 0), Setup replaces `_internal` and starts it again.
 
 ## 8.1.2
 

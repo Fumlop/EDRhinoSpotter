@@ -80,7 +80,7 @@ installer/           Setup.exe: build.py (PyInstaller + Inno Setup), RhinoSpotte
 
 - In-app update for the installed exe: Update downloads the release's Setup.exe, runs it
   silently, closes, and Setup restarts it (`RhinoSpotter.iss` `RestartAfterUpdate`).
-  E2E `rs_e2etest/standalone_update_e2e.py` written, not run yet.
+  E2E `rs_e2etest/standalone_update_e2e.py` 24/24.
 - Settings: Journal folder (Browse..., Default); the tail moves to it on OK, no restart.
 - Fixed: crashed at start on 5.8.0+, its config had no get_list/delete.
 - Journal feed keeps only what the plugin reads (cmdr, system, body ids).
