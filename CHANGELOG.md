@@ -12,7 +12,7 @@
 
 **Tests**
 
-- `rs_e2etest/team_upload_e2e.py` 9/9 (premise `team_upload.md`); on 8.2.1 4 of 9 pass.
+- `rs_e2etest/team_upload_e2e.py` 9/9 (premise `team_upload.md`); on 8.2.1 5 of 9 pass.
 - `rs_e2etest/upload_e2e.py`: teammates' bookmarks are no longer expected in the upload.
 - `rs_e2etest/ship_e2e.py` checks 14-20 (premise `ship.md`), 42/42.
 
