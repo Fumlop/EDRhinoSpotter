@@ -36,7 +36,7 @@ MINED_W = 9
 LEFT_W = 15          # "≈ 1,430-4,200 t", 15 characters; rows omit " left", the header has it
 ICON_PX = 16         # terrain and note icons in a bookmark row, at UI scale 100 %
 NOTE_TIP = 80        # characters of a note in its icon's tooltip
-TERRAIN_WORDS = {"flat": "flat ground", "hills": "hills"}
+TERRAIN_WORDS = {"flat": "flat ground", "hills": "hills", "rough": "too rough to land"}
 # The map table: location, the maps on it, how many bookmarks lie on them.
 LOCATION_W = 10
 MAPS_W = 22
@@ -2183,13 +2183,18 @@ def _terrain_of(record):
     return terrain if terrain in cards.TERRAINS else None
 
 
+def terrain_colour(terrain):
+    """Icon colour: DIM not set, ALERT too rough to land, else ACCENT."""
+    return DIM if terrain is None else palette.ALERT if terrain == "rough" else ACCENT
+
+
 def _terrain_after(record):
     """The cards.TERRAINS value a click sets."""
     return cards.TERRAINS[(cards.TERRAINS.index(_terrain_of(record)) + 1) % len(cards.TERRAINS)]
 
 
 def _terrain_button(row, record, bg):
-    """Terrain icon: '?' MUTED when not set, flat / hills ACCENT; a click steps cards.TERRAINS."""
+    """Terrain icon in terrain_colour(), '?' when not set; a click steps cards.TERRAINS."""
     button = _icon_button(row, bg, lambda: _step_terrain(button, record), lambda: _terrain_tip(record), "T")
     _terrain_show(button, record, bg)
     return button
@@ -2197,7 +2202,7 @@ def _terrain_button(row, record, bg):
 
 def _terrain_show(button, record, bg):
     terrain = _terrain_of(record)
-    _icon_show(button, f"terrain-{terrain or 'none'}", ACCENT if terrain else DIM, bg)
+    _icon_show(button, f"terrain-{terrain or 'none'}", terrain_colour(terrain), bg)
 
 
 def _terrain_tip(record):

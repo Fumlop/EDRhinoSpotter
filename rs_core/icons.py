@@ -8,7 +8,7 @@ No tkinter - rs_ui/scan.py converts what comes out of here.
 
 import os
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from rs_core import palette
 
@@ -41,4 +41,15 @@ def image(name, colour, px, background=palette.BG):
     tinted = Image.merge("RGB", [shade.point([int(c * f) for f in lut]) for c in rgb])
     out = Image.new("RGB", (px, px), palette.rgb(background))
     out.paste(tinted, (0, 0), mask.getchannel("A"))
+    return out
+
+
+def chip(name, colour, px, background, edge):
+    """Icon `name` centred on `background` with a 1 px `edge` border, (px + 12) x (px + 8) RGB.
+    The border is in the picture: EDMC's theme recolours the widget behind it."""
+    out = Image.new("RGB", (px + 12, px + 8), palette.rgb(background))
+    out.paste(image(name, colour, px, background), (6, 4))
+    border = (0, 0, out.width - 1, out.height - 1)
+    ImageDraw.Draw(out).rectangle(border, outline=palette.rgb(edge))
+
     return out

@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.2.3
+
+**Added**
+
+- RhinoData: click `N bookmarks` under the search box for a list of every system with bookmarks, most recently marked first; a click on a system shows it. With a material picked, only its bookmarks are counted. By dazmagar, #62.
+- Terrain on the Bookmark form (Ctrl+Alt+X window, EDMC panel, RhinoData): flat ground, hills or too rough to land; a second click clears it. It goes back to not set after each bookmark. Bookmark pressed again on a saved spot changes its terrain only when one is picked.
+- Terrain `too rough to land` (`rough`, red icon), also in the click cycle of the RhinoData rows. Share bookmark leaves it out: 8.2.2 and older refuse a code with a terrain they do not know. Team server up to 2.1.0 stores it as not set.
+
+**Tests**
+
+- `rs_e2etest/terrain_e2e.py` 20/20 (premise `terrain.md`).
+
 ## 8.2.2
 
 **Changed**

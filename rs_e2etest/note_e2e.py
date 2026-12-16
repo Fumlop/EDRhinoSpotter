@@ -119,8 +119,8 @@ def type_text(text):
 
 
 def colour_of(index):
-    """Nearest of MUTED / ACCENT / GOLD by hue (r, g, b over their sum) to the brightest 3 % pixels of row
-    button `index`, from a screen grab. Hue, not RGB distance: icons.image() shades a colour down to 35 %,
+    """Nearest of MUTED / ACCENT / GOLD / ALERT by hue (r, g, b over their sum) to the
+    brightest 3 % pixels of row button `index`, from a screen grab. Hue, not RGB distance: icons.image() shades a colour down to 35 %,
     and a shaded ACCENT (117, 179, 204) lies nearer MUTED (124, 149, 184) by RGB distance."""
     x, y, w, h = row_buttons()[index][1]
     box = tuple(int(v * ratio) for v in (x, y, x + w, y + h))
@@ -131,7 +131,8 @@ def colour_of(index):
     def hue(rgb):
         return [c / (sum(rgb) or 1) for c in rgb]
 
-    named = {"MUTED": palette.MUTED, "ACCENT": palette.ACCENT, "GOLD": palette.GOLD}
+    named = {"MUTED": palette.MUTED, "ACCENT": palette.ACCENT,
+             "GOLD": palette.GOLD, "ALERT": palette.ALERT}
     return min(named, key=lambda n: sum((a - b) ** 2 for a, b in zip(hue(mean), hue(palette.rgb(named[n])))))
 
 
@@ -185,7 +186,8 @@ def body():
         # 2 terrain cycle by real clicks; no _draw: rail and middle frames are the same widgets after
         panes = on_tk(lambda: (str(scan._panes["rail"]), str(scan._panes["middle"])))
         seen = []
-        for want, colour in (("flat", "ACCENT"), ("hills", "ACCENT"), (None, "MUTED"), ("flat", "ACCENT")):
+        for want, colour in (("flat", "ACCENT"), ("hills", "ACCENT"), ("rough", "ALERT"),
+                             (None, "MUTED"), ("flat", "ACCENT")):
             click(0)
             got = fresh().get("terrain")
             seen.append((got, colour_of(0)))
@@ -272,7 +274,7 @@ def body():
         decoded = old.decode(code)
         check("8 7.3.0 decode() accepts it, terrain dropped", decoded is not None and "terrain" not in decoded[1])
         bad = share.encode(dict(fresh(), terrain="lava"))
-        check("8 terrain outside flat/hills refused on import", share.decode(bad) is None)
+        check("8 terrain outside cards.TERRAINS refused on import", share.decode(bad) is None)
 
         # 9 Est. left: no ' left', '≈' in one column, not cut; row order terrain, note, Edit
         def cells():

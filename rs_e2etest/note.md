@@ -15,7 +15,7 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
 
 - Icons not drawn, or lit with nothing set: start state both MUTED (1).
 - Terrain click does not save, saves the wrong step, or the icon does not follow:
-  4 clicks, db `terrain` flat, hills, None, flat, icon ACCENT/ACCENT/MUTED/ACCENT (2).
+  5 clicks, db `terrain` flat, hills, rough, None, flat, icon ACCENT/ACCENT/ALERT/MUTED/ACCENT (2).
 - Card or status line not told: card readings line has "flat ground", status
   line "terrain flat ground" (2).
 - Note window does not open, typed text not saved, icon not GOLD, card without
@@ -31,7 +31,7 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
 - Row layout: Est. left still ends in "left", "≈" not in one column, a cell cut
   at the default size, icons not between Est. left and Edit (9).
 - State not read back: window closed and reopened, icons ACCENT and GOLD (10).
-- An icon click rebuilding the window: rail and middle pane widgets the same after 4 clicks (2).
+- An icon click rebuilding the window: rail and middle pane widgets the same after 5 clicks (2).
 - Fold rebuilding rail or card: folding loc 7 keeps rail and card; folding the picked
   location moves the card, rail kept; unfolding puts the card back; status line there (11).
   `scan._fold` called directly, not by a click on the fold arrow.

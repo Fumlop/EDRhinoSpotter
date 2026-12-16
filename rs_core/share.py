@@ -42,6 +42,8 @@ RANGES = {"system_address": (0, 2 ** 62), "body_id": (0, 10_000),
 CHOICES = {"commodity": spotmark.MATERIALS, "amount": deposit.AMOUNTS,
            "density": deposit.DENSITIES, "terrain": cards.TERRAINS[1:]}
 MAX_TEXT = 64
+# Left out by encode(): 8.2.2 and older refuse a whole code with a terrain they do not know.
+UNSHARED_TERRAIN = "rough"
 
 # Longest code accepted, in characters. A shared bookmark is ~250.
 MAX_CODE = 4000
@@ -53,6 +55,8 @@ IMPORTED_BY = "@Import-Shared"
 def encode(record):
     """`record` -> 'RhinoData:<code>'."""
     data = {key: record[key] for key in FIELDS if record.get(key) is not None}
+    if data.get("terrain") == UNSHARED_TERRAIN:
+        del data["terrain"]
     raw = json.dumps(data, separators=(",", ":"), sort_keys=True).encode("utf-8")
     return PREFIX + base64.urlsafe_b64encode(zlib.compress(raw, 9)).decode("ascii")
 

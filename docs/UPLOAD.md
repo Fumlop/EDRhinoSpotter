@@ -63,6 +63,7 @@ bookmark once more and downloads every team deposit again.
 A team bookmark (one the download made, `team` true) counts only amount, depleted,
 depleted_at and mined_again_at: a Depleted mark set on it goes up, an edit of rigs,
 density, terrain or note does not (the server takes those from the spotter only).
+`terrain` is `flat`, `hills` or `rough` (8.2.3); team server up to 2.1.0 stores `rough` as not set.
 From 8.2.2 it goes up only when you mined there after a Depleted mark, or set the Depleted mark
 yourself. Not when the plugin takes a mark off after 40 days: team server 2.0.0 does that itself.
 

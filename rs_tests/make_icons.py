@@ -1,4 +1,5 @@
-"""Render the bookmark row icons into icons/: terrain-none, terrain-flat, terrain-hills, note.
+"""Render the bookmark row icons into icons/: terrain-none, terrain-flat,
+terrain-hills, terrain-rough, note.
 
     "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender" -b -P rs_tests/make_icons.py
 
@@ -80,14 +81,37 @@ box((2.6, 1, 0.5), at=(0, 0, -0.45))
 box((2.6, 1, 0.06), at=(0, 0, 0.0))
 render("terrain-flat")
 
-# Hills: two 4-sided peaks, 1.2 and 0.75 units high, on the ground bar.
+
+def hills():
+    """Two 4-sided peaks, 1.2 and 0.75 units high, on the ground bar. Returns the objects."""
+    objects = [box((2.6, 1, 0.5), at=(0, 0, -0.55))]
+    for x, r, h in ((-0.45, 0.8, 1.2), (0.6, 0.6, 0.75)):
+        bpy.ops.mesh.primitive_cone_add(radius1=r, depth=h, vertices=4,
+                                        location=(x, 0, -0.3 + h / 2))
+        bpy.context.object.rotation_euler = (0, 0, math.radians(45))
+        bpy.context.object.color = BODY
+        objects.append(bpy.context.object)
+
+    return objects
+
+
 reset()
-box((2.6, 1, 0.5), at=(0, 0, -0.55))
-for x, r, h in ((-0.45, 0.8, 1.2), (0.6, 0.6, 0.75)):
-    bpy.ops.mesh.primitive_cone_add(radius1=r, depth=h, location=(x, 0, -0.3 + h / 2), vertices=4)
-    bpy.context.object.rotation_euler = (0, 0, math.radians(45))
-    bpy.context.object.color = BODY
+hills()
 render("terrain-hills")
+
+# Too rough to land: the hills with a 0.85 unit gap cut at 45 degrees, a 0.36 unit bar in it.
+reset()
+peaks = hills()
+gap = box((4.0, 4.0, 0.85), at=(0, 0, 0.05))
+gap.rotation_euler = (0, math.radians(-45), 0)
+gap.hide_render = True
+for peak in peaks:
+    cut = peak.modifiers.new("gap", "BOOLEAN")
+    cut.operation = "DIFFERENCE"
+    cut.object = gap
+bar = box((2.9, 1, 0.36), at=(0, 0, 0.05))
+bar.rotation_euler = (0, math.radians(-45), 0)
+render("terrain-rough")
 
 # Note: page with 4 dark lines.
 reset()
