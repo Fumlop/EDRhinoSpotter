@@ -89,7 +89,7 @@ The same material within 100 m updates the bookmark that is already there instea
   Shown on the body, on the location line and in the Rigs column. Depleted spots get none.
 - In the SRV, the bookmark you are standing at (within 175 m) is already picked: Mark depleted is one click.
 - A depleted mark goes away by itself after 40 days. From day 14 the card says it may be back (at Low).
-- **Systems with bookmarks:** type three letters to jump to another system.
+- **Systems with bookmarks:** type three letters to jump to another system, or click **N bookmarks** under the box for the whole list.
 
 <table align="center">
   <tr>
