@@ -37,5 +37,5 @@ is no mark for ground nobody wants to land on.
 | key press | calling `hotkey._callbacks[MARK]` | RegisterHotKey delivery (hotkey_e2e) |
 | a mouse click | `<Enter>`, `<Button-1>`, `<ButtonRelease-1>` generated on the button | hit area on screen |
 | EDMC | a dict as config, no `theme` | EDMC's dark and transparent theme on the panel copy |
-| the team server | nothing: the uploaded record is read | a server up to 2.1.0 stores the new terrain as not set |
+| the team server | nothing: the uploaded record is read | a server up to 2.1.1 stores the new terrain as not set (2.1.2: its `e2e/terrain_e2e.py`) |
 | 8.2.2 | its `rs_core/share.py` from the git tag, `decode()` run on the codes | the rest of 8.2.2 |
