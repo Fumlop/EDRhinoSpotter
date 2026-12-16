@@ -29,6 +29,7 @@ sys.path.insert(0, PLUGIN)
 sys.stdout.reconfigure(encoding="utf-8")
 
 import tkinter as tk                                     # noqa: E402
+import tkinter.font as tkfont                            # noqa: E402
 from PIL import Image, ImageGrab                              # noqa: E402
 
 import rs_api                                            # noqa: E402
@@ -201,6 +202,11 @@ try:
     check("3 window keeps its size",
           size == wide == (box.winfo_width(), box.winfo_height()), f"{size} {wide}")
 
+    label = next(w for w in descend(box) if isinstance(w, tk.Label)
+                 and str(w.cget("textvariable")) == str(main._terrain_text))
+    room, need = label.winfo_width(), tkfont.Font(font=label.cget("font")).measure(ROUGH)
+    check("3 room for the longest words", need <= room, f"{need} of {room} px")
+
     # 4
     click(form["rough"])
     main._material.set(main.NO_MATERIAL)
@@ -298,6 +304,13 @@ try:
           and share.decode(left_in) is not None)
     hills = share.decode(share.encode(dict(record, terrain="hills")))
     check("11 hills still shared", hills[1].get("terrain") == "hills")
+
+    copied, scan.clipboard.copy = [], lambda window, text: copied.append(text)
+    scan._share_bookmark(record)
+    told = scan._state["status"]
+    scan._share_bookmark(dict(record, terrain="hills"))
+    check("11 Share bookmark says the terrain is not in the code, for hills it does not",
+          copied[0] == code and ROUGH in told and ROUGH not in scan._state["status"], told)
 
     # 12
     api = [b.get("terrain") for b in rs_api.bookmarks() if abs(b["latitude"] - 10.0) < 1e-6]

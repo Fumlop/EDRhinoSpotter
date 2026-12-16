@@ -120,8 +120,9 @@ def type_text(text):
 
 def colour_of(index):
     """Nearest of MUTED / ACCENT / GOLD / ALERT by hue (r, g, b over their sum) to the
-    brightest 3 % pixels of row button `index`, from a screen grab. Hue, not RGB distance: icons.image() shades a colour down to 35 %,
-    and a shaded ACCENT (117, 179, 204) lies nearer MUTED (124, 149, 184) by RGB distance."""
+    brightest 3 % pixels of row button `index`, from a screen grab. Hue, not RGB distance:
+    icons.image() shades a colour down to 35 %, and a shaded ACCENT (117, 179, 204) lies
+    nearer MUTED (124, 149, 184) by RGB distance."""
     x, y, w, h = row_buttons()[index][1]
     box = tuple(int(v * ratio) for v in (x, y, x + w, y + h))
     pixels = sorted(ImageGrab.grab(bbox=box).convert("RGB").getdata(), key=sum, reverse=True)

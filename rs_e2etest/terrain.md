@@ -16,7 +16,7 @@ is no mark for ground nobody wants to land on.
 - No Terrain row in the Ctrl+Alt+X window or the panel, or an icon missing (text button) (1).
 - A click picks nothing, picks two, or the words beside it do not follow (2).
 - A click on the picked one does not clear it (3).
-- The window changes its size when the words change (3).
+- The window changes its size when the words change, or the words are cut (3).
 - The picked button looks like the others, or has a light edge (Tk shifts a picked image 2 px) (2).
 - A refused Bookmark (no material) loses the pick (4).
 - Enter saves without the terrain, or with another one (5).
@@ -26,6 +26,7 @@ is no mark for ground nobody wants to land on.
 - Hide leaves the Terrain row standing (9).
 - RhinoData row: the click never reaches "too rough to land", does not save it, icon not red, card without the words (10).
 - Share bookmark of such a spot: 8.2.2 refuses the whole code (11). Control: the same code with the terrain left in is refused by 8.2.2.
+- The one who shares it is not told that the terrain is left out (11).
 - The upload and other plugins (`rs_api`) do not see it (12).
 
 ## What the harness replaces, and what that hides

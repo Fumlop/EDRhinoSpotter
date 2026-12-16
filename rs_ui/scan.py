@@ -1931,8 +1931,12 @@ def _share_bookmark(record):
     code = share.encode(record)
     share.remember(code)
     clipboard.copy(_window, code)
+
+    left_out = ""
+    if record.get("terrain") == share.UNSHARED_TERRAIN:
+        left_out = f". Tell them it is {TERRAIN_WORDS[share.UNSHARED_TERRAIN]}: not in the code"
     _say(f"Copied a RhinoData code for {_short(record.get('commodity'))} - "
-         f"paste it into the import box under the bookmarks of another RhinoData")
+         f"paste it into the import box under the bookmarks of another RhinoData{left_out}")
 
 
 def _share_map(body, group):

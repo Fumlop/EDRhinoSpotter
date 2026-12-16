@@ -405,7 +405,7 @@ def _terrain_row(parent):
         widgets.tooltip(button, scan.TERRAIN_WORDS[name].capitalize())
 
     # Fixed width: the Bookmark window keeps its size when the words change.
-    tk.Label(row, textvariable=_terrain_text, anchor="w", width=16).pack(
+    tk.Label(row, textvariable=_terrain_text, anchor="w", width=18).pack(
         side="left", padx=(2, 0))
 
     return row

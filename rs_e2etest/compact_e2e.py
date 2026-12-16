@@ -145,7 +145,8 @@ try:
     # 1. default on
     placed = [{k: str(v) for k, v in w.grid_info().items() if k != "in"} for w in main._hidden]
     check("1 key unset: panel_fields() True", minimap.panel_fields() is True)
-    check("1 13 field widgets gridded", len(main._hidden) == 13 and all(gridded(w) for w in main._hidden),
+    check("1 13 field widgets gridded",
+          len(main._hidden) == 13 and all(gridded(w) for w in main._hidden),
           f"{sum(gridded(w) for w in main._hidden)}/{len(main._hidden)}")
 
     # 2. empty line takes no row
