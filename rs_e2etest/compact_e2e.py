@@ -145,7 +145,8 @@ try:
     # 1. default on
     placed = [{k: str(v) for k, v in w.grid_info().items() if k != "in"} for w in main._hidden]
     check("1 key unset: panel_fields() True", minimap.panel_fields() is True)
-    check("1 11 field widgets gridded", len(main._hidden) == 11 and all(gridded(w) for w in main._hidden),
+    check("1 13 field widgets gridded",
+          len(main._hidden) == 13 and all(gridded(w) for w in main._hidden),
           f"{sum(gridded(w) for w in main._hidden)}/{len(main._hidden)}")
 
     # 2. empty line takes no row
@@ -200,7 +201,7 @@ try:
     config.set(minimap.FIELDS_KEY, False)
     main.prefs_changed()
     root.update()
-    check("7 setting off: 11 widgets off the grid", not any(gridded(w) for w in main._hidden),
+    check("7 setting off: 13 widgets off the grid", not any(gridded(w) for w in main._hidden),
           f"{sum(gridded(w) for w in main._hidden)} still gridded")
     check("7 RhinoData, version, count still gridded",
           gridded(rhino) and gridded(find(main._frame, tk.Label, text=version)) and gridded(main._scan_count))
@@ -248,7 +249,7 @@ try:
     card = main._card_button.grid_info()
     check("11 fields back", all(gridded(w) for w in main._hidden))
     again = [{k: str(v) for k, v in w.grid_info().items() if k != "in"} for w in main._hidden]
-    check("11 all 11 widgets at their check-1 grid row, column and span", again == placed,
+    check("11 all 13 widgets at their check-1 grid row, column and span", again == placed,
           f"{sum(a != b for a, b in zip(again, placed))} moved")
     check("11 Bookmark column 0, RhinoData column 1, padx (8, 0)",
           (int(card["column"]), int(rhino.grid_info()["column"])) == (0, 1)

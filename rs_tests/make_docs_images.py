@@ -66,10 +66,29 @@ def bookmarks(body, card):
          "latitude": 12.401233, "longitude": -98.712001,
          "marked_at": "3311-05-14T19:12:44", "path": card},
         {"system": SYSTEM, "planet_name": body, "planet_radius": RADIUS_4A, "location_index": 15,
-         "commodity": "Olivine", "rigs": None, "heading": None,
+         "commodity": "Olivine", "rigs": None, "heading": None, "terrain": "rough",
          "latitude": 12.388910, "longitude": -98.690004,
          "marked_at": "3311-05-15T08:02:10", "path": card},
     ]
+
+
+# Other systems for the systems list, oldest mark first: (name, bookmarks).
+OTHER_SYSTEMS = (("Dunmarrow", 2), ("Pell 3071", 4), ("Iskander's Rest", 3), ("Caldrin", 6),
+                 ("Veyra 114", 5), ("Hyperion Reach QW-F c8-2", 8), ("Ossian's Gate", 7),
+                 ("Tarvos Sector KX-T b3-1", 9))
+
+
+def plant_bookmarks():
+    """OTHER_SYSTEMS and the three of bookmarks() into the scratch db, SYSTEM marked last."""
+    rows = [{"system": name, "planet_name": f"{name} {1 + n % 3} a", "commodity": "Monazite",
+             "rigs": 3, "latitude": 10.0 + n, "longitude": 20.0, "planet_radius": RADIUS_4A,
+             "marked_at": "3311-05-10T18:00:00"}
+            for name, count in OTHER_SYSTEMS for n in range(count)]
+    rows += bookmarks(f"{SYSTEM} 4 a", None)
+
+    with database.connect() as conn:
+        for row in rows:
+            database.write_bookmark(conn, row)
 
 
 # Maps on the bookmarked body, for "Mapped 3/22" and its page. Two sit on the
@@ -151,6 +170,37 @@ def edit_image(window, record, scale):
     settle(box)
     grab(box, "edit.png", scale, top_margin=34)
     box.destroy()
+
+
+def bookmark_window_image(backdrop, scale):
+    """The Ctrl+Alt+X window (main.mark_key) on the panel's values, too rough to land picked.
+
+    `backdrop` topmost right under it: the rounded corners and the 1 px frame let through
+    what is behind.
+    """
+    backdrop.attributes("-topmost", True)
+    backdrop.lift()
+    main._terrain.set("rough")
+    main.mark_key()
+    box = main._popup
+    box.lift()
+    settle(box)
+    grab(box, "bookmark-window.png", scale, top_margin=31, bottom=0)
+    box.destroy()
+    backdrop.attributes("-topmost", False)
+    main._terrain.set("")
+
+
+def systems_image(window, scale):
+    """The rail of the open RhinoData `window` with the systems list unfolded."""
+    scan._state["systems"] = True
+    scan._draw()
+    settle(window)
+    path = grab(window, "systems.png", scale, bottom=0)
+
+    shot = Image.open(path)
+    shot.crop((0, 0, int(scan.RAIL_WIDTH * scale), int(500 * scale))).save(path)
+    scan._state["systems"] = False
 
 
 def settle(window, ticks=40):
@@ -271,10 +321,12 @@ def main_images():
     main._rigs.set("4")
     main._amount.set("High")
     main._density.set("Low")
+    main._terrain.set("hills")
     settle(panel, 15)
     # No shadow margin under this one: the panel has no menu to cast one, and
     # those few pixels are whatever else is on the desktop.
     grab(panel, "plugin.png", scale, bottom=0)
+    bookmark_window_image(backdrop, scale)
     # Withdrawn, not destroyed: main._dock_panel copies its status and hint
     # into the panel RhinoData shows (minimap.PANEL_KEY, on by default). Its
     # 1 s poll is stopped: it hands the real Status.json to the minimap.
@@ -283,6 +335,7 @@ def main_images():
 
     found = register()
     plant_maps(f"{SYSTEM} 4 a")
+    plant_bookmarks()
     # The body list reads bookmarks off disk, which holds the commander's own.
     # The invented ones stand in, so the row reads "3 bookmarks  Mapped 3/22"
     # like the pages behind it.
@@ -340,6 +393,7 @@ def main_images():
     settle(window)
     grab(window, "bookmarks.png", scale, top_margin=34)
     edit_image(window, marks[1], scale)
+    systems_image(window, scale)
     window.destroy()
     spotmark.read_status = was_status
 
@@ -361,7 +415,10 @@ def main_images():
     cards.by_body = was_by_body
 
     settings_image(root, scale)
-    overlay_image(root, scale, marks[0])
+    overlay_image(root, scale, marks[0], "guide.png")
+    rig = dict(marks[0], latitude=12.34012, longitude=-98.76760, marked_at="rig-2", hold=True,
+               arrive_m=3.0, caption="Place rig 2/5, skip: Ctrl+Alt+P")
+    overlay_image(root, scale, rig, "planrigs.png")
     minimap_image(root, scale)
     backdrop.destroy()
     root.destroy()
@@ -427,8 +484,8 @@ def settings_image(root, scale):
         minimap.nb = was_nb
 
 
-def overlay_image(root, scale, mark):
-    """The arrow, over a dark rectangle standing in for the cockpit.
+def overlay_image(root, scale, mark, name):
+    """The arrow to `mark`, over a dark rectangle standing in for the cockpit.
 
     The overlay is transparent, so a grab of it is a grab of whatever is
     behind it - which on this machine is an editor. A backdrop keeps the
@@ -463,7 +520,7 @@ def overlay_image(root, scale, mark):
     # running, and a picture half on the dark rectangle is worse than none.
     window.lift()
     settle(window, 10)
-    grab(window, "guide.png", scale)
+    grab(window, name, scale)
     overlay.stop()
     backdrop.destroy()
     spotmark.read_status = was
@@ -579,6 +636,13 @@ def minimap_image(root, scale):
     coverage.picture(cover.mask, marks, title, legend, cover.border_m).save(
         os.path.join(DOCS, "mapshare.png"))
     print(f"{'mapshare.png':<18} rendered")
+
+    # In the ship at 800 m over a body without a saved map: the bookmarks and the way there.
+    ship = dict(reading(3800, -2600, 60, 0x1000000 | 0x200000), BodyName=f"{SYSTEM} 4 c",
+                Altitude=800.0)
+    minimap.update(root, ship, SYSTEM, ground=of)
+    settle(minimap._window, 20)
+    grab(minimap._window, "minimap-ship.png", scale, bottom=0)
     minimap.stop()
     minimap._bookmarks = was_marks
     minimap.MAP_ALPHA = was_alpha

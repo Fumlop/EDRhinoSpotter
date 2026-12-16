@@ -73,13 +73,26 @@ def labels(widget):
     return found
 
 
+def is_totals(widget):
+    """The totals row: a Frame whose last label ends ' map' or ' maps' (scan._totals_row)."""
+    found = labels(widget) if isinstance(widget, tk.Frame) else []
+    return (bool(found) and all(l.master is widget for l in found)
+            and str(found[-1].cget("text")).rstrip("s").endswith(" map"))
+
+
+def text_of(row):
+    """The row's label texts joined, without the fold arrow; None for no row."""
+    if row is None:
+        return None
+    return "".join(str(l.cget("text")) for l in labels(row)).lstrip("▶▼ ")
+
+
 def header():
-    """(title text, totals label or None) from the open window."""
+    """(title text, totals row or None) from the open window."""
     all_labels = labels(scan._window)
     title = next(str(l.cget("text")) for l in all_labels if str(l.cget("text")).startswith(TITLE))
-    totals = next((l for l in all_labels if " bookmark" in str(l.cget("text"))
-                   and str(l.cget("text")).rstrip("s").endswith(" map")), None)
-    seen.append(f"{title!r} / {totals.cget('text') if totals else None!r}")
+    totals = next((l.master for l in all_labels if is_totals(l.master)), None)
+    seen.append(f"{title!r} / {text_of(totals)!r}")
     return title, totals
 
 
@@ -118,8 +131,8 @@ try:
     systems, line = expected()
     title, totals = header()
     check("1 header carries the system count", title == f"{TITLE}  ·  {systems}", title)
-    check("1 totals line matches the db", totals is not None and totals.cget("text") == line,
-          f"{totals.cget('text') if totals else None!r} vs {line!r}")
+    check("1 totals line matches the db", text_of(totals) == line,
+          f"{text_of(totals)!r} vs {line!r}")
 
     # 3: fits the rail
     if totals is not None:
@@ -130,16 +143,15 @@ try:
     jump(away)
     reopen()
     _, totals_away = header()
-    check("2 same line in another system", totals_away is not None
-          and totals_away.cget("text") == line, f"{home} -> {away}")
+    check("2 same line in another system", text_of(totals_away) == line, f"{home} -> {away}")
 
     # 4: one bookmark deleted
     cards.delete(cards.for_system(away)[0])
     reopen()
     systems, line = expected()
     _, totals = header()
-    check("4 delete -> next draw counts it", totals is not None and totals.cget("text") == line,
-          f"{totals.cget('text') if totals else None!r} vs {line!r}")
+    check("4 delete -> next draw counts it", text_of(totals) == line,
+          f"{text_of(totals)!r} vs {line!r}")
 
     # 5: search hits still under the entry
     entries = []
@@ -158,8 +170,7 @@ try:
     check("5 search lists hits", any(h.startswith(home[:24]) for h in hits), repr(hits))
     order = search.master.pack_slaves()                  # pack order, as drawn top to bottom
     hits_frame = next(w for w in order if isinstance(w, tk.Frame) and labels(w))
-    line_label = next(l for l in order if isinstance(l, tk.Label)
-                      and str(l.cget("text")).rstrip("s").endswith(" map"))
+    line_label = next(w for w in order if is_totals(w))
     check("5 hits sit between entry and totals line",
           order.index(search) < order.index(hits_frame) < order.index(line_label),
           f"entry {order.index(search)}, hits {order.index(hits_frame)}, line {order.index(line_label)}")
@@ -174,7 +185,7 @@ try:
         conn.execute("DELETE FROM maps")
     reopen()
     title, totals = header()
-    check("6 empty db: no totals line", totals is None, repr(totals and totals.cget("text")))
+    check("6 empty db: no totals line", totals is None, repr(text_of(totals)))
     check("6 empty db: header '· 0'", title == f"{TITLE}  ·  0", title)
 
     # 7: one of each
@@ -185,8 +196,7 @@ try:
     reopen()
     _, totals = header()
     want = "1 bookmark  ·  1 body  ·  1 map" if keep_map else "1 bookmark  ·  1 body  ·  0 maps"
-    check("7 singular on 1", totals is not None and totals.cget("text") == want,
-          f"{totals.cget('text') if totals else None!r}")
+    check("7 singular on 1", text_of(totals) == want, repr(text_of(totals)))
 except Exception:
     check("harness ran without an exception", False, traceback.format_exc())
 finally:

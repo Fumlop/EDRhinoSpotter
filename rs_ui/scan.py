@@ -36,7 +36,7 @@ MINED_W = 9
 LEFT_W = 15          # "≈ 1,430-4,200 t", 15 characters; rows omit " left", the header has it
 ICON_PX = 16         # terrain and note icons in a bookmark row, at UI scale 100 %
 NOTE_TIP = 80        # characters of a note in its icon's tooltip
-TERRAIN_WORDS = {"flat": "flat ground", "hills": "hills"}
+TERRAIN_WORDS = {"flat": "flat ground", "hills": "hills", "rough": "too rough to land"}
 # The map table: location, the maps on it, how many bookmarks lie on them.
 LOCATION_W = 10
 MAPS_W = 22
@@ -110,8 +110,9 @@ _state = {
     "grounds_for": None,  # the body whose ground was last unfolded by _rail
     "status": "",
     "import": "",         # what is typed in the import box
-    "system": None,       # a system browsed from the search box, or None for the live one
+    "system": None,       # a system browsed (search box, systems list), or None for the live one
     "search": "",         # what is typed in the search box
+    "systems": False,     # the rail lists the systems with bookmarks, not the bodies
     "here": None,         # _key() of the bookmark within yields.ATTRIBUTE_M of the SRV
     "here_picked": None,  # the last "here" put on the card; a hand pick after it stays
 }
@@ -222,7 +223,7 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
     _size(_window)
     _window.bind("<Configure>", _on_resize, add="+")
 
-    _reset(view="bookmarks", here=None, here_picked=None,
+    _reset(view="bookmarks", here=None, here_picked=None, systems=False,
            opened={(here, location)} if here and location is not None else set())
     _scroll.clear()
     if here:
@@ -567,10 +568,21 @@ def _loc(index):
 
 
 def _rail(parent, register, sheet, focus, variable, materials, listed, body, live=None):
-    """The search box, the system, the material picker, and every body under it."""
+    """The search box, the system, the material picker, and every body under it.
+
+    With the systems list unfolded: the search box, the picker, a row per system.
+    """
     head = tk.Frame(parent, bg=PANEL)
     head.pack(fill="x", padx=13, pady=(14, 0))
     _search_box(head)
+    if _state["systems"]:
+        if variable is not None and materials:
+            _picker(parent, variable, materials, focus)
+        _rail_footer(parent, sheet)
+        systems = _scrollable(parent, "systems", bg=PANEL, padx=(0, 0))
+        for system, marks in _bookmarked_systems(focus):
+            _rail_system(systems, system, marks, system == register.system)
+        return
     name = tk.Label(head, text=register.system or "no system yet", bg=PANEL, fg=FG,
                     anchor="w", justify="left", font=("Segoe UI", 12, "bold"),
                     wraplength=RAIL_WIDTH - 26)
@@ -578,7 +590,7 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
     # <Button-1> on the system name runs rs_ui/rhino.py; no label says so.
     name.bind("<Button-1>", lambda event: rhino.run(name.winfo_toplevel()))
 
-    # Only while a searched system is shown.
+    # Only while a system other than the ship's is shown.
     if _state["system"] and live is not None and live.system:
         back = widgets.button(head, f"\u25c0  Back to {live.system}", _back_to_live)
         back.config(fg=GOOD, font=("Segoe UI", 9, "bold"))
@@ -617,8 +629,8 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
 def arrived():
     """Redraw an open window for the system just jumped to, without raising it.
 
-    Drops the picked body, bookmark and map of the old system. A system browsed
-    from the search box stays shown.
+    Drops the picked body, bookmark and map of the old system. A browsed system
+    stays shown.
     """
     if not is_open():
         return
@@ -628,9 +640,9 @@ def arrived():
 
 
 def _shown_register(live):
-    """The live register, or a searched system's from the body cache (Register.adopt).
+    """The live register, or a browsed system's from the body cache (Register.adopt).
 
-    The searched one is kept in _browsed between draws: adopt() re-reads the cache.
+    The browsed one is kept in _browsed between draws: adopt() re-reads the cache.
     """
     global _browsed
     system = _state["system"]
@@ -642,13 +654,17 @@ def _shown_register(live):
     return _browsed
 
 
-def _bookmarked_systems():
-    """[(system, bookmarks), ...] of the systems holding bookmarks, most recently marked first."""
+def _bookmarked_systems(focus=None):
+    """[(system, bookmarks), ...] of the systems holding bookmarks, most recently marked first.
+
+    `focus`: only its bookmarks are counted; a system without any stays listed, with 0.
+    """
+    counted = "count(CASE WHEN lower(commodity) = lower(?) THEN 1 END)" if focus else "count(*)"
     try:
         with database.connect() as conn:
             return conn.execute(
-                "SELECT system, count(*) FROM bookmarks WHERE system IS NOT NULL "
-                "GROUP BY system ORDER BY max(id) DESC").fetchall()
+                f"SELECT system, {counted} FROM bookmarks WHERE system IS NOT NULL "
+                "GROUP BY system ORDER BY max(id) DESC", (focus,) if focus else ()).fetchall()
     except (sqlite3.Error, OSError) as err:
         logger.warning(f"scan: could not list the bookmarked systems: {err}")
         return []
@@ -682,7 +698,10 @@ def _totals_line(totals):
 
 
 def _search_box(parent):
-    """SYSTEMS WITH BOOKMARKS box: up to SEARCH_HITS matches from SEARCH_MIN letters; a pick browses it."""
+    """SYSTEMS WITH BOOKMARKS box: up to SEARCH_HITS matches from SEARCH_MIN letters; a pick browses it.
+
+    Under it the totals row; without bookmarks to fold, _state["systems"] is cleared here.
+    """
     typed = tk.StringVar(value=_state["search"])
     entry = tk.Entry(parent, textvariable=typed, bg=BG, fg=FG, insertbackground=FG,
                      relief="solid", borderwidth=1, highlightthickness=0,
@@ -696,9 +715,11 @@ def _search_box(parent):
     hits = tk.Frame(parent, bg=PANEL)
     hits.pack(fill="x")
     line = _totals_line(totals)
+    foldable = bool(line and totals[0])
+    if not foldable:
+        _state["systems"] = False     # no fold left to close the list with
     if line:
-        tk.Label(parent, text=line, bg=PANEL, fg=DIM, anchor="w",
-                 font=("Segoe UI", 8)).pack(fill="x", pady=(3, 0))
+        _totals_row(parent, line, foldable)
 
     def redraw(*_):
         text = typed.get().strip().lower()
@@ -723,18 +744,69 @@ def _search_box(parent):
     redraw()
 
 
+def _totals_row(parent, line, foldable):
+    """The totals line. `foldable`: its 'N bookmarks' is the fold of the systems list."""
+    row = tk.Frame(parent, bg=PANEL)
+    row.pack(fill="x", pady=(3, 0))
+    marks, dot, rest = line.partition("  ·  ")
+    if foldable:
+        marks = ("▼ " if _state["systems"] else "▶ ") + marks
+    fold = tk.Label(row, text=marks, bg=PANEL, fg=ACCENT if foldable else DIM,
+                    font=("Segoe UI", 8))
+    fold.pack(side="left")
+    tk.Label(row, text=dot + rest, bg=PANEL, fg=DIM, font=("Segoe UI", 8)).pack(side="left")
+    if foldable:
+        widgets.clickable(fold, _toggle_systems)
+
+
+def _toggle_systems():
+    """The rail lists the systems with bookmarks, or the bodies again."""
+    _state["systems"] = not _state["systems"]
+    refresh_rail()
+
+
+def _rail_system(parent, system, marks, chosen):
+    """One system row: name, bookmarks; the whole row shows the system and folds the list."""
+    row = tk.Frame(parent, bg=PANEL)
+    row.pack(fill="x")
+    inner = tk.Frame(row, bg=PANEL)
+    inner.pack(side="left", fill="x", expand=True, padx=(13, 13), pady=5)
+    # Packed before the name: a name too long for the rail is cut, not the count.
+    tk.Label(inner, text=f"{marks} bm" if marks else "", bg=PANEL, fg=GOLD, anchor="e",
+             font=("Consolas", 9)).pack(side="right")
+    tk.Label(inner, text=system, bg=PANEL,
+             fg=GOLD if chosen else FG_SOFT if marks else DIM, anchor="w",
+             font=("Consolas", 10, "bold" if chosen else "normal")).pack(side="left")
+    widgets.clickable(row, lambda: _pick_system(system))
+
+
+def _pick_system(system):
+    """A row of the systems list. The ship's system: _back_to_live while another
+    is browsed, else fold only; the browsed one: fold only; any other: _browse."""
+    live = _scan[0] if _scan else None
+    target = None if live is not None and system == live.system else system
+    if target == _state["system"]:
+        _toggle_systems()
+    elif target is None:
+        _back_to_live()
+    else:
+        _browse(target)
+
+
 def _browse(system):
-    """Show a searched system. Nothing about marking changes - the panel's
-    Bookmark button reads the journal, not this."""
+    """Show another system, picked in the search box or the systems list. Nothing
+    about marking changes - the panel's Bookmark button reads the journal, not this."""
     if system == _state["system"]:
+        if _state["systems"]:
+            _toggle_systems()
         return
-    _reset(system=system, body=None,
+    _reset(system=system, body=None, systems=False,
            status=f"Showing {system}. Bookmark still marks where the ship is.")
     _draw()
 
 
 def _back_to_live():
-    _reset(system=None, search="", body=None)
+    _reset(system=None, search="", body=None, systems=False)
     _draw()
 
 
@@ -1859,8 +1931,12 @@ def _share_bookmark(record):
     code = share.encode(record)
     share.remember(code)
     clipboard.copy(_window, code)
+
+    left_out = ""
+    if record.get("terrain") == share.UNSHARED_TERRAIN:
+        left_out = f". Tell them it is {TERRAIN_WORDS[share.UNSHARED_TERRAIN]}: not in the code"
     _say(f"Copied a RhinoData code for {_short(record.get('commodity'))} - "
-         f"paste it into the import box under the bookmarks of another RhinoData")
+         f"paste it into the import box under the bookmarks of another RhinoData{left_out}")
 
 
 def _share_map(body, group):
@@ -1952,7 +2028,7 @@ def refresh_rail():
             or body["name"] != shown["name"]):
         _draw()
         return
-    _remember_scroll(("rail",))
+    _remember_scroll(("rail", "systems"))
     for child in rail.winfo_children():
         child.destroy()
     _rail(rail, register, sheet, focus, variable, materials, listed, body, live)
@@ -2111,13 +2187,18 @@ def _terrain_of(record):
     return terrain if terrain in cards.TERRAINS else None
 
 
+def terrain_colour(terrain):
+    """Icon colour: DIM not set, ALERT too rough to land, else ACCENT."""
+    return DIM if terrain is None else palette.ALERT if terrain == "rough" else ACCENT
+
+
 def _terrain_after(record):
     """The cards.TERRAINS value a click sets."""
     return cards.TERRAINS[(cards.TERRAINS.index(_terrain_of(record)) + 1) % len(cards.TERRAINS)]
 
 
 def _terrain_button(row, record, bg):
-    """Terrain icon: '?' MUTED when not set, flat / hills ACCENT; a click steps cards.TERRAINS."""
+    """Terrain icon in terrain_colour(), '?' when not set; a click steps cards.TERRAINS."""
     button = _icon_button(row, bg, lambda: _step_terrain(button, record), lambda: _terrain_tip(record), "T")
     _terrain_show(button, record, bg)
     return button
@@ -2125,7 +2206,7 @@ def _terrain_button(row, record, bg):
 
 def _terrain_show(button, record, bg):
     terrain = _terrain_of(record)
-    _icon_show(button, f"terrain-{terrain or 'none'}", ACCENT if terrain else DIM, bg)
+    _icon_show(button, f"terrain-{terrain or 'none'}", terrain_colour(terrain), bg)
 
 
 def _terrain_tip(record):

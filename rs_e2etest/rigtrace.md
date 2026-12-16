@@ -26,7 +26,7 @@ with Status.json written into the run folder.
 | F16 | Known 4-rig spot planned with fewer | 4 rigs |
 | F15 | Too-small outline guides nowhere silently | "no rig fits here / trace the whole border" |
 | F8 | Overlay not guiding, no distance | target rig 1, metres text = guide.distance |
-| F18 | Caption does not say what to do | "rig 1 of 4: place it here, or Ctrl+Alt+P to skip" |
+| F18 | Caption does not say what to do | "Place rig 1/4, skip: Ctrl+Alt+P" |
 | F10 / F11 | HERE outside 3 m / missed inside 3 m | 4 m: none, 2 m: HERE |
 | F17 | Arrow moves on before a rig is down | HERE held past `HERE_MS` |
 | G1 | A rig press far from the spot advances | 60 m off: step 0 |

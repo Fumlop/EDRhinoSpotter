@@ -178,7 +178,7 @@ try:
     check("F8", "overlay on rig 1 shows distance", overlay.guiding(plan[0]) and want in texts,
           f"texts {texts}, want {want!r}")
     check("F18", "caption: place it, or the key to skip",
-          plan[0]["caption"] == "rig 1 of 4: place it here, or Ctrl+Alt+P to skip", plan[0]["caption"])
+          plan[0]["caption"] == "Place rig 1/4, skip: Ctrl+Alt+P", plan[0]["caption"])
 
     def park(k, off):
         x, y = spots[k]

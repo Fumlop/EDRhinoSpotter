@@ -300,7 +300,10 @@ Everything in here imports tkinter.
 - **[scan.py](rs_ui/scan.py)** - the RhinoData window: three panes side by
   side, at 60% of the screen. The rail's head counts the whole database
   (`_totals`: systems with bookmarks, bookmarks, bodies, maps), read on every
-  draw. The rail lists every landable body with its
+  draw. Its `N bookmarks` folds (`_state["systems"]`): unfolded, the rail lists
+  the systems with bookmarks under the material picker, in place of the shown
+  system's heading and bodies; a row shows that system (`_pick_system`).
+  The rail lists every landable body with its
   distance, locations and bookmark count; the middle holds the picked body's
   bookmarks folded into their mining locations, or its maps
   (`coverage.mapped_locations`) under the Mapped tab; the card on the right is
@@ -423,6 +426,9 @@ mapping the unit tests it replaced.
 - **scan_arrive_e2e.py** - an open RhinoData window redrawn on FSDJump and on a
   saved bookmark without `scan.show()`; a browsed system kept; no-op controls.
 - **totals_e2e.py** - the RhinoData rail's totals against the db's own rows.
+- **systems_e2e.py** - the systems list folded under those totals: order and
+  counts against the db, the row picks, the material filter, the last
+  bookmark deleted.
 - **gear_e2e.py** - the gear beside MATERIAL FILTER: placement, tooltip, the
   dialog saving `rhinospotter_materials` and refilling both lists; the
   Settings path of the same dialog.

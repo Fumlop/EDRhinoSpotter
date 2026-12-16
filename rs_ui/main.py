@@ -9,17 +9,18 @@ come back through _on_ui. Tk is not thread-safe, and a widget written from a
 worker fails minutes later somewhere unrelated.
 """
 
+import io
 import threading
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
 from datetime import datetime, timezone
 
-from rs_core import (bodies, cards, coverage, database, deposit, grounds, instance, migrate,
+from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons, instance, migrate,
                      palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
-from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, tracelog, widgets
+from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, tracelog, uiscale, widgets
 import rs_core.upload
 import rs_ui.upload
 
@@ -115,6 +116,8 @@ _material = None         # tk.StringVar - the material a new bookmark is named a
 _filter = None           # tk.StringVar - the material RhinoData filters to
 _density = None          # tk.StringVar - the deposit's HUD Density, or NOT_READ
 _amount = None           # tk.StringVar - the deposit's HUD Amount (starts High), or NOT_READ
+_terrain = None          # tk.StringVar - a cards.TERRAINS name, "" = not set; cleared by each save
+_terrain_text = None     # tk.StringVar - _terrain in words, beside the Terrain buttons
 _search = None           # tk.StringVar - bookmark search text, not used yet
 _menu = None             # the Material OptionMenu, refilled when the settings change
 _docked = {}             # the panel copy in RhinoData (_panel's dict) while that window has one
@@ -125,6 +128,7 @@ SEARCH_SHOWN = False     # the Search row under Bookmark, off until search works
 # Density and Amount before anything is picked. Not required: a bookmark without
 # them is still a bookmark, it just cannot say how many tons are left.
 NOT_READ = "-"
+TERRAIN_NONE = "not set"
 
 
 def start(plugin_dir, owner=OWNER):
@@ -188,6 +192,7 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     then calls this to close the app."""
     global _frame, _status, _upload_bar, _scan_count, _card_button, _landed_after, _hidden, _rhino, _hint_label, _toggle
     global _loc, _rigs, _material, _density, _amount, _search, _menu, _filter, _fields, _exit_for_setup
+    global _terrain, _terrain_text
     _exit_for_setup = exit_for_setup
 
     if _refused is not None:
@@ -206,6 +211,10 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     _filter = tk.StringVar(value=ALL_MATERIALS)
     _density = tk.StringVar(value=NOT_READ)
     _amount = tk.StringVar(value="High")         # a deposit is High when first found
+    _terrain = tk.StringVar(value="")
+    _terrain_text = tk.StringVar(value=TERRAIN_NONE)
+    _terrain.trace_add("write", lambda *_: _terrain_text.set(
+        scan.TERRAIN_WORDS.get(_terrain.get(), TERRAIN_NONE)))
     _search = tk.StringVar(value="")
 
     widgets = _panel(parent, docked=docked)
@@ -328,12 +337,16 @@ def _panel(parent, docked=False):
     density_menu = tk.OptionMenu(frame, _density, NOT_READ, *deposit.DENSITIES)
     _style_menu(density_menu)
     density_menu.grid(row=4, column=1, sticky="we", padx=2)
+    terrain_label = tk.Label(frame, text="Terrain", anchor="w")
+    terrain_label.grid(row=5, column=0, sticky="w", padx=2)
+    terrain_row = _terrain_row(frame)
+    terrain_row.grid(row=5, column=1, columnspan=3, sticky="w", padx=2, pady=(2, 0))
 
     # Own frame: column 1 stretches, and the buttons have to sit against each
     # other rather than spread to the far edge of the panel. Both are one
     # press with no confirmation, so they get a gap between them.
     row = tk.Frame(frame)
-    row.grid(row=5, column=0, columnspan=4, sticky="w", padx=2, pady=(4, 2))
+    row.grid(row=6, column=0, columnspan=4, sticky="w", padx=2, pady=(4, 2))
     # grid, not pack: _show_fields takes Bookmark out and puts it back left of RhinoData.
     card = tk.Button(row, text=CARD_TEXT, width=13, command=make_card)
     card.grid(row=0, column=0)
@@ -344,27 +357,74 @@ def _panel(parent, docked=False):
 
     # The place the bookmark search goes. Hidden until it does something.
     if SEARCH_SHOWN:
-        tk.Label(frame, text="Search", anchor="w").grid(row=6, column=0, sticky="w", padx=2)
-        tk.Entry(frame, textvariable=_search).grid(row=6, column=1, columnspan=3,
+        tk.Label(frame, text="Search", anchor="w").grid(row=7, column=0, sticky="w", padx=2)
+        tk.Entry(frame, textvariable=_search).grid(row=7, column=1, columnspan=3,
                                                    sticky="we", padx=2, pady=(0, 2))
 
     # One line under the buttons (_show_line): status or upload in `status`, else
     # the honk/FSS hint in `hint`, MUTED. Same cell; both off the grid while empty.
     status = tk.Label(frame, text="", anchor="w", wraplength=320, justify="left")
-    status.grid(row=7, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
+    status.grid(row=8, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
     status.grid_remove()
     hint = tk.Label(frame, text="", anchor="w", fg=palette.MUTED)
-    hint.grid(row=7, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
+    hint.grid(row=8, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
     hint.grid_remove()
     upload_bar = ttk.Progressbar(frame, mode="determinate", length=200)
-    upload_bar.grid(row=8, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
+    upload_bar.grid(row=9, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
     upload_bar.grid_remove()
 
     hidden = (loc_label, loc_box, rigs_label, rigs_box, material_label, menu,
-              amount_label, amount_menu, density_label, density_menu, card)
+              amount_label, amount_menu, density_label, density_menu,
+              terrain_label, terrain_row, card)
     return {"frame": frame, "status": status, "hint": hint, "upload_bar": upload_bar,
             "count": count, "card": card, "menu": menu, "fields": (loc_box, rigs_box),
             "hidden": hidden, "rhino": rhino, "toggle": toggle}
+
+
+def _terrain_row(parent):
+    """The Terrain buttons, one per cards.TERRAINS name, and the picked one in words.
+
+    Checkbuttons on _terrain: a click picks, a click on the picked one clears it.
+    """
+    row = tk.Frame(parent)
+    for name in cards.TERRAINS[1:]:
+        button = tk.Checkbutton(row, variable=_terrain, onvalue=name, offvalue="",
+                                indicatoron=False, relief="flat", offrelief="flat",
+                                borderwidth=0, highlightthickness=0, padx=0, pady=0,
+                                cursor="hand2")
+        off, on = _terrain_chip(button, name, False), _terrain_chip(button, name, True)
+
+        if off and on:
+            # Tk shifts the image of a selected button 2 px: selectcolor shows at its edge.
+            button.config(image=off, selectimage=on, selectcolor=palette.BG)
+            button.images = (off, on)       # Tk keeps no reference to a PhotoImage
+        else:
+            button.config(text=name, relief="raised", offrelief="raised", borderwidth=1)
+
+        button.pack(side="left", padx=(0, 4))
+        widgets.tooltip(button, scan.TERRAIN_WORDS[name].capitalize())
+
+    # Fixed width: the Bookmark window keeps its size when the words change.
+    tk.Label(row, textvariable=_terrain_text, anchor="w", width=18).pack(
+        side="left", padx=(2, 0))
+
+    return row
+
+
+def _terrain_chip(parent, name, on):
+    """icons.chip() as a PhotoImage, lit when `on`; None, logged, when the icon does not load."""
+    colour = scan.terrain_colour(name) if on else palette.MUTED
+    background = palette.PANEL if on else palette.BG
+    edge = colour if on else palette.RULE
+
+    try:
+        chip = icons.chip(f"terrain-{name}", colour, uiscale.px(scan.ICON_PX), background, edge)
+        out = io.BytesIO()
+        chip.save(out, format="PNG")
+        return tk.PhotoImage(master=parent, data=out.getvalue())
+    except Exception:           # PIL / file: any raise must not cost the panel
+        logger.exception(f"could not load the terrain icon {name}")
+        return None
 
 
 def _show_fields():
@@ -897,7 +957,6 @@ def mark_key():
     box.resizable(False, False)
     fields = _panel(box, docked=True)
     fields["frame"].pack(padx=8, pady=8)
-    widgets.restyle(fields["frame"])
 
     def save(*_):
         token = _card_token
@@ -917,6 +976,7 @@ def mark_key():
     fields["card"].config(command=save)
     tk.Button(fields["card"].master, text="Cancel", width=13, command=close).grid(
         row=0, column=1, padx=(8, 0))
+    widgets.restyle(fields["frame"])     # after Cancel: it is restyled too
     box.bind("<Return>", save)
     box.bind("<Escape>", close)
     box.protocol("WM_DELETE_WINDOW", close)
@@ -996,6 +1056,8 @@ def make_card(ask=True):
     spot["rigs"] = _int(_rigs.get())
     spot["density"] = None if _density.get() == NOT_READ else _density.get()
     spot["amount"] = None if _amount.get() == NOT_READ else _amount.get()
+    spot["terrain"] = _terrain.get() or None
+    _terrain.set("")             # the next spot has its own ground
 
     _set_status("")
     if not ask:

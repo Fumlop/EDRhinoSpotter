@@ -10,7 +10,7 @@ it from this branch.
     python standalone.py
 
 Tested with Python 3.13 on Windows. One window: RhinoData, with the panel EDMC
-shows (Location, Rigs, Material, Amount, Density, Bookmark) on its Bookmarks
+shows (Location, Rigs, Material, Amount, Density, Terrain, Bookmark) on its Bookmarks
 tab, and a **Settings** button under it. It reads the newest journal and
 Status.json in `Saved Games\Frontier Developments\Elite Dangerous` (wherever
 Windows has Saved Games); another folder is picked in Settings, Journal folder.

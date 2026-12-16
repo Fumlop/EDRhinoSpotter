@@ -308,7 +308,7 @@ def set_spot_mark(key, mark, db=None):
 # coordinates identify the deposit.
 EDITABLE = ("commodity", "rigs", "amount", "density", "location_index", "terrain", "note")
 # `terrain` of a bookmark, clicked through in this order; None = not set.
-TERRAINS = (None, "flat", "hills")
+TERRAINS = (None, "flat", "hills", "rough")
 NOTE_MAX = 200          # characters kept of a note
 
 
@@ -375,18 +375,18 @@ def _touched(record, amount):
 
 
 def updated(old, spot, db=None):
-    """`old` with Material, Rigs, Amount and Density taken from `spot`.
+    """`old` with Material, Rigs, Amount, Density and Terrain taken from `spot`.
 
     Position, heading, location, commander and marked_at stay as first marked;
-    coordinates are what identifies the deposit. Only the three fields a
-    commander re-reads off the HUD are copied, and only when set - a picker
-    left at "-" or an empty Rigs box leaves the old value.
+    coordinates are what identifies the deposit. Only the fields of the Bookmark
+    form are copied, and only when set - a picker left at "-", an empty Rigs box
+    or no terrain picked leaves the old value.
 
     Sets updated_at. An `amount` other than 'Depleted' clears depleted_at.
     Fills system_address and body_id when `old` predates them.
     """
     record = _refreshed(old, db)
-    for key in ("commodity", "rigs", "amount", "density"):
+    for key in ("commodity", "rigs", "amount", "density", "terrain"):
         if spot.get(key) is not None:
             record[key] = spot[key]
     # Bookmarks written before these columns existed take them from the mark.
