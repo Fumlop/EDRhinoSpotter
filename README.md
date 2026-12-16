@@ -56,7 +56,7 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 ## The panel
 
 <p align="center">
-  <img src="docs/plugin.png?v=7.3.2" alt="The RhinoSpotter panel in EDMC">
+  <img src="docs/plugin.png?v=8.2.3" alt="The RhinoSpotter panel in EDMC">
 </p>
 
 1. Land, put the rigs down.
@@ -66,6 +66,14 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 
 The same material within 100 m updates the bookmark that is already there instead of adding a new one.
 
+**Terrain**: click flat ground, hills or too rough to land; a second click clears it.
+
+**Without leaving the game:** **Ctrl+Alt+X** opens the same fields over Elite. Enter saves, Esc closes.
+
+<p align="center">
+  <img src="docs/bookmark-window.png?v=8.2.3" alt="The Bookmark window over the game, Terrain set to too rough to land">
+</p>
+
 **Hide** on the top line folds the fields and Bookmark away; RhinoData has them too. **Show** brings them back.
 
 ## RhinoData
@@ -73,7 +81,7 @@ The same material within 100 m updates the bookmark that is already there instea
 **RhinoData** button or **Ctrl+Alt+D**.
 
 <p align="center">
-  <img src="docs/bookmarks.png?v=7.3.2" width="720"
+  <img src="docs/bookmarks.png?v=8.2.3" width="720"
        alt="RhinoData: bodies of the system on the left, one body's bookmarks by location in the middle, the picked bookmark's card on the right">
 </p>
 
@@ -81,8 +89,8 @@ The same material within 100 m updates the bookmark that is already there instea
 - **Middle:** the body's best materials (how often they are found, median Cr/t), then your bookmarks
   sorted by location: rigs, direction and distance, tons mined, tons left (estimate).
 - **Terrain and note icons** at the end of each bookmark row: click the terrain icon to switch
-  not set / flat ground / hills; click the note icon to write a note (up to 200 characters).
-  A set terrain is blue, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries the terrain, not the note.
+  not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters).
+  A set terrain is blue, too rough to land red, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries flat ground and hills, not too rough to land and not the note.
 - **Right:** the map around the bookmark and its buttons:
   **Guide me there**, **Share bookmark**, **Mark depleted**, **Copy coords**, **Delete**.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
@@ -91,13 +99,17 @@ The same material within 100 m updates the bookmark that is already there instea
 - A depleted mark goes away by itself after 40 days. From day 14 the card says it may be back (at Low).
 - **Systems with bookmarks:** type three letters to jump to another system, or click **N bookmarks** under the box for the whole list.
 
+<p align="center">
+  <img src="docs/systems.png?v=8.2.3" width="280" alt="Every system with bookmarks, the last marked one first">
+</p>
+
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/rhinoscan-filtered.png?v=7.3.2" width="360"
+    <td align="center"><img src="docs/rhinoscan-filtered.png?v=8.2.3" width="360"
          alt="RhinoData filtered to one material"></td>
-    <td align="center"><img src="docs/mapped.png?v=7.3.2" width="360"
+    <td align="center"><img src="docs/mapped.png?v=8.2.3" width="360"
          alt="The Mapped tab of one body"></td>
-    <td align="center"><img src="docs/edit.png?v=7.3.2" width="200"
+    <td align="center"><img src="docs/edit.png?v=8.2.3" width="200"
          alt="The Edit bookmark dialog"></td>
   </tr>
   <tr>
@@ -116,7 +128,7 @@ The material numbers tell you where to look, not what a location holds: the game
 ## Guide
 
 <p align="center">
-  <img src="docs/guide.png?v=5.0.0" width="200" alt="The guide arrow with distance">
+  <img src="docs/guide.png?v=8.2.3" width="200" alt="The guide arrow with distance">
 </p>
 
 An arrow at the top middle of the game with the distance to the bookmark.
@@ -126,14 +138,16 @@ Borderless or windowed mode only.
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/minimap.png?v=7.3.2" width="230" alt="Minimap, no center"></td>
-    <td align="center"><img src="docs/minimap-center.png?v=7.3.2" width="230" alt="Minimap, center set"></td>
-    <td align="center"><img src="docs/minimap-big.png?v=7.3.2" width="300" alt="Minimap at 2x with distances"></td>
+    <td align="center"><img src="docs/minimap.png?v=8.2.3" width="230" alt="Minimap, no center"></td>
+    <td align="center"><img src="docs/minimap-center.png?v=8.2.3" width="230" alt="Minimap, center set"></td>
+    <td align="center"><img src="docs/minimap-big.png?v=8.2.3" width="300" alt="Minimap at 2x with distances"></td>
+    <td align="center"><img src="docs/minimap-ship.png?v=8.2.3" width="230" alt="Minimap in the ship, no saved map"></td>
   </tr>
   <tr>
     <td align="center"><em>Driving</em></td>
     <td align="center"><em>Center set</em></td>
     <td align="center"><em>Border set, 2x zoom</em></td>
+    <td align="center"><em>In the ship, no map yet</em></td>
   </tr>
 </table>
 
@@ -153,7 +167,7 @@ Borderless or windowed mode only.
 | Ctrl+Alt+D | Open RhinoData |
 | Ctrl+Alt+R | Plan rigs: drive the deposit border once, back to where you started |
 | Ctrl+Alt+P | Next rig (skip the one the arrow points at) |
-| Ctrl+Alt+X | Bookmark window over the game: Location, Rigs, Material, Amount, Density; Enter saves |
+| Ctrl+Alt+X | Bookmark window over the game: Location, Rigs, Material, Amount, Density, Terrain; Enter saves |
 
 You can change the keys in Settings. A key another program already holds does nothing: RhinoSpotter says so once in a popup and on the panel; pick another key in Settings.
 
@@ -162,18 +176,22 @@ The lap closes by itself when you are back within 10 m of the start (or press
 Ctrl+Alt+R again). Rigs are placed 80 m apart inside it and the arrow points at
 rig 1. Put the rig there; the arrow moves on to the next one.
 
+<p align="center">
+  <img src="docs/planrigs.png?v=8.2.3" width="200" alt="The arrow to rig 2 of 5">
+</p>
+
 Each time you dock the SRV, a map picture is saved; **Share map** on a location line opens it.
 Gold circles mark the best 3 spots where 5+ rigs (4+ if there is no 5) fit within 1.25 km:
 one Rhino stop for all of them.
 
 <p align="center">
-  <img src="docs/mapshare.png?v=5.0.0" width="440" alt="A saved map picture with bookmarks and legend">
+  <img src="docs/mapshare.png?v=8.2.3" width="440" alt="A saved map picture with bookmarks and legend">
 </p>
 
 ## Settings
 
 <p align="center">
-  <img src="docs/settings.png?v=7.3.2" width="480" alt="The RhinoSpotter settings tab">
+  <img src="docs/settings.png?v=8.2.3" width="480" alt="The RhinoSpotter settings tab">
 </p>
 
 Everything works without touching these.
