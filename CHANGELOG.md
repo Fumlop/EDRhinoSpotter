@@ -8,9 +8,14 @@
 - Terrain on the Bookmark form (Ctrl+Alt+X window, EDMC panel, RhinoData): flat ground, hills or too rough to land; a second click clears it. It goes back to not set after each bookmark. Bookmark pressed again on a saved spot changes its terrain only when one is picked.
 - Terrain `too rough to land` (`rough`, red icon), also in the click cycle of the RhinoData rows. Share bookmark leaves it out: 8.2.2 and older refuse a code with a terrain they do not know. Team server up to 2.1.0 stores it as not set.
 
+**Fixed**
+
+- Plan rigs: the line over the arrow was cut on both sides ("of 5: place it here, or Ctrl+Alt+P"). Now "Place rig 2/5, skip: Ctrl+Alt+P".
+- Ctrl+Alt+X window: Cancel was white.
+
 **Tests**
 
-- `rs_e2etest/terrain_e2e.py` 20/20 (premise `terrain.md`).
+- `rs_e2etest/terrain_e2e.py` 21/21 (premise `terrain.md`).
 
 ## 8.2.2
 

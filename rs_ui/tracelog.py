@@ -169,7 +169,7 @@ def _planned(lines, body, spots):
     key = _key(PLACED)
     _plan = [{"planet_name": body, "latitude": lat, "longitude": lon, "arrive_m": RIG_ARRIVE_M,
               "hold": True, "marked_at": f"rig-{stamp}-{i}",
-              "caption": f"rig {i} of {len(spots)}: place it here, or {key} to skip"}
+              "caption": f"Place rig {i}/{len(spots)}, skip: {key}"}
              for i, (lat, lon) in enumerate(spots, 1)]
     _step = 0
     overlay.start(_root, _plan[0], on_stop=_ended)

@@ -957,7 +957,6 @@ def mark_key():
     box.resizable(False, False)
     fields = _panel(box, docked=True)
     fields["frame"].pack(padx=8, pady=8)
-    widgets.restyle(fields["frame"])
 
     def save(*_):
         token = _card_token
@@ -977,6 +976,7 @@ def mark_key():
     fields["card"].config(command=save)
     tk.Button(fields["card"].master, text="Cancel", width=13, command=close).grid(
         row=0, column=1, padx=(8, 0))
+    widgets.restyle(fields["frame"])     # after Cancel: it is restyled too
     box.bind("<Return>", save)
     box.bind("<Escape>", close)
     box.protocol("WM_DELETE_WINDOW", close)
