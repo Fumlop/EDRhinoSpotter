@@ -8,7 +8,7 @@
 
 **Fixed**
 
-- Rigs: a bookmark holds 6 at most. Bookmarks with 7 to 13 (team downloads up to 8.2.3 kept the higher of yours and the server's) are set to 6 once, at the first start (database schema 3). A team server before 2.1.3 that still sends more is stored as 6, and so is any bookmark saved with more (share code, import).
+- Rigs: a bookmark holds 6 at most. A team download sets a bookmark with 7 to 13 to 6 when its deposit comes again (team server 2.1.3 sent the 64 it capped once more); up to 8.2.3 it kept the higher of yours and the server's. A server before 2.1.3 that still sends more is stored as 6, and so is any bookmark saved with more (share code, import). No database change. Already took that download with 8.2.3: Settings, Reload team bookmarks.
 
 **Tests**
 

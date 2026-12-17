@@ -43,9 +43,9 @@ LEGACY_ROOT = os.path.join(os.path.expanduser("~"), "RhinoSpotter")
 DIR = os.path.join(ROOT, "db")
 PATH = os.path.join(DIR, "rhinospotter.db")
 
-# PRAGMA user_version. 2 added meta; 3 caps bookmark rigs at deposit.MAX_RIGS (8.2.4). Every table
-# is CREATE ... IF NOT EXISTS, so an older file is upgraded by running the schema again.
-SCHEMA_VERSION = 3
+# PRAGMA user_version. 2 added meta. Every table is CREATE ... IF NOT EXISTS,
+# so an older file is upgraded by running the schema again.
+SCHEMA_VERSION = 2
 TIMEOUT_S = 5.0
 BACKUPS_KEPT = 2
 
@@ -109,10 +109,6 @@ def _prepare(conn, path):
         if version == 0:
             conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
-        # Team downloads up to 8.2.3 kept the higher count (team server before 2.1.3: up to 13).
-        cap = ("UPDATE bookmarks SET rigs = ?1, data = json_set(data, '$.rigs', ?1) "
-               "WHERE rigs > ?1")
-        conn.execute(cap, (deposit.MAX_RIGS,))
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     elif version > SCHEMA_VERSION:
         logger.warning(f"{path} is schema {version}, this plugin knows {SCHEMA_VERSION}")
