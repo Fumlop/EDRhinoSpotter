@@ -1,346 +1,79 @@
 {
- "generated": "2026-10-11 14:28 UTC",
- "source": "EDIntel prospecting guide",
- "note": "Percentages are the share of a ground's mining locations that carried the material. A ground is the body class, and a Rocky body splits on its volcanism; magma on a metal-rich or high-metal body counts under that class, not under a rock 80%+ magma column. The magma material rules ask rock >= 80%: every Rocky body read clears it, no metal-rich or high-metal body does. Prices exclude Ega, fleet carriers, on-foot settlements and rows reading demand 999999, which are a placeholder rather than a market.",
+ "generated": "2026-12-17 16:05 UTC",
+ "source": "EDIntel prospecting guide + Rhino Atlas",
+ "note": "Percentages are the share of a ground's mining locations that carried the material. Observed data only: EDIntel screening (every material at a location) and the Rhino Atlas (its 15 commodities); team bookmarks are left out, they hold only what was mined. An atlas commodity is over all locations of the ground, any other material over the EDIntel ones; locations counts both. A ground is the body class, and a Rocky body splits on its volcanism; magma on a metal-rich or high-metal body counts under that class, not under a rock 80%+ magma column. The magma material rules ask rock >= 80%: every Rocky body read clears it, no metal-rich or high-metal body does. Prices exclude Ega, fleet carriers, on-foot settlements and rows reading demand 999999, which are a placeholder rather than a market.",
  "locations": {
-  "rock 80%+ [metallic magma]": 99,
+  "metal-rich": 242,
+  "high-metal-content": 404,
+  "rock 80%+ [none]": 320,
+  "rock 80%+ [metallic magma]": 225,
   "rock 80%+ [rocky magma]": 36,
-  "rock 80%+ [none]": 242,
-  "rock 80%+ [silicate vapour geysers]": 139,
+  "rock 80%+ [magma]": 261,
+  "rock 80%+ [silicate vapour geysers]": 182,
   "rocky-ice": 47,
-  "high-metal-content": 276,
-  "metal-rich": 114,
-  "icy": 178
+  "icy": 195
  },
  "grounds": {
-  "rock 80%+ [metallic magma]": [
+  "metal-rich": [
    {
-    "material": "Quartz Pyroxenite",
-    "pct": 45.5,
-    "median": 39903,
-    "best": 206336
+    "material": "Platinum",
+    "pct": 47.1,
+    "median": 58114,
+    "best": 302844
    },
    {
-    "material": "Olivine",
-    "pct": 43.4,
-    "median": 26988,
-    "best": 139479
-   },
-   {
-    "material": "Alexandrite",
-    "pct": 42.4,
-    "median": 210164,
-    "best": 685681
-   },
-   {
-    "material": "Bastnasite",
-    "pct": 42.4,
-    "median": 67557,
-    "best": 349517
-   },
-   {
-    "material": "Monazite",
-    "pct": 41.4,
-    "median": 209388,
-    "best": 865908
+    "material": "Titanium",
+    "pct": 44.7,
+    "median": 4905,
+    "best": 5865
    },
    {
     "material": "Copper",
-    "pct": 32.3,
-    "median": 553,
+    "pct": 43.9,
+    "median": 525,
     "best": 1931
    },
    {
+    "material": "Haematite",
+    "pct": 41.2,
+    "median": 2316,
+    "best": 20088
+   },
+   {
+    "material": "Thorium",
+    "pct": 39.5,
+    "median": 12332,
+    "best": 12917
+   },
+   {
+    "material": "Lithium",
+    "pct": 37.7,
+    "median": 2254,
+    "best": 2892
+   },
+   {
     "material": "Samarium",
-    "pct": 31.3,
+    "pct": 36.8,
     "median": 25922,
     "best": 48636
    },
    {
-    "material": "Uraninite",
-    "pct": 29.3,
-    "median": 2426,
-    "best": 4529
+    "material": "Iridium",
+    "pct": 35.1,
+    "median": 180136,
+    "best": 687641
    },
    {
-    "material": "Serendibite",
-    "pct": 27.3,
-    "median": 167829,
-    "best": 799328
-   },
-   {
-    "material": "Haematite",
-    "pct": 25.3,
-    "median": 2337,
-    "best": 19760
-   },
-   {
-    "material": "Magnesite",
-    "pct": 23.2,
-    "median": 32817,
-    "best": 169570
-   },
-   {
-    "material": "Sapphire",
-    "pct": 22.2,
-    "median": 101698,
-    "best": 552247
-   },
-   {
-    "material": "Ruby",
-    "pct": 21.2,
-    "median": 88808,
-    "best": 475765
-   },
-   {
-    "material": "Thorium",
-    "pct": 21.2,
-    "median": 12361,
-    "best": 12917
-   },
-   {
-    "material": "Diamond",
-    "pct": 15.2,
-    "median": 108391,
-    "best": 580848
-   },
-   {
-    "material": "Gold",
-    "pct": 13.1,
-    "median": 44707,
-    "best": 67420
-   },
-   {
-    "material": "Palladium",
-    "pct": 13.1,
-    "median": 53760,
-    "best": 71318
-   },
-   {
-    "material": "Grandidierite",
-    "pct": 9.1,
-    "median": 191268,
-    "best": 885572
-   },
-   {
-    "material": "Silver",
-    "pct": 9.1,
-    "median": 33775,
-    "best": 49426
-   },
-   {
-    "material": "Jadeite",
-    "pct": 8.1,
-    "median": 28873,
-    "best": 178063
-   },
-   {
-    "material": "Thortveitite",
-    "pct": 5.1,
-    "median": 161631,
-    "best": 880423
-   },
-   {
-    "material": "Periclase Dunite",
-    "pct": 4.0,
-    "median": 161957,
-    "best": 880423
-   },
-   {
-    "material": "Helium",
-    "pct": 3.0,
-    "median": 86521,
-    "best": 438420
-   },
-   {
-    "material": "Deuterium",
-    "pct": 2.0,
-    "median": 35004,
-    "best": 181015
-   },
-   {
-    "material": "Low Temp Diamonds",
-    "pct": 2.0,
-    "median": 113291,
-    "best": 490679
-   }
-  ],
-  "rock 80%+ [rocky magma]": [
-   {
-    "material": "Monazite",
-    "pct": 58.3,
-    "median": 209388,
-    "best": 865908
-   },
-   {
-    "material": "Olivine",
-    "pct": 58.3,
-    "median": 26988,
-    "best": 139479
-   },
-   {
-    "material": "Bastnasite",
-    "pct": 52.8,
-    "median": 67557,
-    "best": 349517
-   },
-   {
-    "material": "Copper",
-    "pct": 44.4,
-    "median": 553,
-    "best": 1931
-   },
-   {
-    "material": "Haematite",
-    "pct": 36.1,
-    "median": 2337,
-    "best": 19760
-   },
-   {
-    "material": "Serendibite",
-    "pct": 36.1,
-    "median": 167829,
-    "best": 799328
-   },
-   {
-    "material": "Alexandrite",
+    "material": "Osmium",
     "pct": 33.3,
-    "median": 210164,
-    "best": 685681
+    "median": 46293,
+    "best": 273000
    },
    {
-    "material": "Gold",
+    "material": "Tantalum",
     "pct": 33.3,
-    "median": 44707,
-    "best": 67420
-   },
-   {
-    "material": "Silver",
-    "pct": 30.6,
-    "median": 33775,
-    "best": 49426
-   },
-   {
-    "material": "Thorium",
-    "pct": 30.6,
-    "median": 12361,
-    "best": 12917
-   },
-   {
-    "material": "Samarium",
-    "pct": 27.8,
-    "median": 25922,
-    "best": 48636
-   },
-   {
-    "material": "Uraninite",
-    "pct": 25.0,
-    "median": 2426,
-    "best": 4529
-   },
-   {
-    "material": "Magnesite",
-    "pct": 22.2,
-    "median": 32817,
-    "best": 169570
-   },
-   {
-    "material": "Palladium",
-    "pct": 16.7,
-    "median": 53760,
-    "best": 71318
-   },
-   {
-    "material": "Diamond",
-    "pct": 11.1,
-    "median": 108391,
-    "best": 580848
-   },
-   {
-    "material": "Grandidierite",
-    "pct": 11.1,
-    "median": 191268,
-    "best": 885572
-   },
-   {
-    "material": "Low Temp Diamonds",
-    "pct": 8.3,
-    "median": 113291,
-    "best": 490679
-   },
-   {
-    "material": "Thortveitite",
-    "pct": 8.3,
-    "median": 161631,
-    "best": 880423
-   },
-   {
-    "material": "Helium",
-    "pct": 5.6,
-    "median": 86521,
-    "best": 438420
-   },
-   {
-    "material": "Jadeite",
-    "pct": 5.6,
-    "median": 28873,
-    "best": 178063
-   },
-   {
-    "material": "Periclase Dunite",
-    "pct": 2.8,
-    "median": 161957,
-    "best": 880423
-   },
-   {
-    "material": "Ruby",
-    "pct": 2.8,
-    "median": 88808,
-    "best": 475765
-   }
-  ],
-  "rock 80%+ [none]": [
-   {
-    "material": "Copper",
-    "pct": 64.9,
-    "median": 553,
-    "best": 1931
-   },
-   {
-    "material": "Uraninite",
-    "pct": 51.2,
-    "median": 2426,
-    "best": 4529
-   },
-   {
-    "material": "Haematite",
-    "pct": 50.8,
-    "median": 2337,
-    "best": 19760
-   },
-   {
-    "material": "Thorium",
-    "pct": 48.3,
-    "median": 12361,
-    "best": 12917
-   },
-   {
-    "material": "Samarium",
-    "pct": 43.8,
-    "median": 25922,
-    "best": 48636
-   },
-   {
-    "material": "Magnesite",
-    "pct": 43.0,
-    "median": 32817,
-    "best": 169570
-   },
-   {
-    "material": "Gold",
-    "pct": 33.1,
-    "median": 44707,
-    "best": 67420
+    "median": 14814,
+    "best": 15582
    },
    {
     "material": "Silver",
@@ -349,322 +82,96 @@
     "best": 49426
    },
    {
-    "material": "Palladium",
-    "pct": 28.5,
-    "median": 53760,
-    "best": 71318
-   },
-   {
-    "material": "Jadeite",
-    "pct": 21.1,
-    "median": 28873,
-    "best": 178063
-   },
-   {
-    "material": "Thortveitite",
-    "pct": 13.6,
-    "median": 161631,
-    "best": 880423
-   },
-   {
-    "material": "Grandidierite",
-    "pct": 11.2,
-    "median": 191268,
-    "best": 885572
-   },
-   {
-    "material": "Bastnasite",
-    "pct": 9.5,
-    "median": 67557,
-    "best": 349517
-   },
-   {
-    "material": "Periclase Dunite",
-    "pct": 9.5,
-    "median": 161957,
-    "best": 880423
-   },
-   {
-    "material": "Helium",
-    "pct": 6.6,
-    "median": 86521,
-    "best": 438420
-   },
-   {
-    "material": "Olivine",
-    "pct": 6.6,
-    "median": 26988,
-    "best": 139479
-   },
-   {
-    "material": "Deuterium",
-    "pct": 5.8,
-    "median": 35004,
-    "best": 181015
-   },
-   {
-    "material": "Low Temp Diamonds",
-    "pct": 4.1,
-    "median": 113291,
-    "best": 490679
-   },
-   {
-    "material": "Monazite",
-    "pct": 3.3,
-    "median": 209388,
-    "best": 865908
-   },
-   {
-    "material": "Alexandrite",
-    "pct": 2.5,
-    "median": 210164,
-    "best": 685681
-   },
-   {
-    "material": "Diamond",
-    "pct": 2.1,
-    "median": 108391,
-    "best": 580848
-   },
-   {
-    "material": "Serendibite",
-    "pct": 2.1,
-    "median": 167829,
-    "best": 799328
-   },
-   {
-    "material": "Sapphire",
-    "pct": 1.2,
-    "median": 101698,
-    "best": 552247
-   }
-  ],
-  "rock 80%+ [silicate vapour geysers]": [
-   {
-    "material": "Jadeite",
-    "pct": 61.9,
-    "median": 28873,
-    "best": 178063
-   },
-   {
-    "material": "Helium",
-    "pct": 60.4,
-    "median": 86521,
-    "best": 438420
-   },
-   {
-    "material": "Copper",
-    "pct": 49.6,
-    "median": 553,
-    "best": 1931
-   },
-   {
-    "material": "Haematite",
-    "pct": 45.3,
-    "median": 2337,
-    "best": 19760
-   },
-   {
-    "material": "Uraninite",
-    "pct": 43.9,
-    "median": 2426,
-    "best": 4529
-   },
-   {
-    "material": "Thorium",
-    "pct": 36.0,
-    "median": 12361,
-    "best": 12917
-   },
-   {
-    "material": "Samarium",
-    "pct": 33.8,
-    "median": 25922,
-    "best": 48636
-   },
-   {
     "material": "Gold",
-    "pct": 33.1,
+    "pct": 28.1,
     "median": 44707,
-    "best": 67420
-   },
-   {
-    "material": "Magnesite",
-    "pct": 33.1,
-    "median": 32817,
-    "best": 169570
-   },
-   {
-    "material": "Silver",
-    "pct": 30.2,
-    "median": 33775,
-    "best": 49426
-   },
-   {
-    "material": "Palladium",
-    "pct": 26.6,
-    "median": 53760,
-    "best": 71318
-   },
-   {
-    "material": "Grandidierite",
-    "pct": 12.2,
-    "median": 191268,
-    "best": 885572
-   },
-   {
-    "material": "Thortveitite",
-    "pct": 10.1,
-    "median": 161631,
-    "best": 880423
-   },
-   {
-    "material": "Low Temp Diamonds",
-    "pct": 6.5,
-    "median": 113291,
-    "best": 490679
-   },
-   {
-    "material": "Periclase Dunite",
-    "pct": 5.8,
-    "median": 161957,
-    "best": 880423
-   },
-   {
-    "material": "Olivine",
-    "pct": 4.3,
-    "median": 26988,
-    "best": 139479
-   },
-   {
-    "material": "Bastnasite",
-    "pct": 2.9,
-    "median": 67557,
-    "best": 349517
-   },
-   {
-    "material": "Deuterium",
-    "pct": 2.9,
-    "median": 35004,
-    "best": 181015
-   },
-   {
-    "material": "Monazite",
-    "pct": 1.4,
-    "median": 209388,
-    "best": 865908
-   },
-   {
-    "material": "Sapphire",
-    "pct": 1.4,
-    "median": 101698,
-    "best": 552247
-   }
-  ],
-  "rocky-ice": [
-   {
-    "material": "Copper",
-    "pct": 85.1,
-    "median": 553,
-    "best": 1931
-   },
-   {
-    "material": "Methanol Monohydrate Crystals",
-    "pct": 76.6,
-    "median": 2406,
-    "best": 3794
-   },
-   {
-    "material": "Water",
-    "pct": 76.6,
-    "median": 625,
-    "best": 2898
-   },
-   {
-    "material": "Haematite",
-    "pct": 74.5,
-    "median": 2337,
-    "best": 19760
-   },
-   {
-    "material": "Palladium",
-    "pct": 27.7,
-    "median": 53760,
-    "best": 71318
-   },
-   {
-    "material": "Deuterium",
-    "pct": 23.4,
-    "median": 35004,
-    "best": 181015
-   },
-   {
-    "material": "Olivine",
-    "pct": 19.1,
-    "median": 26988,
-    "best": 139479
-   },
-   {
-    "material": "Low Temp Diamonds",
-    "pct": 8.5,
-    "median": 113291,
-    "best": 490679
-   },
-   {
-    "material": "Helium",
-    "pct": 4.3,
-    "median": 86521,
-    "best": 438420
+    "best": 67832
    },
    {
     "material": "Diamond",
-    "pct": 2.1,
-    "median": 108391,
-    "best": 580848
+    "pct": 24.0,
+    "median": 105166,
+    "best": 447050
+   },
+   {
+    "material": "Uranium",
+    "pct": 22.8,
+    "median": 7881,
+    "best": 8587
+   },
+   {
+    "material": "Sapphire",
+    "pct": 11.6,
+    "median": 98291,
+    "best": 437096
+   },
+   {
+    "material": "Ruby",
+    "pct": 10.3,
+    "median": 86189,
+    "best": 365748
+   },
+   {
+    "material": "Rhodplumsite",
+    "pct": 9.9,
+    "median": 175916,
+    "best": 940537
+   },
+   {
+    "material": "Palladium",
+    "pct": 5.3,
+    "median": 53704,
+    "best": 71482
+   },
+   {
+    "material": "Helium",
+    "pct": 3.7,
+    "median": 85617,
+    "best": 343453
    }
   ],
   "high-metal-content": [
    {
     "material": "Copper",
     "pct": 54.7,
-    "median": 553,
+    "median": 525,
     "best": 1931
    },
    {
     "material": "Haematite",
     "pct": 52.5,
-    "median": 2337,
-    "best": 19760
+    "median": 2316,
+    "best": 20088
    },
    {
     "material": "Titanium",
     "pct": 52.2,
-    "median": 4916,
+    "median": 4905,
     "best": 5865
    },
    {
     "material": "Lithium",
     "pct": 46.4,
-    "median": 2256,
+    "median": 2254,
     "best": 2892
+   },
+   {
+    "material": "Platinum",
+    "pct": 45.0,
+    "median": 58114,
+    "best": 302844
    },
    {
     "material": "Uranium",
     "pct": 39.1,
-    "median": 7892,
+    "median": 7881,
     "best": 8587
    },
    {
     "material": "Osmium",
     "pct": 38.0,
-    "median": 46408,
+    "median": 46293,
     "best": 273000
-   },
-   {
-    "material": "Platinum",
-    "pct": 37.3,
-    "median": 58486,
-    "best": 302844
    },
    {
     "material": "Tantalum",
@@ -675,7 +182,7 @@
    {
     "material": "Thorium",
     "pct": 34.1,
-    "median": 12361,
+    "median": 12332,
     "best": 12917
    },
    {
@@ -694,117 +201,93 @@
     "material": "Gold",
     "pct": 20.7,
     "median": 44707,
-    "best": 67420
+    "best": 67832
    },
    {
     "material": "Iridium",
-    "pct": 18.5,
-    "median": 181146,
-    "best": 877639
+    "pct": 17.6,
+    "median": 180136,
+    "best": 687641
    },
    {
     "material": "Palladium",
     "pct": 10.1,
-    "median": 53760,
-    "best": 71318
+    "median": 53704,
+    "best": 71482
    },
    {
     "material": "Helium",
-    "pct": 5.4,
-    "median": 86521,
-    "best": 438420
+    "pct": 8.4,
+    "median": 85617,
+    "best": 343453
    },
    {
     "material": "Ruby",
-    "pct": 4.7,
-    "median": 88808,
-    "best": 475765
-   },
-   {
-    "material": "Sapphire",
-    "pct": 4.3,
-    "median": 101698,
-    "best": 552247
-   },
-   {
-    "material": "Diamond",
-    "pct": 4.0,
-    "median": 108391,
-    "best": 580848
+    "pct": 6.2,
+    "median": 86189,
+    "best": 365748
    },
    {
     "material": "Rhodplumsite",
-    "pct": 2.9,
-    "median": 177534,
-    "best": 842250
+    "pct": 4.2,
+    "median": 175916,
+    "best": 940537
+   },
+   {
+    "material": "Diamond",
+    "pct": 3.7,
+    "median": 105166,
+    "best": 447050
+   },
+   {
+    "material": "Sapphire",
+    "pct": 3.7,
+    "median": 98291,
+    "best": 437096
    }
   ],
-  "metal-rich": [
-   {
-    "material": "Platinum",
-    "pct": 46.5,
-    "median": 58486,
-    "best": 302844
-   },
-   {
-    "material": "Titanium",
-    "pct": 44.7,
-    "median": 4916,
-    "best": 5865
-   },
+  "rock 80%+ [none]": [
    {
     "material": "Copper",
-    "pct": 43.9,
-    "median": 553,
+    "pct": 64.9,
+    "median": 525,
     "best": 1931
    },
    {
+    "material": "Uraninite",
+    "pct": 51.2,
+    "median": 2401,
+    "best": 4731
+   },
+   {
     "material": "Haematite",
-    "pct": 41.2,
-    "median": 2337,
-    "best": 19760
+    "pct": 50.8,
+    "median": 2316,
+    "best": 20088
    },
    {
     "material": "Thorium",
-    "pct": 39.5,
-    "median": 12361,
+    "pct": 48.3,
+    "median": 12332,
     "best": 12917
    },
    {
-    "material": "Lithium",
-    "pct": 37.7,
-    "median": 2256,
-    "best": 2892
-   },
-   {
     "material": "Samarium",
-    "pct": 36.8,
+    "pct": 43.8,
     "median": 25922,
     "best": 48636
    },
    {
-    "material": "Osmium",
-    "pct": 33.3,
-    "median": 46408,
-    "best": 273000
+    "material": "Magnesite",
+    "pct": 43.0,
+    "median": 32729,
+    "best": 119053
    },
    {
-    "material": "Tantalum",
-    "pct": 33.3,
-    "median": 14814,
-    "best": 15582
-   },
-   {
-    "material": "Diamond",
-    "pct": 29.8,
-    "median": 108391,
-    "best": 580848
-   },
-   {
-    "material": "Iridium",
-    "pct": 29.8,
-    "median": 181146,
-    "best": 877639
+    "material": "Gold",
+    "pct": 33.1,
+    "median": 44707,
+    "best": 67832
    },
    {
     "material": "Silver",
@@ -813,84 +296,766 @@
     "best": 49426
    },
    {
-    "material": "Gold",
-    "pct": 28.1,
-    "median": 44707,
-    "best": 67420
+    "material": "Palladium",
+    "pct": 28.5,
+    "median": 53704,
+    "best": 71482
    },
    {
-    "material": "Uranium",
-    "pct": 22.8,
-    "median": 7892,
-    "best": 8587
+    "material": "Thortveitite",
+    "pct": 21.6,
+    "median": 156402,
+    "best": 699340
    },
    {
-    "material": "Rhodplumsite",
-    "pct": 10.5,
-    "median": 177534,
-    "best": 842250
+    "material": "Jadeite",
+    "pct": 21.1,
+    "median": 28816,
+    "best": 179305
    },
    {
-    "material": "Sapphire",
-    "pct": 7.9,
-    "median": 101698,
-    "best": 552247
+    "material": "Grandidierite",
+    "pct": 14.1,
+    "median": 186152,
+    "best": 694038
    },
    {
-    "material": "Ruby",
-    "pct": 6.1,
-    "median": 88808,
-    "best": 475765
+    "material": "Periclase Dunite",
+    "pct": 11.2,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Bastnasite",
+    "pct": 9.5,
+    "median": 67451,
+    "best": 257245
    },
    {
     "material": "Helium",
-    "pct": 5.3,
-    "median": 86521,
-    "best": 438420
+    "pct": 7.2,
+    "median": 85617,
+    "best": 343453
+   },
+   {
+    "material": "Olivine",
+    "pct": 6.6,
+    "median": 26923,
+    "best": 97397
+   },
+   {
+    "material": "Deuterium",
+    "pct": 5.8,
+    "median": 34938,
+    "best": 127303
+   },
+   {
+    "material": "Low Temp Diamonds",
+    "pct": 4.7,
+    "median": 110592,
+    "best": 459381
+   },
+   {
+    "material": "Monazite",
+    "pct": 2.8,
+    "median": 207586,
+    "best": 865908
+   },
+   {
+    "material": "Diamond",
+    "pct": 2.2,
+    "median": 105166,
+    "best": 447050
+   },
+   {
+    "material": "Alexandrite",
+    "pct": 1.9,
+    "median": 205501,
+    "best": 847385
+   },
+   {
+    "material": "Sapphire",
+    "pct": 1.9,
+    "median": 98291,
+    "best": 437096
+   },
+   {
+    "material": "Serendibite",
+    "pct": 1.6,
+    "median": 163234,
+    "best": 920539
+   },
+   {
+    "material": "Ruby",
+    "pct": 0.3,
+    "median": 86189,
+    "best": 365748
+   }
+  ],
+  "rock 80%+ [metallic magma]": [
+   {
+    "material": "Quartz Pyroxenite",
+    "pct": 45.5,
+    "median": 39824,
+    "best": 147149
+   },
+   {
+    "material": "Olivine",
+    "pct": 43.4,
+    "median": 26923,
+    "best": 97397
+   },
+   {
+    "material": "Bastnasite",
+    "pct": 42.4,
+    "median": 67451,
+    "best": 257245
+   },
+   {
+    "material": "Alexandrite",
+    "pct": 38.7,
+    "median": 205501,
+    "best": 847385
+   },
+   {
+    "material": "Monazite",
+    "pct": 36.4,
+    "median": 207586,
+    "best": 865908
+   },
+   {
+    "material": "Copper",
+    "pct": 32.3,
+    "median": 525,
+    "best": 1931
+   },
+   {
+    "material": "Samarium",
+    "pct": 31.3,
+    "median": 25922,
+    "best": 48636
+   },
+   {
+    "material": "Serendibite",
+    "pct": 29.3,
+    "median": 163234,
+    "best": 920539
+   },
+   {
+    "material": "Uraninite",
+    "pct": 29.3,
+    "median": 2401,
+    "best": 4731
+   },
+   {
+    "material": "Haematite",
+    "pct": 25.3,
+    "median": 2316,
+    "best": 20088
+   },
+   {
+    "material": "Magnesite",
+    "pct": 23.2,
+    "median": 32729,
+    "best": 119053
+   },
+   {
+    "material": "Thorium",
+    "pct": 21.2,
+    "median": 12332,
+    "best": 12917
+   },
+   {
+    "material": "Ruby",
+    "pct": 18.7,
+    "median": 86189,
+    "best": 365748
+   },
+   {
+    "material": "Diamond",
+    "pct": 14.2,
+    "median": 105166,
+    "best": 447050
+   },
+   {
+    "material": "Sapphire",
+    "pct": 14.2,
+    "median": 98291,
+    "best": 437096
+   },
+   {
+    "material": "Gold",
+    "pct": 13.1,
+    "median": 44707,
+    "best": 67832
    },
    {
     "material": "Palladium",
-    "pct": 5.3,
-    "median": 53760,
-    "best": 71318
+    "pct": 13.1,
+    "median": 53704,
+    "best": 71482
+   },
+   {
+    "material": "Silver",
+    "pct": 9.1,
+    "median": 33775,
+    "best": 49426
+   },
+   {
+    "material": "Jadeite",
+    "pct": 8.1,
+    "median": 28816,
+    "best": 179305
+   },
+   {
+    "material": "Grandidierite",
+    "pct": 6.7,
+    "median": 186152,
+    "best": 694038
+   },
+   {
+    "material": "Thortveitite",
+    "pct": 2.7,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Helium",
+    "pct": 2.2,
+    "median": 85617,
+    "best": 343453
+   },
+   {
+    "material": "Deuterium",
+    "pct": 2.0,
+    "median": 34938,
+    "best": 127303
+   },
+   {
+    "material": "Periclase Dunite",
+    "pct": 1.8,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Low Temp Diamonds",
+    "pct": 0.9,
+    "median": 110592,
+    "best": 459381
+   }
+  ],
+  "rock 80%+ [rocky magma]": [
+   {
+    "material": "Monazite",
+    "pct": 58.3,
+    "median": 207586,
+    "best": 865908
+   },
+   {
+    "material": "Olivine",
+    "pct": 58.3,
+    "median": 26923,
+    "best": 97397
+   },
+   {
+    "material": "Bastnasite",
+    "pct": 52.8,
+    "median": 67451,
+    "best": 257245
+   },
+   {
+    "material": "Copper",
+    "pct": 44.4,
+    "median": 525,
+    "best": 1931
+   },
+   {
+    "material": "Haematite",
+    "pct": 36.1,
+    "median": 2316,
+    "best": 20088
+   },
+   {
+    "material": "Serendibite",
+    "pct": 36.1,
+    "median": 163234,
+    "best": 920539
+   },
+   {
+    "material": "Alexandrite",
+    "pct": 33.3,
+    "median": 205501,
+    "best": 847385
+   },
+   {
+    "material": "Gold",
+    "pct": 33.3,
+    "median": 44707,
+    "best": 67832
+   },
+   {
+    "material": "Silver",
+    "pct": 30.6,
+    "median": 33775,
+    "best": 49426
+   },
+   {
+    "material": "Thorium",
+    "pct": 30.6,
+    "median": 12332,
+    "best": 12917
+   },
+   {
+    "material": "Samarium",
+    "pct": 27.8,
+    "median": 25922,
+    "best": 48636
+   },
+   {
+    "material": "Uraninite",
+    "pct": 25.0,
+    "median": 2401,
+    "best": 4731
+   },
+   {
+    "material": "Magnesite",
+    "pct": 22.2,
+    "median": 32729,
+    "best": 119053
+   },
+   {
+    "material": "Palladium",
+    "pct": 16.7,
+    "median": 53704,
+    "best": 71482
+   },
+   {
+    "material": "Diamond",
+    "pct": 11.1,
+    "median": 105166,
+    "best": 447050
+   },
+   {
+    "material": "Grandidierite",
+    "pct": 11.1,
+    "median": 186152,
+    "best": 694038
+   },
+   {
+    "material": "Low Temp Diamonds",
+    "pct": 8.3,
+    "median": 110592,
+    "best": 459381
+   },
+   {
+    "material": "Thortveitite",
+    "pct": 8.3,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Helium",
+    "pct": 5.6,
+    "median": 85617,
+    "best": 343453
+   },
+   {
+    "material": "Jadeite",
+    "pct": 5.6,
+    "median": 28816,
+    "best": 179305
+   },
+   {
+    "material": "Periclase Dunite",
+    "pct": 2.8,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Ruby",
+    "pct": 2.8,
+    "median": 86189,
+    "best": 365748
+   }
+  ],
+  "rock 80%+ [magma]": [
+   {
+    "material": "Olivine",
+    "pct": 47.4,
+    "median": 26923,
+    "best": 97397
+   },
+   {
+    "material": "Bastnasite",
+    "pct": 45.2,
+    "median": 67451,
+    "best": 257245
+   },
+   {
+    "material": "Monazite",
+    "pct": 39.5,
+    "median": 207586,
+    "best": 865908
+   },
+   {
+    "material": "Alexandrite",
+    "pct": 37.9,
+    "median": 205501,
+    "best": 847385
+   },
+   {
+    "material": "Copper",
+    "pct": 35.6,
+    "median": 525,
+    "best": 1931
+   },
+   {
+    "material": "Quartz Pyroxenite",
+    "pct": 33.3,
+    "median": 39824,
+    "best": 147149
+   },
+   {
+    "material": "Samarium",
+    "pct": 30.4,
+    "median": 25922,
+    "best": 48636
+   },
+   {
+    "material": "Serendibite",
+    "pct": 30.3,
+    "median": 163234,
+    "best": 920539
+   },
+   {
+    "material": "Haematite",
+    "pct": 28.1,
+    "median": 2316,
+    "best": 20088
+   },
+   {
+    "material": "Uraninite",
+    "pct": 28.1,
+    "median": 2401,
+    "best": 4731
+   },
+   {
+    "material": "Thorium",
+    "pct": 23.7,
+    "median": 12332,
+    "best": 12917
+   },
+   {
+    "material": "Magnesite",
+    "pct": 23.0,
+    "median": 32729,
+    "best": 119053
+   },
+   {
+    "material": "Gold",
+    "pct": 18.5,
+    "median": 44707,
+    "best": 67832
+   },
+   {
+    "material": "Ruby",
+    "pct": 16.5,
+    "median": 86189,
+    "best": 365748
+   },
+   {
+    "material": "Silver",
+    "pct": 14.8,
+    "median": 33775,
+    "best": 49426
+   },
+   {
+    "material": "Palladium",
+    "pct": 14.1,
+    "median": 53704,
+    "best": 71482
+   },
+   {
+    "material": "Diamond",
+    "pct": 13.8,
+    "median": 105166,
+    "best": 447050
+   },
+   {
+    "material": "Sapphire",
+    "pct": 12.3,
+    "median": 98291,
+    "best": 437096
+   },
+   {
+    "material": "Jadeite",
+    "pct": 7.4,
+    "median": 28816,
+    "best": 179305
+   },
+   {
+    "material": "Grandidierite",
+    "pct": 7.3,
+    "median": 186152,
+    "best": 694038
+   },
+   {
+    "material": "Thortveitite",
+    "pct": 3.4,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Helium",
+    "pct": 2.7,
+    "median": 85617,
+    "best": 343453
+   },
+   {
+    "material": "Low Temp Diamonds",
+    "pct": 1.9,
+    "median": 110592,
+    "best": 459381
+   },
+   {
+    "material": "Periclase Dunite",
+    "pct": 1.9,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Deuterium",
+    "pct": 1.5,
+    "median": 34938,
+    "best": 127303
+   }
+  ],
+  "rock 80%+ [silicate vapour geysers]": [
+   {
+    "material": "Helium",
+    "pct": 65.9,
+    "median": 85617,
+    "best": 343453
+   },
+   {
+    "material": "Jadeite",
+    "pct": 61.9,
+    "median": 28816,
+    "best": 179305
+   },
+   {
+    "material": "Copper",
+    "pct": 49.6,
+    "median": 525,
+    "best": 1931
+   },
+   {
+    "material": "Haematite",
+    "pct": 45.3,
+    "median": 2316,
+    "best": 20088
+   },
+   {
+    "material": "Uraninite",
+    "pct": 43.9,
+    "median": 2401,
+    "best": 4731
+   },
+   {
+    "material": "Thorium",
+    "pct": 36.0,
+    "median": 12332,
+    "best": 12917
+   },
+   {
+    "material": "Samarium",
+    "pct": 33.8,
+    "median": 25922,
+    "best": 48636
+   },
+   {
+    "material": "Gold",
+    "pct": 33.1,
+    "median": 44707,
+    "best": 67832
+   },
+   {
+    "material": "Magnesite",
+    "pct": 33.1,
+    "median": 32729,
+    "best": 119053
+   },
+   {
+    "material": "Silver",
+    "pct": 30.2,
+    "median": 33775,
+    "best": 49426
+   },
+   {
+    "material": "Palladium",
+    "pct": 26.6,
+    "median": 53704,
+    "best": 71482
+   },
+   {
+    "material": "Grandidierite",
+    "pct": 11.5,
+    "median": 186152,
+    "best": 694038
+   },
+   {
+    "material": "Thortveitite",
+    "pct": 10.4,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Periclase Dunite",
+    "pct": 6.6,
+    "median": 156402,
+    "best": 699340
+   },
+   {
+    "material": "Low Temp Diamonds",
+    "pct": 5.5,
+    "median": 110592,
+    "best": 459381
+   },
+   {
+    "material": "Olivine",
+    "pct": 4.3,
+    "median": 26923,
+    "best": 97397
+   },
+   {
+    "material": "Bastnasite",
+    "pct": 2.9,
+    "median": 67451,
+    "best": 257245
+   },
+   {
+    "material": "Deuterium",
+    "pct": 2.9,
+    "median": 34938,
+    "best": 127303
+   },
+   {
+    "material": "Monazite",
+    "pct": 1.6,
+    "median": 207586,
+    "best": 865908
+   },
+   {
+    "material": "Sapphire",
+    "pct": 1.1,
+    "median": 98291,
+    "best": 437096
+   },
+   {
+    "material": "Ruby",
+    "pct": 0.5,
+    "median": 86189,
+    "best": 365748
+   }
+  ],
+  "rocky-ice": [
+   {
+    "material": "Copper",
+    "pct": 85.1,
+    "median": 525,
+    "best": 1931
+   },
+   {
+    "material": "Methanol Monohydrate Crystals",
+    "pct": 76.6,
+    "median": 2379,
+    "best": 3794
+   },
+   {
+    "material": "Water",
+    "pct": 76.6,
+    "median": 615,
+    "best": 4813
+   },
+   {
+    "material": "Haematite",
+    "pct": 74.5,
+    "median": 2316,
+    "best": 20088
+   },
+   {
+    "material": "Palladium",
+    "pct": 27.7,
+    "median": 53704,
+    "best": 71482
+   },
+   {
+    "material": "Deuterium",
+    "pct": 23.4,
+    "median": 34938,
+    "best": 127303
+   },
+   {
+    "material": "Olivine",
+    "pct": 19.1,
+    "median": 26923,
+    "best": 97397
+   },
+   {
+    "material": "Low Temp Diamonds",
+    "pct": 8.5,
+    "median": 110592,
+    "best": 459381
+   },
+   {
+    "material": "Helium",
+    "pct": 4.3,
+    "median": 85617,
+    "best": 343453
+   },
+   {
+    "material": "Diamond",
+    "pct": 2.1,
+    "median": 105166,
+    "best": 447050
    }
   ],
   "icy": [
    {
     "material": "Water",
     "pct": 99.4,
-    "median": 625,
-    "best": 2898
+    "median": 615,
+    "best": 4813
    },
    {
     "material": "Methanol Monohydrate Crystals",
     "pct": 66.9,
-    "median": 2406,
+    "median": 2379,
     "best": 3794
    },
    {
     "material": "Deuterium",
     "pct": 55.6,
-    "median": 35004,
-    "best": 181015
+    "median": 34938,
+    "best": 127303
    },
    {
     "material": "Tritium",
     "pct": 33.1,
-    "median": 53551,
+    "median": 53566,
     "best": 61894
    },
    {
     "material": "Low Temp Diamonds",
-    "pct": 24.2,
-    "median": 113291,
-    "best": 490679
+    "pct": 25.1,
+    "median": 110592,
+    "best": 459381
    },
    {
     "material": "Helium-3",
-    "pct": 17.4,
-    "median": 80929,
-    "best": 406298
+    "pct": 21.5,
+    "median": 80084,
+    "best": 321292
    }
   ]
  }

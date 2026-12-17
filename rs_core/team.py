@@ -8,6 +8,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 from rs_core import cards, database, share, yields
+from rs_core.deposit import MAX_RIGS
 from rs_core.logging import logger
 
 # Server name -> local record key.
@@ -105,7 +106,7 @@ def apply(deposits, db=None):
 
     Unknown deposit: new bookmark, `team` true, `commander` = its `spotted_by`. Known one: depleted is set; cleared
     only when the server sends `mined_again_at` newer than the local mark, amount taken from the server unless
-    depleted, rigs = max(local, server), a missing system_address, body_id or planet_radius filled;
+    depleted, rigs = max(local, server) up to MAX_RIGS, a missing system_address, body_id or planet_radius filled;
     `server_id`, `depleted_by` and `deleted_on_server` taken; `terrain` replaced on team bookmarks only.
     A deposit with `deleted` true makes no new bookmark; one whose `id` is on the hide list is skipped.
     One connection and commit for the call; each system's bookmarks read once.
@@ -177,8 +178,9 @@ def _write(conn, deposit, spot, records):
     depleted = record.get("depleted_at") or changed.get("depleted_at")
     if spot.get("amount") and spot["amount"] != record.get("amount") and not depleted:
         changed["amount"] = spot["amount"]
-    if spot.get("rigs") is not None and spot["rigs"] > (record.get("rigs") or 0):
-        changed["rigs"] = spot["rigs"]
+    rigs = min(spot.get("rigs") or 0, MAX_RIGS)
+    if rigs > (record.get("rigs") or 0):
+        changed["rigs"] = rigs
     for key in ("system_address", "body_id", "planet_radius"):
         if spot.get(key) is not None and record.get(key) is None:
             changed[key] = spot[key]

@@ -130,9 +130,9 @@ def child():
           and not yields.totals(by_id(gone)), f"got {got and got['id']} K {yields.totals(by_id(kept))} "
           f"F {yields.totals(by_id(gone))}")
     before_f = by_id(gone)
-    said = press(spot("Monazite", body=BODY3, lat=north(30), rigs=7, amount="Low"))
-    check("C3 Bookmark press on F's spot: K updated (rigs 7, Low), F unchanged, no new bookmark",
-          (by_id(kept).get("rigs"), by_id(kept).get("amount")) == (7, "Low") and by_id(gone) == before_f
+    said = press(spot("Monazite", body=BODY3, lat=north(30), rigs=6, amount="Low"))
+    check("C3 Bookmark press on F's spot: K updated (rigs 6, Low), F unchanged, no new bookmark",
+          (by_id(kept).get("rigs"), by_id(kept).get("amount")) == (6, "Low") and by_id(gone) == before_f
           and len(rows(BODY3)) == 2, f"{said} | K {by_id(kept).get('rigs')} {by_id(kept).get('amount')}")
     _, new, _ = team.apply([deposit(702, north(30), body=BODY3, radius=RADIUS, deleted=True),
                             deposit(701, LAT, body=BODY3, radius=RADIUS)])
@@ -148,7 +148,7 @@ def child():
     check("D1 a ton on G's spot: not booked (no bookmark to take it)",
           got is None and not yields.totals(by_id(lone)), f"got {got and got['id']}")
     before_g = by_id(lone)
-    press(spot("Monazite", body=BODY4, rigs=8))
+    press(spot("Monazite", body=BODY4, rigs=6))
     check("D2 Bookmark press on G's spot: a new bookmark, G unchanged",
           len(rows(BODY4)) == 2 and by_id(lone) == before_g, f"{len(rows(BODY4))} rows")
 

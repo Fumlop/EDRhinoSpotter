@@ -1,5 +1,20 @@
 # Changelog
 
+## 8.2.4
+
+**Changed**
+
+- Mining sheet (the % per ground): EDIntel screening of 2026-12-17 plus the Rhino Atlas, observed data only, 1131 -> 1651 locations. Team bookmarks are left out: they hold only what was mined. The Atlas's 15 commodities count over all locations of a ground, every other material over the EDIntel ones. The combined magma ground (cached bodies without a planet class) is in the file, no longer joined by the plugin from the split rows.
+
+**Fixed**
+
+- Rigs: a bookmark holds 6 at most. Bookmarks with 7 to 13 (team downloads up to 8.2.3 kept the higher of yours and the server's) are set to 6 once, at the first start (database schema 3). A team server before 2.1.3 that still sends more is stored as 6, and so is any bookmark saved with more (share code, import).
+
+**Tests**
+
+- `rs_e2etest/rigcap_e2e.py` 8/8 (premise `rigcap.md`). `radius_flagged_e2e.py` PASS (rigs 7 and 8 in its presses now 6), `team_upload_e2e.py` 10/10, `terrain_e2e.py` 23/23, `share_e2e.py` PASS. `team_e2e.py` (real clicks) moved from 8 to 6 rigs, not run.
+- Failing on 8.2.3 as well, unchanged: `upload_e2e.py` 65/66 (prefs stub has no `nb.Frame`), `upload_key_e2e.py` checks 7-8, `upload_body_id_e2e.py` check 4 (28 sent again).
+
 ## 8.2.3
 
 **Added**
