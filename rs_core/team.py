@@ -106,7 +106,7 @@ def apply(deposits, db=None):
 
     Unknown deposit: new bookmark, `team` true, `commander` = its `spotted_by`. Known one: depleted is set; cleared
     only when the server sends `mined_again_at` newer than the local mark, amount taken from the server unless
-    depleted, rigs = max(local, server) up to MAX_RIGS, a missing system_address, body_id or planet_radius filled;
+    depleted, rigs = max(local, server), at most MAX_RIGS, a missing system_address, body_id or planet_radius filled;
     `server_id`, `depleted_by` and `deleted_on_server` taken; `terrain` replaced on team bookmarks only.
     A deposit with `deleted` true makes no new bookmark; one whose `id` is on the hide list is skipped.
     One connection and commit for the call; each system's bookmarks read once.
@@ -178,8 +178,9 @@ def _write(conn, deposit, spot, records):
     depleted = record.get("depleted_at") or changed.get("depleted_at")
     if spot.get("amount") and spot["amount"] != record.get("amount") and not depleted:
         changed["amount"] = spot["amount"]
-    rigs = min(spot.get("rigs") or 0, MAX_RIGS)
-    if rigs > (record.get("rigs") or 0):
+    # Down to MAX_RIGS too: up to 8.2.3 a download kept up to 13 (team server before 2.1.3).
+    rigs = min(max(spot.get("rigs") or 0, record.get("rigs") or 0), MAX_RIGS)
+    if rigs != (record.get("rigs") or 0):
         changed["rigs"] = rigs
     for key in ("system_address", "body_id", "planet_radius"):
         if spot.get(key) is not None and record.get(key) is None:

@@ -34,7 +34,7 @@ def check(name, ok, detail=""):
 
 
 def bookmark(n, rigs, **more):
-    """Own bookmark on body n, as 8.2.3 wrote it."""
+    """Bookmark on body n, as 8.2.3 wrote it."""
     return {"system": SYSTEM, "planet_name": f"{SYSTEM} {n}", "commodity": "Monazite", "rigs": rigs,
             "location_index": 1, "latitude": float(n), "longitude": 5.0, "planet_radius": RADIUS,
             "amount": "High", "density": "High", "marked_at": "2026-12-01T10:00:00+00:00",
@@ -54,61 +54,61 @@ def version():
 
 
 def deposit(n, rigs):
-    """Team deposit n as a team server before 2.1.3 sends it."""
+    """Team deposit n as the server sends it."""
     return {"id": n, "system": SYSTEM, "body": f"{SYSTEM} {n}", "material": "Monazite", "location": 1,
             "latitude": float(n), "longitude": 5.0, "planet_radius": RADIUS, "rigs": rigs,
             "density": "High", "amount": "High", "depleted": False, "marked_at": "2026-12-01T10:00:00Z",
             "spotted_by": "E2E Mate", "rev": n}
 
 
-# An 8.2.3 db: schema 2, rigs 9, 12, 5 and none, column and data alike.
+# An 8.2.3 db: schema 2; team bookmarks 9 and 12 (downloaded, server_id 1 and 2), own 5.
 with sqlite3.connect(database.PATH) as conn:
     conn.executescript(database.SCHEMA)
-    for n, rigs in ((1, 9), (2, 12), (3, 5), (4, None)):
-        record = bookmark(n, rigs)
+    for n, rigs, more in ((1, 9, {"team": True, "server_id": 1, "commander": "E2E Mate"}),
+                          (2, 12, {"team": True, "server_id": 2, "commander": "E2E Mate"}),
+                          (3, 5, {})):
+        record = bookmark(n, rigs, **more)
         columns = [record.get(c) for c in database.BOOKMARK_COLUMNS] + [json.dumps(record)]
         conn.execute(f"INSERT INTO bookmarks ({', '.join(database.BOOKMARK_COLUMNS)}, data) "
                      f"VALUES ({', '.join('?' * (len(database.BOOKMARK_COLUMNS) + 1))})", columns)
     conn.execute("PRAGMA user_version = 2")
 before = raw()
 
-with database.connect():                # first open (rs_api reads read-only, without it)
-    pass
-after = raw()
 core = upload.UploadCore()
-for mark in upload.rs_api.bookmarks():  # all uploaded before; body 1 with the 9 it had then
-    old = {**mark, "rigs": 9} if mark["body"] == f"{SYSTEM} 1" else mark
-    core._uploaded_bookmarks_checksums[str(mark["id"])] = core._get_bookmark_checksum(old)
+for mark in upload.rs_api.bookmarks():  # everything uploaded / noted before 8.2.4
+    core._uploaded_bookmarks_checksums[str(mark["id"])] = core._get_bookmark_checksum(mark)
 
-check("1 first open: 9 and 12 stored as 6 in the column and in data; 5 and none unchanged",
-      before == {1: (9, 9), 2: (12, 12), 3: (5, 5), 4: (None, None)}
-      and after == {1: (6, 6), 2: (6, 6), 3: (5, 5), 4: (None, None)}, f"{before} -> {after}")
+with database.connect() as first:
+    try:
+        first.execute("BEGIN")          # as migrate.run does on the first connection
+        begun = "ok"
+    except sqlite3.OperationalError as err:
+        begun = str(err)
+check("1 opening the 8.2.3 db: schema 2, rows unchanged, the caller's BEGIN works",
+      version() == 2 and raw() == before and begun == "ok", f"{version()} {raw()} {begun}")
 
-with database.connect():
-    pass
-check("2 schema 3 after the first open; a second open changes nothing",
-      version() == database.SCHEMA_VERSION == 3 and raw() == after, f"{version()} {raw()}")
+ids, _, _ = team.apply([deposit(1, 6), deposit(2, 6)])
+check("2 the capped deposits downloaded again (6, team server 2.1.3): local 9 and 12 now 6",
+      raw()[1] == raw()[2] == (6, 6) and ids, f"{raw()} {ids}")
 
 ids, new, _ = team.apply([deposit(5, 9)])
-stored = raw().get(5)
-check("3 team deposit with 9 (server before 2.1.3): new bookmark with 6", new == 1 and stored == (6, 6),
-      f"new {new}, {stored}")
+check("3 new team deposit with 9 (server before 2.1.3): bookmark with 6", new == 1
+      and raw().get(5) == (6, 6), f"new {new}, {raw().get(5)}")
 
 again = [team.apply([deposit(5, 9)])[0] for _ in range(2)]
 check("4 the same 9 downloaded twice more: no change written", again == [set(), set()], f"{again}")
 
-team.apply([deposit(1, 5)])             # also sets server_id: the row is written once
+team.apply([deposit(1, 5)])
 check("5 server 5 under local 6: local stays 6 (rigs = max kept)", raw()[1] == (6, 6), f"{raw()[1]}")
 
 with database.connect() as conn:
     database.write_bookmark(conn, bookmark(6, 13))
-check("6 a bookmark saved with 13 (share code, import, any writer): stored as 6", raw().get(6) == (6, 6),
-      f"{raw().get(6)}")
+check("6 a bookmark saved with 13 (share code, import, any writer): stored as 6",
+      raw().get(6) == (6, 6), f"{raw().get(6)}")
 
-sent = [b["body"] for b in core._get_new_bookmarks()]
-check("7 upload: body 1 (capped 9 -> 6 after its upload) and the new body 6 sent; 2-4 (uploaded, "
-      "unchanged since) and 5 (teammate's) not", sorted(sent) == [f"{SYSTEM} 1", f"{SYSTEM} 6"],
-      f"{sent}")
+sent = sorted(b["body"] for b in core._get_new_bookmarks())
+check("7 upload: only the new own body 6; team bookmarks 1, 2, 5 lowered or new, own 3 unchanged: not",
+      sent == [f"{SYSTEM} 6"], f"{sent}")
 on_cards = sorted(r.get("rigs") or 0 for r in cards.for_system(SYSTEM))
 check("7 the panel's records (cards.for_system) read 6 at most", max(on_cards) == 6, f"{on_cards}")
 
