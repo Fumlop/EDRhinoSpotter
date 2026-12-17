@@ -160,7 +160,7 @@ def plant(name, lat_off, marked, **fields):
     spot = {key: target.get(key) for key in ("system", "system_address", "planet_name", "body_id", "planet_radius",
                                              "location_index", "density", "amount")}
     spot.update(commodity="Platinum", latitude=target["latitude"] + lat_off, longitude=target["longitude"],
-                rigs=8, marked_at=marked, team=True, commander=name, **fields)
+                rigs=6, marked_at=marked, team=True, commander=name, **fields)
     return spotcard.save(spot)
 
 
@@ -179,7 +179,7 @@ def body():
             found = [(row.winfo_rooty(), keys[k]) for k, row in scan._rows.items() if k in keys]
             return [name for _, name in sorted(found)]
         order = on_tk(rows_of_loc)
-        check("1 deleted-on-server rows last in their location (8 rigs, would sort first)",
+        check("1 deleted-on-server rows last in their location (6 rigs, would sort first)",
               len(order) == 5 and set(order[-2:]) == {"gone", "gone2"}, repr(order))
         dim = on_tk(lambda: {str(w.cget("fg")) for w in scan._rows[scan._key(gone)].winfo_children()
                              if isinstance(w, tk.Label) and "Plat" in str(w.cget("text"))})

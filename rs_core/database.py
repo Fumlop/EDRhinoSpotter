@@ -24,6 +24,7 @@ import shutil
 import sqlite3
 from datetime import datetime, timezone
 
+from rs_core import deposit
 from rs_core.logging import logger
 
 
@@ -42,9 +43,9 @@ LEGACY_ROOT = os.path.join(os.path.expanduser("~"), "RhinoSpotter")
 DIR = os.path.join(ROOT, "db")
 PATH = os.path.join(DIR, "rhinospotter.db")
 
-# PRAGMA user_version. 2 added meta. Every table is CREATE ... IF NOT EXISTS,
-# so an older file is upgraded by running the schema again.
-SCHEMA_VERSION = 2
+# PRAGMA user_version. 2 added meta; 3 caps bookmark rigs at deposit.MAX_RIGS (8.2.4). Every table
+# is CREATE ... IF NOT EXISTS, so an older file is upgraded by running the schema again.
+SCHEMA_VERSION = 3
 TIMEOUT_S = 5.0
 BACKUPS_KEPT = 2
 
@@ -108,6 +109,10 @@ def _prepare(conn, path):
         if version == 0:
             conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
+        # Team downloads up to 8.2.3 kept the higher count (team server before 2.1.3: up to 13).
+        cap = ("UPDATE bookmarks SET rigs = ?1, data = json_set(data, '$.rigs', ?1) "
+               "WHERE rigs > ?1")
+        conn.execute(cap, (deposit.MAX_RIGS,))
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     elif version > SCHEMA_VERSION:
         logger.warning(f"{path} is schema {version}, this plugin knows {SCHEMA_VERSION}")
@@ -130,7 +135,9 @@ def write_bookmark(conn, record, id=None, source=None):
     """Insert a bookmark, or replace row `id`. The row id, or None when
     `source` was imported already. A row that was deleted meanwhile is
     inserted again, as its file used to be. Call changed() after the
-    commit."""
+    commit. Rigs over deposit.MAX_RIGS are stored, and set in `record`, as MAX_RIGS."""
+    if isinstance(record.get("rigs"), int) and record["rigs"] > deposit.MAX_RIGS:
+        record["rigs"] = deposit.MAX_RIGS
     values = [record.get(column) for column in BOOKMARK_COLUMNS] + [json.dumps(record)]
     if id is not None:
         sets = ", ".join(f"{column} = ?" for column in BOOKMARK_COLUMNS)
