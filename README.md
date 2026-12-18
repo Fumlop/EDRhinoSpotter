@@ -189,6 +189,20 @@ one Rhino stop for all of them.
   <img src="docs/mapshare.png?v=8.2.3" width="440" alt="A saved map picture with bookmarks and legend">
 </p>
 
+## VR
+
+You play in VR? Use **Desktop+** to see RhinoSpotter in the headset. It is a free tool by another author that shows
+desktop windows in SteamVR: [Steam](https://store.steampowered.com/app/1494460/),
+[GitHub](https://github.com/elvissteinjr/DesktopPlus).
+
+1. **RhinoData** and the EDMC panel are normal windows: add them in Desktop+ as they are.
+2. **Map, guide arrow and rig radar** are see-through overlays that Desktop+ does not find. In the RhinoSpotter settings
+   tick **Map, guide arrow and rig radar as normal windows** (8.3.0-beta.1 and newer).
+3. Each one now has a title bar and a solid background. Add it in Desktop+ while it is open: the map in the SRV,
+   the arrow after **Guide me there**, the rig radar after the first rig.
+
+They stay up when Elite is not in front. Other tools that show desktop windows in VR should work the same way, not tested.
+
 ## Settings
 
 <p align="center">
@@ -198,6 +212,8 @@ one Rhino stop for all of them.
 Everything works without touching these.
 
 - Minimap on/off, keep it up when you alt-tab, which corner, or **Free move** (drag it anywhere, any monitor).
+- **Map, guide arrow and rig radar as normal windows** (off): for [VR](#vr) with Desktop+. Move them by the title bar.
+  Closing the map hides it until you launch or dock the SRV or press OK in Settings; it keeps painting.
 - **Golden circle radius:** 500-2500 m in 250 m steps, default 1250.
 - **Materials in the lists: Select...** pick which of the 38 materials the dropdowns offer.
   At first: the 18 worth over 50,000 Cr/t, plus any you have a bookmark for.

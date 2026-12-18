@@ -278,6 +278,12 @@ Everything in here imports tkinter.
   Off Windows there is no game window to find: top middle of the screen, or
   where it was dragged (`rhinospotter_arrow_xy`, clamped to the screen),
   right-click resets.
+- **[framed.py](rs_ui/framed.py)** - minimap, arrow and rig radar as normal windows
+  (`rhinospotter_windowed`, default off, #69), for VR tools that do not list the overlays: title bar,
+  opaque, not topmost, not click-through, shown with SW_SHOWNOACTIVATE, up with Elite not in front.
+  Each module builds its window by `framed.on()` and has a `reopen()` / `_rebuild()` for the switch in
+  Settings. Positions under their own `..._window_xy` keys, stored on the ticks: no Python event
+  bindings on these windows, ctypes ShowWindow would run them without the GIL.
 - **[press.py](rs_ui/press.py)** - left/right mouse press lengths, GetAsyncKeyState
   polled every 20 ms on a daemon thread, handed to Tk through `main._on_ui`. In
   the SRV with Elite in front every press is a row in `trace\presses-<date>.csv`, only with

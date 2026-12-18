@@ -1,5 +1,18 @@
 # Changelog
 
+## 8.3.0-beta.1
+
+Pre-release for testing in VR. The Update button does not offer it; the final version is offered to it.
+
+**Added**
+
+- Settings: map, guide arrow and rig radar as normal windows, off by default, for VR tools like Desktop+ that cannot show the overlays (#69). Title bar, solid background, not click-through, not on top; they stay up with Elite not in front and remember their place. The map's X hides it until the SRV is launched or docked or Settings is closed with OK, painting carries on; the arrow's X stops the guide.
+- README: section VR, RhinoSpotter in the headset with Desktop+.
+
+**Tests**
+
+- `rs_e2etest/framed_e2e.py` 31/31 (premise `framed.md`). Not tested with Desktop+ or a headset.
+
 ## 8.2.6
 
 **Fixed**

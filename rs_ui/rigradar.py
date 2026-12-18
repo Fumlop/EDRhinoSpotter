@@ -15,7 +15,7 @@ import tkinter as tk
 
 from rs_core import coverage, measure, palette, rigplan, spotmark
 from rs_core.logging import logger
-from rs_ui import overlay, uiscale
+from rs_ui import framed, overlay, uiscale
 
 VIEW_M = 250.0           # ground shown across, m: 80 m band = 31% of the side
 GRID_M = 10.0            # raster, m: 8.8 px at SIZE
@@ -26,6 +26,7 @@ BORDER = 4               # px
 GAP = 8                  # px under the arrow window
 POLL_MS = 250
 ALPHA = 0.85             # as minimap.MAP_ALPHA
+WINDOW_KEY = "rhinospotter_rigradar_window_xy"   # position as a normal window (rs_ui.framed)
 FONT = ("Segoe UI", 11, "bold")
 HINT_FONT = ("Segoe UI", 9)
 # Band colour mixed 55% into BG: per-item alpha does not exist on a Tk canvas.
@@ -82,20 +83,41 @@ def _open(root):
     global _window, _canvas
     if _window is not None:
         return
+    windowed = framed.on()
     _window = tk.Toplevel(root)
-    _window.overrideredirect(True)
     _window.configure(bg=palette.BG)
-    _window.attributes("-topmost", True)
-    try:
-        _window.attributes("-alpha", ALPHA)
-    except tk.TclError:
-        pass
+    if windowed:
+        _window.withdraw()
+        framed.make(_window, "RhinoSpotter rig radar", WINDOW_KEY, close)
+    else:
+        _window.overrideredirect(True)
+        _window.attributes("-topmost", True)
+        try:
+            _window.attributes("-alpha", ALPHA)
+        except tk.TclError:
+            pass
     _canvas = tk.Canvas(_window, width=SIZE + 2 * BORDER, height=SIZE + BAND + HINT + 2 * BORDER,
                         bg=palette.BG, highlightthickness=0)
     _canvas.pack()
     _window.update_idletasks()
-    overlay._click_through(_window)
+    if not windowed:
+        overlay._click_through(_window)
     _window.withdraw()                           # _show() maps it, without activating
+
+
+def reopen():
+    """framed.on() changed in Settings: an open radar built again with its rigs."""
+    global _window, _after, _shown
+    if _window is None:
+        return
+    root = _window.master
+    if _after is not None:
+        _window.after_cancel(_after)
+    _window.destroy()
+    _window = _after = None
+    _shown = False
+    _open(root)
+    _tick()
 
 
 def _tick():
@@ -111,7 +133,7 @@ def _tick():
             close()
             return
         try:
-            if overlay.game_focused():
+            if framed.on() or overlay.game_focused():
                 _draw(fix)
                 _show(True)
             else:
@@ -186,6 +208,9 @@ def hide_line(button):
 
 
 def _place():
+    if framed.on():
+        framed.remember(_window, WINDOW_KEY)
+        return
     width, height = SIZE + 2 * BORDER, SIZE + BAND + HINT + 2 * BORDER
     rect = overlay._game_rect()
     if rect:
