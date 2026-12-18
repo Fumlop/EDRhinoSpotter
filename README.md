@@ -198,9 +198,16 @@ desktop windows in SteamVR: [Steam](https://store.steampowered.com/app/1494460/)
 1. **RhinoData** and the EDMC panel are normal windows: add them in Desktop+ as they are.
 2. **Map, guide arrow and rig radar** are see-through overlays that Desktop+ does not find. In the RhinoSpotter settings
    tick **Map, guide arrow and rig radar as normal windows** (8.3.0-beta.1 and newer).
-3. Each one now has a title bar and a solid background. Add it in Desktop+ while it is open: the map in the SRV,
-   the arrow after **Guide me there**, the rig radar after the first rig.
+3. Open the one you want: the map in the SRV, the arrow with **Guide me there**, the rig radar with the first rig.
+   Desktop+ lists a window only while it is open.
+4. In Desktop+ press **[+]** and pick the window itself, for example **RhinoSpotter minimap**, not the desktop. Only then
+   can you move, turn, resize and toggle it on its own.
+5. In Desktop+ turn on the advanced settings. In the properties of that overlay, under **Capture**, tick **Use Strict
+   Window Matching**. Without it Desktop+ may show another EDMC window there after the map or arrow was closed.
+6. To toggle it with a hotkey: give the overlay a tag, for example `map` (properties, **Advanced**), and let the action of
+   the hotkey target that tag.
 
+The overlay goes when its window closes (SRV docked, guide stopped) and is back when it opens again.
 They stay up when Elite is not in front. Other tools that show desktop windows in VR should work the same way, not tested.
 
 ## Settings

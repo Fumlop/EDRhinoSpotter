@@ -843,9 +843,14 @@ def _up():
 
 
 def hide():
-    """Hide the window. It and the painted area stay for the next launch."""
+    """Hide the window. It and the painted area stay for the next launch; a normal window is destroyed."""
     global _shown
     if _window is None or not _shown:
+        return
+    if framed.on():
+        # Desktop+ leaves the last picture of a hidden window up in VR; of a destroyed one its overlay
+        # goes, and is back with the next window of that title.
+        _rebuild()
         return
     try:
         if _handle:
@@ -865,11 +870,14 @@ def _close():
 
 
 def _rebuild():
-    """framed.on() changed in Settings: the window goes, the next reading builds the other kind."""
+    """The window goes, the next reading to show builds the one for framed.on()."""
     global _window, _canvas, _handle, _shown, _photo
     _lock()
     if _window is not None:
-        _window.destroy()
+        try:
+            _window.destroy()
+        except tk.TclError:
+            pass
     _window = _canvas = _handle = _photo = None
     _shown = False
 

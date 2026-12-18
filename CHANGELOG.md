@@ -6,12 +6,13 @@ Pre-release for testing in VR. The Update button does not offer it; the final ve
 
 **Added**
 
-- Settings: map, guide arrow and rig radar as normal windows, off by default, for VR tools like Desktop+ that cannot show the overlays (#69). Title bar, solid background, not click-through, not on top; they stay up with Elite not in front and remember their place. The map's X hides it until the SRV is launched or docked or Settings is closed with OK, painting carries on; the arrow's X stops the guide.
-- README: section VR, RhinoSpotter in the headset with Desktop+.
+- Settings: map, guide arrow and rig radar as normal windows, off by default, for VR tools like Desktop+ that cannot show the overlays (#69). Title bar, solid background, not click-through, not on top; they stay up with Elite not in front and remember their place. The map closes when the SRV is docked and opens at the next launch. Its X closes it until the SRV is launched or docked or Settings is closed with OK, painting carries on; the arrow's X stops the guide.
+- README: section VR, RhinoSpotter in the headset with Desktop+: add the window itself, Use Strict Window Matching, hotkey by tag.
 
 **Tests**
 
-- `rs_e2etest/framed_e2e.py` 31/31 (premise `framed.md`). Not tested with Desktop+ or a headset.
+- `framed_e2e.py` 33/33 (premise `framed.md`). By hand: Desktop+ 3.7 on SteamVR's null headset lists all three windows, turns, resizes and toggles the map alone, and brings map and arrow back after they were closed. Not tested in a headset.
+- `layer_e2e.py`: stand-in for the texture call takes the body argument. Was: `TypeError`.
 
 ## 8.2.6
 

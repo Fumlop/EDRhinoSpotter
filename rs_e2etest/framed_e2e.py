@@ -253,6 +253,17 @@ def run():
     check("7 X on the map: stays closed, painting carries on",
           not visible(minimap._window) and painted.version != version, f"{version} -> {painted.version}")
     drive(900, 900, flags=0)
+    drive(900, 900)
+    kept, docked = minimap._coverage, hwnd(minimap._window)
+    active = u.GetActiveWindow()
+    drive(900, 900, flags=0)
+    check("11 docked: the map window is gone, not only hidden", not u.IsWindow(ctypes.c_void_p(docked)))
+    drive(900, 900)
+    back = minimap._window
+    check("11 launched again: a normal window at its place, no focus taken, painting kept",
+          visible(back) and is_normal(back) and rect(back)[:2] == places["minimap"]
+          and active and u.GetActiveWindow() == active and minimap._coverage is kept, rect(back) if back else "")
+    drive(900, 900, flags=0)
     moves.clear()
     open_all()
     check("7 the map is back at the next SRV launch", visible(minimap._window))

@@ -18,6 +18,8 @@ windows for VR tools. Own data folder under `out/<harness>/`. Real `minimap.upda
 - Moved by the title bar: put back by the next tick; position lost after closing, or overwritten
   by the first tick after opening; a position on a
   monitor that is gone (6).
+- Docked: the map window is only hidden. Desktop+ then leaves its last picture up in the headset (11).
+  Destroyed, it must come back at the next launch at its place, without the focus, painting kept.
 - X on the map: comes back each second, stops the painting, or never comes back (7).
 - X on the arrow: the guide keeps running, the card's button is not told. X on the radar: raises (7).
 - Setting switched with the windows open: wrong kind stays, target, rigs or painting lost (8).
@@ -26,7 +28,8 @@ windows for VR tools. Own data folder under `out/<harness>/`. Real `minimap.upda
 
 ## Not covered
 
-- Desktop+ and a headset: the player who asked tests the pre-release.
+- A headset, the laser pointer and dragging in VR: the player who asked tests the pre-release. Desktop+ 3.7
+  on SteamVR's null headset was run by hand in a lab outside this repo, not by this harness.
 - The focus of the real foreground window: the hidden desktop has none; `GetActiveWindow` is checked.
 - Rig radar opening: needs a mouse or key press with Elite in front (`press.released`), unchanged.
 - The "Planning rigs" text (`tracelog`) stays an overlay.
