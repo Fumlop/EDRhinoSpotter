@@ -20,9 +20,9 @@ from rs_core.spotcard import card_dir
 # Low - and updates it instead of adding a second. The distance is the largest
 # patch assumed on flat ground: deposit.MAX_RIGS positions, six round one in
 # the middle at the 76 m rig spacing, is a circle of 76 / (2 sin(pi/6)) = 76.0 m;
-# with 10 % on top that is 83.6 m. Kept at a round 100 m: it was derived for
-# eight positions and the slack costs nothing.
-SAME_SPOT_M = 100.0
+# with 10 % on top that is 83.6 m. 120 m: the team server's MATCH_DISTANCE_M
+# (2.0.0), so both count the same deposits.
+SAME_SPOT_M = 120.0
 
 # Bookmarks already reported as unreadable. The minimap reads them again on
 # every change, and one broken row is one line in the log, not one a change.
@@ -51,8 +51,50 @@ def materials_marked(db=None):
     return {name.lower() for name, in rows if name}
 
 
-def for_system(system, db=None, quiet=True):
-    """Every bookmark marked in that system, in the order they were made.
+def passive(records):
+    """Ids of the own bookmarks in `records` that a team bookmark stands for: same system, body
+    and material within SAME_SPOT_M, not `deleted_on_server`. Radius: the own one's, else the
+    team one's; with neither the bookmark is not passive. Worked out on each read, never stored."""
+    team = {}
+    for record in records:
+        if record.get("team") and not record.get("deleted_on_server"):
+            team.setdefault(_deposit_key(record), []).append(record)
+    return {own["id"] for own in records if not own.get("team")
+            and any(_stands_for(mate, own) for mate in team.get(_deposit_key(own), ()))}
+
+
+def _deposit_key(record):
+    return record.get("system"), (record.get("commodity") or "").lower()
+
+
+def _stands_for(mate, own):
+    radius = own.get("planet_radius") or mate.get("planet_radius")
+    # A copy: nearby() writes distance_m into the record it returns.
+    return nearby({**own, "planet_radius": radius}, records=[dict(mate)]) is not None
+
+
+def passive_ids(db=None):
+    """passive() over the whole database, for the counts made in SQL. Reads only the rows of a
+    system + material that has an own bookmark. Raises sqlite3.Error / OSError."""
+    with database.connect(db) as conn:
+        rows = conn.execute(
+            "SELECT id, data FROM bookmarks WHERE (system, lower(commodity)) IN "
+            "(SELECT system, lower(commodity) FROM bookmarks "
+            "WHERE data NOT LIKE '%\"team\": true%')").fetchall()
+    records = []
+    for id, data in rows:
+        try:
+            record = json.loads(data)
+        except ValueError:
+            continue            # for_system() logs it
+        if isinstance(record, dict):
+            records.append({**record, "id": id})
+    return passive(records)
+
+
+def for_system(system, db=None, quiet=True, every=False):
+    """Every bookmark marked in that system but the passive() ones, in the order they were made.
+    `every`: those too.
 
     Each record carries its row as `id`. Older versions wrote a PNG card beside
     the bookmark; that card's path is kept in `path` when it is still there,
@@ -86,7 +128,8 @@ def for_system(system, db=None, quiet=True):
         record["path"] = card if card and os.path.isfile(card) else None
         record["id"] = id
         found.append(record)
-    return found
+    hidden = set() if every else passive(found)
+    return [record for record in found if record["id"] not in hidden]
 
 
 def delete(record, db=None):

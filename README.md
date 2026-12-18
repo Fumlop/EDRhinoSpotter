@@ -64,7 +64,8 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
    **Amount** and **Density** from the HUD are optional.
 3. Press **Bookmark** before you drive off: the position is taken when you press it.
 
-The same material within 100 m updates the bookmark that is already there instead of adding a new one.
+The same material within 120 m updates the bookmark that is already there instead of adding a new one.
+With a team server: where a team bookmark and your own are the same deposit, only the team's is shown and counted. Yours is kept and comes back when the team's goes.
 
 **Terrain**: click flat ground, hills or too rough to land; a second click clears it.
 

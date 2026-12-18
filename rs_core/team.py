@@ -113,7 +113,8 @@ def apply(deposits, db=None):
     Raises sqlite3.Error / OSError when a write fails (nothing of the call is kept).
     """
     ids, new, skipped = set(), 0, 0
-    systems = {}                    # system -> cards.for_system() records, kept current while writing
+    # system -> (records shown, {server_id: passive own record}), kept current while writing
+    systems = {}
     hide = hidden(db)
     with database.connect(db) as conn:
         for deposit in deposits if isinstance(deposits, list) else []:
@@ -124,10 +125,9 @@ def apply(deposits, db=None):
             if spot is None:
                 skipped += 1
                 continue
-            records = systems.get(spot["system"])
-            if records is None:
-                records = systems[spot["system"]] = cards.for_system(spot["system"], db, quiet=False)
-            written = _write(conn, deposit, spot, records)
+            if spot["system"] not in systems:
+                systems[spot["system"]] = _records(spot["system"], db)
+            written = _write(conn, deposit, spot, *systems[spot["system"]])
             if written is not None:
                 ids.add(written[0])
                 new += written[1]
@@ -138,18 +138,29 @@ def apply(deposits, db=None):
     return ids, new, skipped
 
 
-def _write(conn, deposit, spot, records):
-    """Insert or merge one checked deposit. (id, 1 if new else 0), or None when nothing changed."""
+def _records(system, db):
+    """(bookmarks shown, {server_id: passive own bookmark}) of one system, see cards.passive."""
+    every = cards.for_system(system, db, quiet=False, every=True)
+    hidden = cards.passive(every)
+    return ([r for r in every if r["id"] not in hidden],
+            {r["server_id"]: r for r in every
+             if r["id"] in hidden and r.get("server_id") is not None})
+
+
+def _write(conn, deposit, spot, records, passive):
+    """Insert or merge one checked deposit. (id, 1 if new else 0), or None when nothing changed.
+    A passive own bookmark takes only its own deposit, by server id: a deleted one would else flag
+    the team bookmark beside it."""
     depleted_at = (_time(deposit.get("depleted_at")) or _time(deposit.get("marked_at")) or _now()) \
         if deposit.get("depleted") is True else None
-    record = _match(spot, records)
+    record = passive.get(deposit.get("id")) or _match(spot, records)
     server_id = deposit.get("id") if isinstance(deposit.get("id"), int) and not isinstance(deposit.get("id"), bool) else None
     by = deposit.get("depleted_by")
     by = by if deposit.get("depleted") is True and isinstance(by, str) and by and share.text_ok(by) else None
     terrain = deposit.get("terrain") if deposit.get("terrain") in TERRAINS else None
     gone = deposit.get("deleted") is True
-    if record is None and gone:
-        return None
+    if gone and (record is None or record.get("server_id") not in (None, server_id)):
+        return None         # unknown here, or a deleted duplicate beside this bookmark's deposit
     if record is None:
         spot["team"] = True
         if server_id is not None:

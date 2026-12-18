@@ -1,5 +1,22 @@
 # Changelog
 
+## 8.2.5
+
+**Changed**
+
+- Your bookmark and a team bookmark of the same deposit (same body + material within 120 m): only the team's is shown and counted, and it gets the tons and the updates. Yours stays in the database with its tons and is back when the team's is deleted or flagged deleted on the server. Before, both were shown, e.g. after the team server's `dedupe` kept a teammate's deposit and deleted yours.
+- Same spot is 120 m (was 100 m), as the team server since 2.0.0: a spot marked 100 to 120 m from a teammate's no longer gets a second bookmark.
+
+**Fixed**
+
+- Team download: a deleted deposit within 120 m of a team bookmark of another deposit flagged that one as deleted on server.
+
+**Tests**
+
+- `rs_e2etest/passive_e2e.py` 33/33 (premise `passive.md`). `totals_e2e.py` 11/11 and `systems_e2e.py` 25/25 no longer expect passive bookmarks in the counts.
+- `rs_e2etest/headless.py`: runs harnesses one after the other on a hidden desktop, nothing on the screen.
+- Failing on 8.2.4 as well, unchanged: `data_e2e.py`, `cluster_e2e.py`, `yield_e2e.py`.
+
 ## 8.2.4
 
 **Changed**

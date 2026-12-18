@@ -303,7 +303,7 @@ class TestNearby:
 
     def test_the_radius_covers_an_eight_rig_patch_plus_ten_percent(self):
         import math
-        assert cards.SAME_SPOT_M == 100.0
+        assert cards.SAME_SPOT_M == 120.0
         assert 76.0 / (2 * math.sin(math.pi / 7)) * 1.1 <= cards.SAME_SPOT_M
 
     def test_same_material_inside_the_radius_is_found(self):
@@ -313,7 +313,7 @@ class TestNearby:
 
     def test_outside_the_radius_is_a_new_bookmark(self):
         put()
-        assert cards.nearby(self.spot(latitude=self.metres_north(105))) is None
+        assert cards.nearby(self.spot(latitude=self.metres_north(125))) is None
 
     def test_another_material_close_by_is_not_touched(self):
         put(commodity="Jadeite")
