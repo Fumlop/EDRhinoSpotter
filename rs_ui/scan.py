@@ -7,6 +7,7 @@ import os
 import pathlib
 import sqlite3
 import io
+import json
 import tkinter as tk
 import webbrowser
 from tkinter import font as tkfont
@@ -658,13 +659,17 @@ def _bookmarked_systems(focus=None):
     """[(system, bookmarks), ...] of the systems holding bookmarks, most recently marked first.
 
     `focus`: only its bookmarks are counted; a system without any stays listed, with 0.
+    Passive ones (cards.passive) are not counted.
     """
     counted = "count(CASE WHEN lower(commodity) = lower(?) THEN 1 END)" if focus else "count(*)"
     try:
+        hidden = json.dumps(sorted(cards.passive_ids()))
         with database.connect() as conn:
             return conn.execute(
                 f"SELECT system, {counted} FROM bookmarks WHERE system IS NOT NULL "
-                "GROUP BY system ORDER BY max(id) DESC", (focus,) if focus else ()).fetchall()
+                "AND id NOT IN (SELECT value FROM json_each(?)) "
+                "GROUP BY system ORDER BY max(id) DESC",
+                (focus, hidden) if focus else (hidden,)).fetchall()
     except (sqlite3.Error, OSError) as err:
         logger.warning(f"scan: could not list the bookmarked systems: {err}")
         return []
@@ -673,9 +678,11 @@ def _bookmarked_systems(focus=None):
 def _totals():
     """(systems, bookmarks, bodies, maps) over the whole database; None on a read error.
 
-    systems counts as _bookmarked_systems() does: systems that hold bookmarks.
+    systems counts as _bookmarked_systems() does: systems that hold bookmarks. Passive bookmarks
+    (cards.passive) are not counted; their team bookmark keeps system and body in.
     """
     try:
+        hidden = len(cards.passive_ids())
         with database.connect() as conn:
             systems, marks, bodies_ = conn.execute(
                 "SELECT count(DISTINCT system), count(*), count(DISTINCT planet_name) "
@@ -684,7 +691,7 @@ def _totals():
     except (sqlite3.Error, OSError) as err:
         logger.warning(f"scan: could not count the totals: {err}")
         return None
-    return systems, marks, bodies_, maps
+    return systems, marks - hidden, bodies_, maps
 
 
 def _totals_line(totals):

@@ -33,7 +33,7 @@ assert database.PATH.startswith(OUT), database.PATH
 SYSTEM, BODY = "E2E Location", "E2E Location 1 a"
 RADIUS = 1_500_000.0
 LAT, LON = 10.0, 20.0
-STEP = math.degrees(300 / RADIUS)       # 300 m north: beyond cards.SAME_SPOT_M (100 m)
+STEP = math.degrees(300 / RADIUS)       # 300 m north: beyond cards.SAME_SPOT_M (120 m)
 
 results = []
 

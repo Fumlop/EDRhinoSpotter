@@ -27,7 +27,7 @@ from rs_core import cards, database, guide, spotmark, store
 from rs_core.logging import logger
 
 # Radius around a bookmark a ton is still counted into it - a 350 m circle.
-# cards.SAME_SPOT_M is 100 m, the patch itself; the 75 m on top is for chunks
+# cards.SAME_SPOT_M is 120 m, the patch itself; the 55 m on top is for chunks
 # collected off it. How far they scatter is unmeasured.
 ATTRIBUTE_M = 175.0
 

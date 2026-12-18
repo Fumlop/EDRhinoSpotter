@@ -100,16 +100,22 @@ answer's `"deposits"` hold `system`, `system_address`, `body`, `material`, `loca
 `depleted_by` and, because 8.1.0 asks with `"features": ["deleted"]`, deleted deposits with
 `"deleted": true`; from team server 1.5.0 also `body_id`. Unknown deposit: new bookmark, `team` true, commander = `spotted_by`
 (`@Team` when missing or over 64 characters), `server_id` = `id`. Known one (same body + material within
-100 m; a deposit without `planet_radius` is measured with the radius of a bookmark on that body
+120 m (100 m up to 8.2.4); a deposit without `planet_radius` is measured with the radius of a bookmark on that body
 (8.2.1), with none the same lat/lon to 4 decimals): depleted set; cleared when `mined_again_at` is newer than the local mark; amount taken unless depleted, rigs =
 max; `server_id`, `depleted_by` taken; a missing `system_address` or `body_id` (8.1.2) or `planet_radius` (8.2.1) filled; `terrain` replaced on team bookmarks only. A deposit that fails the share-code checks (material, ranges) is skipped
 and counted in the log. Downloaded bookmarks are not uploaded back until
 a Depleted mark on them changes here.
 
+Own and team bookmark of one deposit (8.2.5; same body + material within 120 m, e.g. after the server's
+`dedupe` deleted your deposit and kept a teammate's): yours is passive: not shown, not counted, no tons; a
+download writes only its own deposit (same `server_id`) into it. It stays in the database and in `rs_api.bookmarks()`, is uploaded as before, and is back once the team
+bookmark is deleted or flagged `deleted_on_server`.
+
 Deleted on the server (8.1.0): a known bookmark gets `deleted_on_server`; it moves to the end of its
 location, dimmed, the location line says "N deleted on server", the card says so; Guide still works.
 Settings "Remove bookmarks deleted on server" asks with the count, then deletes the flagged team
-bookmarks. An unknown deleted deposit makes no bookmark.
+bookmarks. An unknown deleted deposit makes no bookmark; one near a bookmark with another `server_id`
+(a deleted duplicate) changes nothing (8.2.5).
 
 Hide list (8.1.0): deleting a bookmark that has a `server_id` keeps that id (db `meta` row `team_hidden`);
 its deposit is not downloaded again. Settings "Reload team bookmarks" empties the list and downloads

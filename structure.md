@@ -179,7 +179,7 @@ No tkinter anywhere in here.
 - **[yields.py](rs_core/yields.py)** - tons refined at a bookmark. One
   `MiningRefined` is 1 t, placed by the Status.json reading at that moment -
   the event carries no position. `ATTRIBUTE_M` is a 175 m radius,
-  `cards.SAME_SPOT_M` (100 m, the patch) plus 75 m for chunks collected off it;
+  `cards.SAME_SPOT_M` (120 m, the patch) plus 55 m for chunks collected off it;
   only a bookmark whose `commodity` is the material refined takes the ton;
   by-products are counted in `Tally.byproduct` and logged at shutdown. `Tally` holds deltas per row, not records, and `store.Debounced`
   writes every `FLUSH_S` (30 s) by re-reading the row and adding into its open

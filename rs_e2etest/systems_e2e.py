@@ -35,7 +35,7 @@ sys.path.insert(0, PLUGIN)
 
 import tkinter as tk                                     # noqa: E402
 
-from rs_core import coverage, database                   # noqa: E402
+from rs_core import cards, coverage, database            # noqa: E402
 from rs_ui import main, scan                             # noqa: E402
 
 assert database.PATH.startswith(DATA), database.PATH
@@ -51,12 +51,16 @@ def check(name, ok, detail=""):
 
 
 def expected(focus=None):
-    """[(system, bookmarks)] newest mark first, counted in Python from the scratch db rows."""
+    """[(system, bookmarks)] newest mark first, counted in Python from the scratch db rows; passive
+    ones (passive_e2e.py) left out."""
+    passive = cards.passive_ids()
     with sqlite3.connect(database.PATH) as conn:
         rows = conn.execute("SELECT id, system, commodity FROM bookmarks "
                             "WHERE system IS NOT NULL").fetchall()
     newest, counts = {}, {}
     for row_id, system, commodity in rows:
+        if row_id in passive:
+            continue
         newest[system] = max(newest.get(system, 0), row_id)
         hit = not focus or (commodity or "").lower() == focus.lower()
         counts[system] = counts.get(system, 0) + (1 if hit else 0)

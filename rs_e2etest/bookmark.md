@@ -11,15 +11,15 @@ changed to Alexandrite on the same spot, Bookmark pressed - two bookmarks at
 
 ## Ways it can fail, each checked
 
-- Another material within `cards.SAME_SPOT_M` (100 m): a second bookmark.
+- Another material within `cards.SAME_SPOT_M` (120 m): a second bookmark.
 - The update keeps the old material, or loses position, marked_at, location,
   or the tons already counted (`yield` cycles).
 - Another material 150 m away: merged into it instead of a new bookmark.
-- The same material within 100 m: anything other than the old update
+- The same material within 120 m: anything other than the old update
   (Rigs/Amount/Density taken, material the same).
-- Two bookmarks within 100 m: not the nearest one updated.
+- Two bookmarks within 120 m: not the nearest one updated.
 - The status line not saying which material became which.
-- A shared code (`share.take`) of another material within 100 m:
+- A shared code (`share.take`) of another material within 120 m:
   merged. Import dedupes on the same material only; share_e2e covers it.
 - The update check booked again after start: an hourly look turned the
   Bookmark button into Update mid-session, and a press there updated instead

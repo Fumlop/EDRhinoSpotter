@@ -50,9 +50,12 @@ def check(name, ok, detail=""):
 
 
 def expected():
-    """(systems, line) from the scratch db rows, counted in Python."""
+    """(systems, line) from the scratch db rows, counted in Python; passive ones (passive_e2e.py)
+    left out."""
+    passive = cards.passive_ids()
     with sqlite3.connect(database.PATH) as conn:
-        rows = conn.execute("SELECT system, planet_name FROM bookmarks").fetchall()
+        rows = [row[1:] for row in conn.execute("SELECT id, system, planet_name FROM bookmarks")
+                if row[0] not in passive]
         maps = len(conn.execute("SELECT body FROM maps").fetchall())
     systems = len({system for system, _ in rows if system is not None})
     marks, bodies = len(rows), len({body for _, body in rows})

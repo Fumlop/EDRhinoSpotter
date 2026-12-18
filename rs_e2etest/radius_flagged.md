@@ -16,7 +16,7 @@ press, Tk withdrawn), `yields.TALLY.refined` + `flush` (tons), `team.remove_dele
 - Tons refined at a bookmark flagged `deleted_on_server` booked on it; not booked on the kept
   bookmark 30 m away; booked on the flagged one when it is the only one near.
 - Bookmark press on a flagged bookmark's spot: the flagged one updated (rigs, amount, material);
-  the kept one 30 m away not updated; with no other bookmark within 100 m: the flagged one changed
+  the kept one 30 m away not updated; with no other bookmark within 120 m: the flagged one changed
   instead of a new bookmark.
 - The flagged bookmark no longer matched by the team download (deleted deposit sent again makes
   a new bookmark or clears the flag on the kept one).
