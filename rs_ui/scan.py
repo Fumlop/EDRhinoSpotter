@@ -374,8 +374,9 @@ def _log_destroy(event):
 
 
 def _clear(window):
+    """Destroy the panes, not the dock or a Toplevel: an open Note or Edit window holds unsaved input."""
     for child in window.winfo_children():
-        if child is not _dock:
+        if child is not _dock and not isinstance(child, tk.Toplevel):
             child.destroy()
 
 
@@ -2257,8 +2258,7 @@ def _save_fields(record, fields, done, button, show):
         logger.exception("scan: could not save the bookmark")
         _say(f"Not saved: {err}")
         return
-    for key in (*fields, "updated_at", "yield"):
-        record[key] = saved.get(key)
+    record.update(saved)        # with what changed on the row since `record` was read
     status = f"{_loc(record.get('location_index'))}, {done}."
     if not button.winfo_exists():
         _state["selected"] = _key(record)

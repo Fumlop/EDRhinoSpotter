@@ -377,10 +377,11 @@ def _without_row_keys(old):
 
 
 def _refreshed(old, db=None):
-    """`old` minus the row keys, with `yield` taken off the row.
+    """The row of `old` as stored now; `old` minus the row keys without a readable row.
 
-    The tally writes the row every yields.FLUSH_S and the Edit dialog is modal,
-    so the copy in hand can be minutes behind. Pending tons are flushed first.
+    The tally, a Bookmark press and a team download write the row while the Edit
+    or Note window is open, so the copy in hand can be minutes behind. Pending
+    tons are flushed first.
     """
     from rs_core import yields
     if db is None:
@@ -392,13 +393,10 @@ def _refreshed(old, db=None):
         with database.connect(db) as conn:
             row = conn.execute("SELECT data FROM bookmarks WHERE id = ?",
                                (old["id"],)).fetchone()
-        fresh = json.loads(row[0]).get("yield") if row else None
+        return json.loads(row[0]) if row else record
     except (sqlite3.Error, OSError, ValueError) as err:
-        logger.warning(f"could not re-read the tons of bookmark {old['id']}: {err}")
+        logger.warning(f"could not re-read bookmark {old['id']}: {err}")
         return record
-    if fresh is not None:
-        record["yield"] = fresh
-    return record
 
 
 def _touched(record, amount):

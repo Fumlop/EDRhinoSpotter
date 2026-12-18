@@ -325,14 +325,23 @@ def body():
         check("11 every refresh_mined label still on screen",
               on_tk(lambda: all(label.winfo_exists() for _, label, _ in scan._spent_labels)))
 
-        # 12 a full _draw (journal event) while the note window is open: the window closes with the
-        # panes (_clear), no exception, the note unchanged
+        # 12 a full _draw (journal event) while the note window is open: the window stays (8.2.6), Esc
+        # closes it, the note unchanged
         before = fresh().get("note")
         click(1)
         box = dialog("Note")
         check("12 note window open", box is not None, repr([b for _, b in row_buttons()]))
         on_tk(scan._draw)
-        check("12 a redraw closes it, note unchanged", dialog("Note") is None and fresh().get("note") == before,
+        check("12 a redraw keeps it open", dialog("Note") is not None)
+        on_tk(lambda: scan.show(root, main._register, main._sheet, None, variable=tk.StringVar(),
+                                materials=(main.ALL_MATERIALS,), here=BODY, location=LOC))     # the hotkey
+        time.sleep(0.5)
+        type_text("xyz")
+        typed = on_tk(lambda: next(w for w in walk(box) if isinstance(w, tk.Text)).get("1.0", "end"))
+        check("12 keys still go into the note after the RhinoData hotkey", "xyz" in typed.lower(), repr(typed))
+        key(0x1B)
+        time.sleep(0.3)
+        check("12 Esc closes it, note unchanged", dialog("Note") is None and fresh().get("note") == before,
               repr(fresh().get("note")))
 
         # artifact: after the pending redraw, else the grab can catch a half-built middle pane

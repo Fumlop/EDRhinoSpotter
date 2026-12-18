@@ -37,7 +37,8 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
   `scan._fold` called directly, not by a click on the fold arrow.
   The card's refresh_mined labels survive a fold (11).
 - A journal event redrawing the window while the note window is open: the window
-  closes with the panes (`_clear`, as the Edit dialog), note unchanged, no Tk exception (12).
+  stays, real keys still land in it after the RhinoData hotkey, Esc closes it, note unchanged,
+  no Tk exception (12). More: `dialog_redraw.md`.
 - A Tk callback raising anywhere in the run.
 
 ## Not covered
