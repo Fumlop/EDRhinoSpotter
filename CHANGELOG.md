@@ -1,5 +1,16 @@
 # Changelog
 
+## 8.2.6
+
+**Fixed**
+
+- RhinoData: the Note and Edit windows stay open, with what was typed, when the window redraws (a Bookmark press, the first ton on a bookmark, a jump, a Spansh answer). Was: closed, the text lost. Standalone: the Settings window as well.
+- Save in the Note window keeps what changed on the bookmark while it was open (material, rigs, terrain, depleted mark). Was: only the tons were kept. The Edit window still saves the five fields it shows; terrain and note are kept.
+
+**Tests**
+
+- `rs_e2etest/dialog_redraw_e2e.py` 29/29 (premise `dialog_redraw.md`); 8.2.5: closes on every redraw.
+
 ## 8.2.5
 
 **Changed**
