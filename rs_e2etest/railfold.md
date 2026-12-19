@@ -40,7 +40,7 @@ group of the body under the ship open (in space: of the picked body).
 3. All materials: header order == GROUND_ORDER order.
 4. Material picked: header order == sheet rate descending, None last.
 5. Header click unfolds a ground and folds the one that was open: exactly it open;
-   only the rail rebuilt.
+   nothing rebuilt, the search box and the picker neither.
 6. Header click again folds it: none open.
 7. Fold state survives a `scan.refresh()` redraw: exactly it open.
 8. Collapsed header text carries the body count.
