@@ -24,16 +24,16 @@ are the shipped code. Moves the mouse for about 60 s (estimate: 40 s before 6.4.
 | 1 | 0.3 s right press in the SRV -> CSV row, rig 0, no radar | every click is a rig |
 | 1b | 1.0 s right press -> CSV row, rig 0, no radar, nothing learned | 0.5-2.0 s counted as a rig |
 | 2 | 2.3 s right press -> rig 1, `ms` 2300 +-80, radar visible, right learned | threshold, thread, `_on_ui` or window broken |
-| 2 | text `Next rig: drive 80 m on`, no border | distance from the wrong point |
+| 2 | text `Too close: drive 80 m on`, no border | distance from the wrong point |
 | 2 | hide line `To hide: double click right mouse` | the close gesture is not on screen |
-| 2 | 10 m raster: 25-26 lines each way | raster missing or wrong step |
-| 2 | band solid ALERT_BAND (ALERT 55% into BG), 76-80 m (`measure.RIG_SPACING` to `rigplan.SPACING_M`) +-0.6 m (width rounded to whole px), while inside it | band gives no "too close" cue, wrong radius, or a float width Tk rejects |
-| 3 | SRV 50 m north -> `drive 30 m on`; 90 m -> `OK here`, band solid GOOD_BAND 76-80 m, no border | projection or poll broken |
-| 4 | x centred on the game rect, y = top + max(24, 4%) + 190 + 8 | overlaps the guide arrow |
-| 5 | second long press -> 2 bands, text from the nearest | bands replaced, not added |
+| 2 | scope drawn, rim ALERT; teal (green over blue, twice the red) on the 80 m round the rig, not on the rest | taken area missing or everywhere |
+| 2 | over a third of the scope in the see-through key | a ground picture or a dark plate covers the game |
+| 3 | SRV 50 m north -> `drive 30 m on`; 90 m -> `OK here`, rim GOOD, less teal | projection or poll broken |
+| 4 | x centred on the game rect, y = top + max(24, 4%) or half the room over the compass, the smaller; its bottom at 24 % of the height or above, from 900 px game height (beside the guide arrow: `rigtrace_e2e.py`) | radar over the compass |
+| 5 | second long press -> two rigs, more teal than with one, text from the nearest | rig replaced, not added |
 | 6 | 2.3 s left press after right was learned -> row button left, rig 0 | a long hold on the scan button places a rig |
 | 7 | Elite not in front -> radar hidden; back in front -> shown | radar over the desktop |
-| 8 | long press with Elite not in front -> no CSV row, bands unchanged | clicks in other windows logged or counted as rigs |
+| 8 | long press with Elite not in front -> no CSV row, rigs unchanged | clicks in other windows logged or counted as rigs |
 | 9 | LaunchSRV `testbuggy` -> long press rig 0, rhino 0 | rigs from another SRV |
 | 10 | radar ex-style has WS_EX_TRANSPARENT | radar eats game clicks |
 | 11 | out of the SRV -> radar closed, rigs forgotten, press not logged | radar stays after docking |

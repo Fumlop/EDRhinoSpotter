@@ -14,10 +14,10 @@ is no mark for ground nobody wants to land on.
 ## Ways it can fail
 
 - No Terrain row in the Ctrl+Alt+X window or the panel, or an icon missing (text button) (1).
-- A click picks nothing, picks two, or the words beside it do not follow (2).
+- A click picks nothing, lights two, or the panel does not follow (2).
 - A click on the picked one does not clear it (3).
-- The window changes its size when the words change, or the words are cut (3).
-- The picked button looks like the others, or has a light edge (Tk shifts a picked image 2 px) (2).
+- The window changes its size with a pick (3).
+- The picked button looks like the others: its edge read from `form.png` (2).
 - A refused Bookmark (no material) loses the pick (4).
 - Enter saves without the terrain, or with another one (5).
 - The pick stays for the next spot: a good spot saved as too rough to land (6).

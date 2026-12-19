@@ -278,6 +278,13 @@ Everything in here imports tkinter.
   Off Windows there is no game window to find: top middle of the screen, or
   where it was dragged (`rhinospotter_arrow_xy`, clamped to the screen),
   right-click resets.
+- **[pages.py](rs_ui/pages.py)** - the Settings tab's layout: the list at the left, a page of rows each
+- **[framed.py](rs_ui/framed.py)** - minimap, arrow and rig radar as normal windows
+  (`rhinospotter_windowed`, default off, #69), for VR tools that do not list the overlays: title bar,
+  opaque, not topmost, not click-through, shown with SW_SHOWNOACTIVATE, up with Elite not in front.
+  Each module builds its window by `framed.on()` and has a `reopen()` / `_rebuild()` for the switch in
+  Settings. Positions under their own `..._window_xy` keys, stored on the ticks: no Python event
+  bindings on these windows, ctypes ShowWindow would run them without the GIL.
 - **[press.py](rs_ui/press.py)** - left/right mouse press lengths, GetAsyncKeyState
   polled every 20 ms on a daemon thread, handed to Tk through `main._on_ui`. In
   the SRV with Elite in front every press is a row in `trace\presses-<date>.csv`, only with
@@ -290,8 +297,9 @@ Everything in here imports tkinter.
   `SCAN_PRESS_S` (0.5 s) on it within `DOUBLE_S` (0.4 s) call `rigradar.close()`;
   0.5 to 2.0 s is neither.
 - **[rigradar.py](rs_ui/rigradar.py)** - 250 m across, north up, the SRV in the
-  middle, a band from `measure.RIG_SPACING` (76 m) to `rigplan.SPACING_M` (80 m) per rig
-  placed on the body, ALERT or GOOD mixed 55% into BG; "Next rig: OK here" once clear of every band. Centred under the guide arrow,
+  middle (picture: `rs_core/rigscope.py`), the `rigplan.SPACING_M` (80 m) round each rig placed on the
+  body in teal, the rim ALERT or GOOD; "Next rig: OK here" once clear of every rig. At the top middle
+  over the compass, beside the guide arrow while that is up, smaller in a small game window,
   click-through, hidden while Elite is not in front; closes and forgets the
   rigs when the SRV fix ends or the body changes. `placed()` is the one way in,
   for a journal event as well.
@@ -329,7 +337,7 @@ Everything in here imports tkinter.
   sized from the game window's height and parked in the corner picked under
   EDMC Settings (`rhinospotter_minimap_enabled`, `rhinospotter_minimap_keep`,
   `rhinospotter_minimap_corner`). The tab it draws is the whole plugin's, not
-  the map's: `rhinospotter_materials` and `materials_shown()` (the Select...
+  the map's: `rhinospotter_materials` and `materials_shown()` (the Choose...
   dialog; `rhinospotter_low_value` only seeds its default) are a materials
   setting that lives here because this is the file with the tab in it.
   RhinoData's gear opens the same dialog with `on_ok`: saved at once

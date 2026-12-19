@@ -29,7 +29,6 @@ sys.path.insert(0, PLUGIN)
 sys.stdout.reconfigure(encoding="utf-8")
 
 import tkinter as tk                                     # noqa: E402
-import tkinter.font as tkfont                            # noqa: E402
 from PIL import Image, ImageGrab                              # noqa: E402
 
 import rs_api                                            # noqa: E402
@@ -41,6 +40,7 @@ assert database.PATH.startswith(OUT), database.PATH
 SYSTEM, BODY = "E2E Terrain", "E2E Terrain 1 a"
 ON_GROUND = 0x4000000 | 0x200000 | 0x10
 ROUGH = "too rough to land"
+WORDS = (("flat", "Flat"), ("hills", "Hills"), ("rough", "Rough"))      # on the buttons
 results, raised = [], []
 
 
@@ -103,14 +103,15 @@ def open_popup():
 
 
 def buttons(parent):
-    """{terrain: Checkbutton} of the form under `parent`."""
-    return {str(w.cget("onvalue")): w for w in descend(parent) if isinstance(w, tk.Checkbutton)
-            and str(w.cget("variable")) == str(main._terrain)}
+    """{terrain: its button} of the form under `parent`."""
+    found = {str(w.cget("text")): w for w in descend(parent) if isinstance(w, tk.Button)}
+
+    return {name: found[word] for name, word in WORDS if word in found}
 
 
-def words(parent):
-    return next((str(w.cget("text")) for w in descend(parent) if isinstance(w, tk.Label)
-                 and str(w.cget("textvariable")) == str(main._terrain_text)), None)
+def lit(parent):
+    """The terrains drawn as picked under `parent`."""
+    return [name for name, button in buttons(parent).items() if button._own["look"] == "picked"]
 
 
 def click(widget):
@@ -133,20 +134,13 @@ def grab(window, name):
     ImageGrab.grab(window=int(window.wm_frame(), 16)).convert("RGB").save(os.path.join(OUT, name))
 
 
-def light_pixels(widget, window):
-    """Pixels of `widget` with r, g and b over 200, from form.png; the icon has none."""
+def rim(widget, window):
+    """The colour in the middle of `widget`'s top edge, from form.png."""
     picture = Image.open(os.path.join(OUT, "form.png"))
-    x = widget.winfo_rootx() - window.winfo_rootx()
+    x = widget.winfo_rootx() - window.winfo_rootx() + (picture.width - window.winfo_width()) // 2
     y = picture.height - window.winfo_height() + widget.winfo_rooty() - window.winfo_rooty()
-    part = picture.crop((x, y, x + widget.winfo_width(), y + widget.winfo_height()))
 
-    return sum(min(part.getpixel((i, j))) > 200
-               for j in range(part.height) for i in range(part.width))
-
-
-def has_colour(photo, colour):
-    """Whether the border pixel of a chip PhotoImage is `colour`."""
-    return tuple(root.tk.call(str(photo), "get", 0, 0)) == palette.rgb(colour)
+    return picture.getpixel((x + widget.winfo_width() // 2, y))
 
 
 paths.journal_dir = lambda: JOURNALS
@@ -171,41 +165,34 @@ try:
     # 1
     box = open_popup()
     form, panel = buttons(box), buttons(main._frame)
-    check("1 Bookmark window: flat, hills, rough, all with icons; 'not set'",
+    check("1 Bookmark window: flat, hills, rough, all with icons; none picked",
           list(form) == ["flat", "hills", "rough"]
           and all(str(b.cget("image")) for b in form.values())
-          and words(box) == "not set", f"{list(form)} {words(box)!r}")
+          and not lit(box), f"{list(form)} {lit(box)}")
     check("1 the panel has them too", list(panel) == ["flat", "hills", "rough"], repr(list(panel)))
 
     # 2
     size = box.winfo_width(), box.winfo_height()
     click(form["hills"])
-    first = main._terrain.get(), words(box)
+    first = main._terrain.get(), lit(box)
     click(form["rough"])
-    check("2 click hills, click rough: one pick, the words follow, panel the same",
-          first == ("hills", "hills") and main._terrain.get() == "rough"
-          and words(box) == words(main._frame) == ROUGH,
-          f"{first} {main._terrain.get()!r} {words(box)!r}")
-    off, on = form["rough"].images
-    check("2 picked chip red, others grey",
-          has_colour(on, palette.ALERT) and has_colour(off, palette.RULE)
-          and str(form["rough"].cget("selectimage")) == str(on))
+    check("2 click hills, click rough: one pick, lit, panel the same",
+          first == ("hills", ["hills"]) and main._terrain.get() == "rough"
+          and lit(box) == lit(main._frame) == ["rough"],
+          f"{first} {main._terrain.get()!r} {lit(box)}")
     grab(box, "form.png")
-    light = light_pixels(form["rough"], box)
-    check("2 picked button without a light edge", light == 0, f"{light} pixels")
+    rims = {name: rim(button, box) for name, button in form.items()}
+    check("2 picked button has a red edge, the others none",
+          rims["rough"][0] > 200 > 160 > rims["rough"][2]
+          and all(rims[name][0] < 100 for name in ("flat", "hills")), rims)
 
     # 3
     wide = box.winfo_width(), box.winfo_height()
     click(form["rough"])
-    check("3 second click clears it", main._terrain.get() == "" and words(box) == "not set",
-          f"{main._terrain.get()!r} {words(box)!r}")
+    check("3 second click clears it", main._terrain.get() == "" and not lit(box),
+          f"{main._terrain.get()!r} {lit(box)}")
     check("3 window keeps its size",
           size == wide == (box.winfo_width(), box.winfo_height()), f"{size} {wide}")
-
-    label = next(w for w in descend(box) if isinstance(w, tk.Label)
-                 and str(w.cget("textvariable")) == str(main._terrain_text))
-    room, need = label.winfo_width(), tkfont.Font(font=label.cget("font")).measure(ROUGH)
-    check("3 room for the longest words", need <= room, f"{need} of {room} px")
 
     # 4
     click(form["rough"])
@@ -222,8 +209,8 @@ try:
           repr([r.get("terrain") for r in rows]))
 
     # 6
-    check("6 form back to 'not set' after the save",
-          main._terrain.get() == "" and words(main._frame) == "not set")
+    check("6 nothing picked after the save",
+          main._terrain.get() == "" and not lit(main._frame))
     stand(10.5)
     enter(open_popup())
     rows = saved(10.5)

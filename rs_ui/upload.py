@@ -20,47 +20,49 @@ _upload_access_key = None
 
 _data_warning_shown = False
 
+SHARE = "Share my bookmarks with my team's server"
+RELOAD = 'Load team bookmarks again'
+REMOVE = 'Remove those deleted on the server'
+DOT = '\u2022'
 
-def prefs(frame: tk.Frame, core=None) -> tk.Frame:
-    """Add the upload rows under the rows already in `frame`; returns `frame`. `core`: the UploadCore
-    the Reload button resets."""
+
+def prefs(page, core=None):
+    """The Team page's rows on `page`, a pages.Page. `core`: the UploadCore the reload button
+    resets."""
     global _upload_enabled, _upload_include_cmdr_name, _upload_url, _upload_access_key
 
     if nb is None:          # outside EDMC: no myNotebook
-        return frame
-    cur_row = frame.grid_size()[1] + 1
+        return
 
-    ttk.Separator(frame, orient='horizontal').grid(row=cur_row, column=0, columnspan=2, sticky='ew', padx=5, pady=2)
+    def stored(key):
+        return config.get_str(key, default='') if config is not None else ''
 
-    val = config.get_bool(rs_core.upload.UPLOAD_ENABLED_KEY, default=False) if config is not None else False
-    _upload_enabled = tk.BooleanVar(value=val)
-    nb.Checkbutton(frame, text=f'Upload bookmarks to a team server', variable=_upload_enabled, command=lambda: _upload_enabled_changed(frame)).grid(row=cur_row+1, column=0, sticky='w', padx=5, pady=2)
+    def ticked(key, default):
+        return config.get_bool(key, default=default) if config is not None else False
 
-    val = config.get_str(rs_core.upload.UPLOAD_URL_KEY, default='') if config is not None else ''
-    _upload_url = tk.StringVar(value=val)
-    nb.Label(frame, text='Server URL (https required)').grid(row=cur_row+2, column=0, sticky='w', padx=25, pady=2)
-    ttk.Entry(frame, textvariable=_upload_url, width=40).grid(row=cur_row+2, column=1, sticky='w', padx=5, pady=2)
+    _upload_enabled = tk.BooleanVar(value=ticked(rs_core.upload.UPLOAD_ENABLED_KEY, False))
+    _upload_url = tk.StringVar(value=stored(rs_core.upload.UPLOAD_URL_KEY))
+    _upload_access_key = tk.StringVar(value=stored(rs_core.upload.UPLOAD_ACCESS_KEY_KEY))
+    _upload_include_cmdr_name = tk.BooleanVar(
+        value=ticked(rs_core.upload.UPLOAD_INCLUDE_CMDR_NAME_KEY, True))
 
-    val = config.get_str(rs_core.upload.UPLOAD_ACCESS_KEY_KEY, default='') if config is not None else ''
-    _upload_access_key = tk.StringVar(value=val)
-    nb.Label(frame, text='Access Key').grid(row=cur_row+3, column=0, sticky='w', padx=25, pady=2)
-    ttk.Entry(frame, textvariable=_upload_access_key, width=40).grid(row=cur_row+3, column=1, sticky='w', padx=5, pady=2)
+    page.tick(SHARE, _upload_enabled, command=lambda: _upload_enabled_changed(page.frame))
+    page.row('Server URL (https)', lambda f: ttk.Entry(f, textvariable=_upload_url, width=40))
+    key, show = page.row(
+        'Access Key', lambda f: ttk.Entry(f, textvariable=_upload_access_key, width=28, show=DOT),
+        lambda f: nb.Button(f, text='Show'))
+    show.config(command=lambda: _show_key(key, show))
+    page.tick('Send my CMDR name', _upload_include_cmdr_name)
+    page.buttons(
+        lambda f: nb.Button(f, text=RELOAD, command=lambda: _reload(page.frame, core)),
+        lambda f: nb.Button(f, text=REMOVE, command=lambda: _remove_deleted(page.frame)))
 
-    val = config.get_bool(rs_core.upload.UPLOAD_INCLUDE_CMDR_NAME_KEY, default=True) if config is not None else False
-    _upload_include_cmdr_name = tk.BooleanVar(value=val)
-    nb.Checkbutton(frame, text='Send my CMDR name', variable=_upload_include_cmdr_name).grid(row=cur_row+4, column=0, sticky='w', padx=25, pady=2)
 
-    buttons = nb.Frame(frame)
-    buttons.grid(row=cur_row+5, column=0, columnspan=2, sticky='w', padx=25, pady=2)
-    # nb.Frame grids a child of its own: pack in it raises TclError and EDMC drops the tab.
-    remove = nb.Button(buttons, text='Remove bookmarks deleted on server',
-                       command=lambda: _remove_deleted(frame))
-    remove.grid(row=0, column=0)
-
-    reload = nb.Button(buttons, text='Reload team bookmarks', command=lambda: _reload(frame, core))
-    reload.grid(row=0, column=1, padx=(8, 0))
-
-    return frame
+def _show_key(entry, button):
+    """The Access Key in dots or readable: dots each time Settings opens, for screenshots."""
+    hidden = str(entry.cget('show')) == DOT
+    entry.config(show='' if hidden else DOT)
+    button.config(text='Hide' if hidden else 'Show')
 
 
 def _remove_deleted(parent):
@@ -80,7 +82,7 @@ def _reload(parent, core):
     """Empty the hide list; the next check downloads every team bookmark again."""
     (core.reload_team if core else team.unhide_all)()
     messagebox.showinfo('Team bookmarks', 'Team bookmarks download again after you press OK here, '
-                        'while "Upload bookmarks to a team server" is on.', parent=parent.winfo_toplevel())
+                        f'while "{SHARE}" is on.', parent=parent.winfo_toplevel())
 
 
 def prefs_changed() -> None:

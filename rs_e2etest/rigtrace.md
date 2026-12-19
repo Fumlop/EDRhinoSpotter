@@ -47,3 +47,7 @@ Not covered: what the game really writes (1 Hz on one lap), arrow pixels,
 RegisterHotKey on EDMC's hotkey thread, the mouse polling thread in
 `press.py` (released() is called directly), exclusive fullscreen, the
 `RHINOSPOTTER_DEBUG` CSV/TXT content.
+
+R3, R4 (8.5.0): the rig radar covers the guide arrow while one is up, or sits on the compass (24 % of the game height, read off one 1440 px screenshot) with none; at 1440, 1080 and 900 px game height.
+
+W1, W2 (8.5.0): Elite in window mode counts its title bar as game, so radar, arrow and map sit about 37 px too high; a minimised game counts as no game.

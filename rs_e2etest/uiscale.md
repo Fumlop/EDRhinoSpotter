@@ -25,6 +25,7 @@ needs a restart.
 - Overlay fonts (minimap, rig radar, guide arrow) grow with the scale, and
   minimap text rows overlap.
 - Minimap hotkey line taller than its `_layout` band.
+- Windows at 125 or 150 %: RhinoData text cut, overlay type grown out of its rows.
 - `theme` missing (standalone): crash instead of factor 1.
 
 ## What the harness replaces, and what that hides
@@ -34,7 +35,7 @@ needs a restart.
 | EDMC start | Tk scaling set by hand, stand-in `theme` | EDMC changing how it applies `ui_scale` |
 | the eye | req vs actual size of every mapped Label/Button | text cut inside a Canvas, overlap of two widgets |
 | the reporter's 4K screen | this machine's screen | sizes on other screen widths |
-| Windows DPI | the machine's own | other DPI settings |
+| Windows DPI | Tk's scaling before EDMC touches it: 125 and 150 % | a monitor with another scaling than the first |
 
 Accepted limit: at 200 % on a screen under ~2460 px wide, the middle list is
 cut; the window is then as wide as the screen.

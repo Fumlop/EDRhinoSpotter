@@ -73,6 +73,7 @@ def run(command, desktop, log):
 
 def main(names):
     os.makedirs(LOGS, exist_ok=True)
+    os.environ["RS_HEADLESS"] = "1"             # e2eout: no popup
     name = f"rs_e2e_{os.getpid()}"
     desktop = user32.CreateDesktopW(name, None, None, 0, GENERIC_ALL, None)
     if not desktop:

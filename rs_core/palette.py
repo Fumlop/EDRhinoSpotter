@@ -19,6 +19,12 @@ MUTED = "#7c95b8"
 # 1 px rules and widget borders.
 RULE = "#2a3744"
 
+# Borders of buttons and fields: 3.3:1 on BG, 3.0:1 on PANEL.
+EDGE = "#4f6a86"
+
+# A picked chip, the picked row.
+LIT = "#1e2f40"
+
 # Emphasis: material names, body types, heading rules.
 ACCENT = "#87ceeb"
 

@@ -20,7 +20,7 @@ press, Tk withdrawn), `yields.TALLY.refined` + `flush` (tons), `team.remove_dele
   instead of a new bookmark.
 - The flagged bookmark no longer matched by the team download (deleted deposit sent again makes
   a new bookmark or clears the flag on the kept one).
-- Settings "Remove bookmarks deleted on server" removes the kept one.
+- Settings "Remove those deleted on the server" removes the kept one.
 
 ## Not covered
 

@@ -116,8 +116,9 @@ try:
                 small = image if size == side else coverage.render(cover, 0, 0, None, size, marks=marks_mm)
                 k = size / (2 * coverage.VIEW_M)
                 sx, sy = size / 2 + mx * k, size / 2 - my * k
-                inner = small.getpixel((int(round(sx)), int(round(sy))))
                 rr = coverage._mark_radius(size)
+                # Crossed from lower left to upper right: hollow is read beside the stroke.
+                inner = small.getpixel((int(round(sx - rr * 0.35)), int(round(sy - rr * 0.35))))
                 sides = [coverage.MARK_DEPLETED in [small.getpixel((int(round(sx + sign * d)), int(round(sy))))
                                                     for d in range(int(rr) - 3, int(rr) + 1)]
                          for sign in (-1, 1)]
@@ -130,10 +131,12 @@ try:
         tx, ty = coverage._code_at(cx, cy, side)
         box = [image.getpixel((i, j)) for i in range(int(tx) + 1, int(tx + 2 * r))   # letter width; the next dot is 40 px out
                for j in range(int(ty - r), int(ty + r))]
-        marker = {coverage.MARK, coverage.MARK_DEPLETED}
-        check(f"4 {name} letter in FG, no dot or ring colour in it",
-              fg in box and not any(p in marker for p in box),
-              f"fg {box.count(fg)} px, marker-coloured {sum(p in marker for p in box)} px")
+        # Code and dot share a colour: told apart by a free column between them.
+        ink = coverage.MARK_DEPLETED if want[id] else coverage.MARK
+        gap = [image.getpixel((int(tx) - 1, j)) for j in range(int(ty - r), int(ty + r))]
+        check(f"4 {name} letter in its dot's colour, a free column between them",
+              ink in box and ink not in gap,
+              f"letter {box.count(ink)} px, in the gap {gap.count(ink)} px")
     coverage.picture(cover.mask, marks_sc, ["dots"],
                      [("MZ", "untouched", False), ("MZ", "mined", False), ("MZ", "depleted", True)],
                      None, golden).save(os.path.join(OUT, "picture.png"))

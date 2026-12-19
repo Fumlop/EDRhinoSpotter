@@ -31,6 +31,8 @@ from rs_core import coverage, database, guide, paths, rigplan       # noqa: E402
 from rs_core.logging import DEBUG                                   # noqa: E402
 from rs_ui import hotkey, minimap, overlay, press, rigradar, tracelog  # noqa: E402
 
+REAL_RECT = overlay._game_rect       # before it is replaced below
+
 assert database.PATH.startswith(OUT), database.PATH
 
 STEP_S = 0.05
@@ -207,22 +209,25 @@ try:
     check("G5", "the rig radar got the rig too", len(rigradar._rigs) >= 1, rigradar._rigs)
     rigradar.close()
 
-    # R: rig radar rings stop at the map square (Tk canvas does not clip)
+    # R: a rig's dark ground reaches past the scope: nothing of it on the text under it
     write(*ll(x, y))
-    rigradar.placed(root, BODY, *ll(x, y - 60), R)       # ring reaches 138 m south: past the square
+    rigradar.placed(root, BODY, *ll(x, y - 60), R)       # its 80 m end 138 m south, 125 m are shown
     pump(0.5)
     c = rigradar._canvas
-    side, edge = rigradar.SIZE, rigradar.BORDER
-    below = (edge, edge + side + 1, edge + side, edge + side + rigradar.BAND + rigradar.HINT)
-    stack = list(c.find_overlapping(*below)) if c is not None else []
-    rings = [i for i in stack if "ring" in c.gettags(i)]
-    masks = [i for i in stack if "mask" in c.gettags(i)]
-    check("R1", "a ring crosses the strip under the map (premise)", rings, len(rings))
-    check("R2", "every ring there is under a BG mask",
-          rings and masks and max(stack.index(i) for i in rings) < min(stack.index(i) for i in masks),
-          f"{len(rings)} rings, {len(masks)} masks")
-    if c is not None:
-        c.postscript(file=os.path.join(OUT, "rigradar.ps"))
+    top = 2 * rigradar.BORDER + rigradar._side()
+    scope = c.bbox("scope") if c is not None else None
+    check("R1", "the scope ends above the text under it", scope and scope[3] <= top, (scope, top))
+    texts = [c.bbox(i) for tag in ("line", "hint") for i in c.find_withtag(tag)] if c is not None else []
+    check("R2", "the text under it whole, inside the window",
+          texts and all(b[1] >= top and b[0] >= 0 and b[2] <= c.winfo_width()
+                        and b[3] <= c.winfo_height() for b in texts), texts)
+    def place_of(window):
+        x, y = window.winfo_rootx(), window.winfo_rooty()
+        return x, y, x + window.winfo_width(), y + window.winfo_height()
+
+    arrow, radar = place_of(overlay._window), place_of(rigradar._window)
+    check("R3", "guide arrow up: the radar beside it, its top level with it",
+          radar[0] >= arrow[2] and abs(radar[1] - arrow[1]) <= 40, (arrow, radar))
     rigradar.close()
 
     tracelog.placed()
@@ -238,7 +243,30 @@ try:
     rig_press(x, y)
     check("F19", "key or rig press with no plan does nothing",
           not tracelog._plan and not overlay.guiding())
+    for height in (1440, 1080, 900):
+        kept, overlay._game_rect = overlay._game_rect, lambda h=height: (0, 0, h * 16 // 9, h)
+        rigradar.close()
+        rigradar.placed(root, BODY, *ll(x, y), R)
+        pump(0.5)
+        got, overlay._game_rect = place_of(rigradar._window), kept
+        check("R4", f"no arrow, {height} px game: top middle, all of it over the compass at 24 %",
+              abs((got[0] + got[2]) / 2 - height * 8 / 9) <= 1 and got[1] >= 0
+              and got[3] <= 0.24 * height, got)
     rigradar.close()
+
+    # W: the game in window mode, its stand-in a window of that title with a title bar
+    game = tk.Toplevel(root)
+    game.title(overlay.GAME_TITLE)
+    game.geometry("960x600+60+80")
+    pump(0.5)
+    inside = (game.winfo_rootx(), game.winfo_rooty(),
+              game.winfo_rootx() + 960, game.winfo_rooty() + 600)
+    check("W1", "window mode: the game's place is without its title bar",
+          REAL_RECT() == inside and game.winfo_rooty() > game.winfo_y(), (REAL_RECT(), inside))
+    game.iconify()
+    pump(0.5)
+    check("W2", "game minimised: still found, not None", REAL_RECT() is not None, REAL_RECT())
+    game.destroy()
 
     # M: the minimap names the keys under the map in pairs; no pair overlaps
     for height in (1080, 720):
@@ -250,20 +278,18 @@ try:
         canvas = minimap._canvas
         texts = {canvas.itemcget(i, "text"): canvas.bbox(i) for i in canvas.find_all()
                  if canvas.type(i) == "text"} if canvas is not None else {}
-        items = canvas.find_withtag("plan_rigs") if canvas is not None else ()
-        text = canvas.itemcget(items[0], "text") if items else None
-        zoom = texts.get("Ctrl+Alt+M zoom")
-        below = bool(items and zoom) and canvas.bbox(items[0])[1] >= zoom[3] - 2
+        keys = [canvas.itemcget(i, "text") for i in canvas.find_withtag("key")] if canvas else []
+        zoom, plan = texts.get("Zoom"), texts.get("Plan rigs")
         check("M1" if height == 1080 else "M2",
-              f"{height} px window: 'Ctrl+Alt+R plan rigs' on its own row under zoom",
-              text == "Ctrl+Alt+R plan rigs" and below,
-              (text, zoom, canvas.bbox(items[0]) if items else None))
-        pairs = (("Ctrl+Alt+Z center", "Ctrl+Alt+B border"), ("Ctrl+Alt+M zoom", "Ctrl+Alt+X bookmark"))
+              f"{height} px window: 'Hold Ctrl + Alt, then press' once, the keys X D Z B M R, Plan rigs beside Zoom",
+              "Hold Ctrl + Alt, then press" in texts and keys == list("XDZBMR")
+              and zoom and plan and abs(zoom[1] - plan[1]) <= 2, (keys, zoom, plan))
+        pairs = (("Bookmark", "RhinoData"), ("Set center", "Set border"), ("Zoom", "Plan rigs"))
         apart = [a in texts and b in texts and texts[a][2] < texts[b][0] for a, b in pairs]
         check("M3" if height == 1080 else "M4",
-              f"{height} px window: center|border and zoom|bookmark side by side, 1 px apart or more",
+              f"{height} px window: two shortcuts a row, 1 px apart or more",
               all(apart), {k: texts.get(k) for pair in pairs for k in pair})
-    # M5: a remapped long combo on the small map drops the right label, no overlap
+    # M5: a remapped long combo on the small map: every key with its whole combo, nothing overlaps
     class Keys:
         """EDMC config as hotkey._combo reads it: one remapped key."""
         @staticmethod
@@ -276,10 +302,15 @@ try:
                           "Longitude": LON0, "PlanetRadius": R, "Heading": 0})
     pump(0.3)
     canvas = minimap._canvas
-    texts = {canvas.itemcget(i, "text") for i in canvas.find_all() if canvas.type(i) == "text"}
-    check("M5", "720 px window, bookmark remapped to Ctrl+Alt+Shift+F10: right label dropped, zoom kept",
-          "Ctrl+Alt+Shift+F10 bookmark" not in texts and "Ctrl+Alt+M zoom" in texts,
-          sorted(t for t in texts if "Ctrl" in t))
+    parts = [i for tag in ("key", "word") for i in canvas.find_withtag(tag)]
+    texts = [canvas.itemcget(i, "text") for i in parts]
+    boxes = [canvas.bbox(i) for i in parts]
+    crossed = [(texts[i], texts[j]) for i, a in enumerate(boxes) for j, b in enumerate(boxes[:i])
+               if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] - 2 and b[1] < a[3] - 2]
+    check("M5", "720 px window, bookmark remapped to Ctrl+Alt+Shift+F10: all 6 whole, none overlapping or cut",
+          "Shift+F10" in texts and "M" in texts and len(parts) == 12
+          and canvas.itemcget("keys_head", "text") == "Hold Ctrl + Alt, then press" and not crossed
+          and max(b[2] for b in boxes) <= canvas.winfo_width(), (texts, crossed))
     hotkey.config = saved_config
     minimap.hide() if hasattr(minimap, "hide") else None
 

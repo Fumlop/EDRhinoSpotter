@@ -1,54 +1,55 @@
-"""Rig radar: rigs placed on this body, each a 76-80 m band, around the SRV.
+"""Rig radar: the rigs placed on this body around the SRV, on a round scope.
 
 Opened by `placed()` (press.released; a journal event can call it the same way).
-VIEW_M across, north up, the SRV in the middle, GRID_M raster, no border. Each rig
-gets a band from measure.RIG_SPACING (76 m) to SPACING_M (80 m), no outline: ALERT_BAND
-while the SRV is inside one, GOOD_BAND once SPACING_M or more from every rig.
-Centred under the guide arrow (overlay._place: top + max(24 px, 4%), overlay.HEIGHT
-tall). Click-through, hidden while Elite is not in front; Status.json read every POLL_MS.
+Drawn by rs_core/rigscope.py: the ground within rigplan.SPACING_M (80 m) of a rig in a teal mesh,
+the game behind it and everywhere else; edge and bezel ALERT while the SRV is inside, GOOD outside
+of all.
+At the top middle over the Rhino's compass, beside the guide arrow while that is up (_spot).
+Click-through, hidden while Elite is not in front; Status.json read every POLL_MS.
 Closes and forgets the rigs when the SRV fix ends (docked, on foot, ship) or
 the body changes.
 """
 
+import base64
+import io
 import math
 import tkinter as tk
 
-from rs_core import coverage, measure, palette, rigplan, spotmark
+from rs_core import coverage, measure, palette, rigplan, rigscope, spotmark
 from rs_core.logging import logger
-from rs_ui import overlay, uiscale
+from rs_ui import framed, overlay, uiscale
 
-VIEW_M = 250.0           # ground shown across, m: 80 m band = 31% of the side
-GRID_M = 10.0            # raster, m: 8.8 px at SIZE
-SIZE = 220               # map side, px
-BAND = 30                # text line under the map, px
+SIZE, SMALLEST = 220, 150        # the scope, px: 250 m of ground
+SHARE = 0.153            # of the game's height is the scope, between them: 220 px at 1440
+BAND = 30                # text line under it, px
 HINT = 20                # hide line under BAND, px
 BORDER = 4               # px
-GAP = 8                  # px under the arrow window
+GAP = 8                  # px beside the arrow window
+COMPASS = 0.24           # of the game's height: where the compass in the Rhino begins
 POLL_MS = 250
 ALPHA = 0.85             # as minimap.MAP_ALPHA
+WINDOW_KEY = "rhinospotter_rigradar_window_xy"   # position as a normal window (rs_ui.framed)
 FONT = ("Segoe UI", 11, "bold")
 HINT_FONT = ("Segoe UI", 9)
-# Band colour mixed 55% into BG: per-item alpha does not exist on a Tk canvas.
-BAND_SHARE = 0.55
-GOOD_BAND, ALERT_BAND = ("#%02x%02x%02x" % coverage._mix(palette.BG, colour, BAND_SHARE)
-                         for colour in (palette.GOOD, palette.ALERT))
 
 _window = None
 _canvas = None
 _after = None
 _body = None
 _radius = None
+_photo = None            # the scope on the canvas: Tk drops an unreferenced image
+_outside = palette.BG    # where nothing is drawn: overlay.KEY where the window can be see-through
 _rigs = []               # [(lat, lon)] placed on _body, oldest first
 _shown = False
 _text = ""               # the line under the map, last drawn
-_clear = False           # bands GOOD, last drawn
+_clear = False           # far enough from every rig, last drawn
 _button = None           # minimap.RIG_BUTTONS value: the rig button, named in the hide line
 MOUSE = {"left": "left mouse", "right": "right mouse", "middle": "middle mouse",
          "x1": "mouse 4", "x2": "mouse 5"}
 
 
 def placed(root, body, lat, lon, radius, button=None):
-    """A rig down at lat, lon on body: band added, radar opened. button: hide line, None for none."""
+    """A rig down at lat, lon on body, radar opened. button: hide line, None for none."""
     global _body, _radius, _button
     if body != _body:
         _rigs.clear()
@@ -79,23 +80,47 @@ def close():
 
 
 def _open(root):
-    global _window, _canvas
+    global _window, _canvas, _outside
     if _window is not None:
         return
+    windowed = framed.on()
     _window = tk.Toplevel(root)
-    _window.overrideredirect(True)
-    _window.configure(bg=palette.BG)
-    _window.attributes("-topmost", True)
-    try:
-        _window.attributes("-alpha", ALPHA)
-    except tk.TclError:
-        pass
-    _canvas = tk.Canvas(_window, width=SIZE + 2 * BORDER, height=SIZE + BAND + HINT + 2 * BORDER,
-                        bg=palette.BG, highlightthickness=0)
+    _outside = palette.BG
+    if windowed:
+        _window.withdraw()
+        framed.make(_window, "RhinoSpotter rig radar", WINDOW_KEY, close)
+    else:
+        _window.overrideredirect(True)
+        _window.attributes("-topmost", True)
+        try:
+            _window.attributes("-alpha", ALPHA)
+            _window.attributes("-transparentcolor", overlay.KEY)
+            _outside = overlay.KEY
+        except tk.TclError:      # not Windows: the scope on a dark square
+            pass
+    _window.configure(bg=_outside)
+    _canvas = tk.Canvas(_window, width=SIZE + 2 * BORDER, height=_height(SIZE),
+                        bg=_outside, highlightthickness=0)
     _canvas.pack()
     _window.update_idletasks()
-    overlay._click_through(_window)
+    if not windowed:
+        overlay._click_through(_window)
     _window.withdraw()                           # _show() maps it, without activating
+
+
+def reopen():
+    """framed.on() changed in Settings: an open radar built again with its rigs."""
+    global _window, _after, _shown
+    if _window is None:
+        return
+    root = _window.master
+    if _after is not None:
+        _window.after_cancel(_after)
+    _window.destroy()
+    _window = _after = None
+    _shown = False
+    _open(root)
+    _tick()
 
 
 def _tick():
@@ -111,7 +136,7 @@ def _tick():
             close()
             return
         try:
-            if overlay.game_focused():
+            if framed.on() or overlay.game_focused():
                 _draw(fix)
                 _show(True)
             else:
@@ -125,57 +150,40 @@ def _tick():
 
 
 def _draw(fix):
-    """Rings, rigs and SRV chevron; border and line from the nearest rig."""
-    global _text, _clear
+    """The scope (rs_core/rigscope.py), and under it the line from the nearest rig."""
+    global _text, _clear, _photo
     _, lat, lon, radius, heading = fix
     points = measure.to_metres(_rigs, radius or _radius, origin=(lat, lon))
     nearest = min(math.hypot(x, y) for x, y in points)
     _clear = nearest >= rigplan.SPACING_M
     _text = "Next rig: OK here" if _clear else \
-        f"Next rig: drive {rigplan.SPACING_M - nearest:.0f} m on"
-    scale = SIZE / VIEW_M
-    mid = BORDER + SIZE / 2
+        f"Too close: drive {math.ceil(rigplan.SPACING_M - nearest)} m on"
+
+    side = _side()
+    picture = rigscope.picture(points, heading, rigplan.SPACING_M, side, _outside)
+    data = io.BytesIO()
+    picture.save(data, "PNG", compress_level=1)
+    _photo = tk.PhotoImage(master=_canvas, data=base64.b64encode(data.getvalue()))
     c = _canvas
     c.delete("all")
-    # GRID_M raster on the first rig, so it moves under the SRV as it drives.
-    gx, gy = points[0]
-    for n in range(-math.ceil(VIEW_M / GRID_M), math.ceil(VIEW_M / GRID_M) + 1):
-        vx = mid + (gx % GRID_M + n * GRID_M) * scale
-        vy = mid - (gy % GRID_M + n * GRID_M) * scale
-        if BORDER <= vx <= BORDER + SIZE:
-            c.create_line(vx, BORDER, vx, BORDER + SIZE, fill=palette.RULE, tags="grid")
-        if BORDER <= vy <= BORDER + SIZE:
-            c.create_line(BORDER, vy, BORDER + SIZE, vy, fill=palette.RULE, tags="grid")
-    # 76-80 m band as one oval line: radius the middle, width the band (4 m = 3.5 px, drawn 4 px).
-    # Whole px: EDMC's Tk raises "bad screen distance" on a float width.
-    r = (measure.RIG_SPACING + rigplan.SPACING_M) / 2 * scale
-    band = max(1, round((rigplan.SPACING_M - measure.RIG_SPACING) * scale))
-    for x, y in points:
-        cx, cy = mid + x * scale, mid - y * scale
-        c.create_oval(cx - r, cy - r, cx + r, cy + r, outline=GOOD_BAND if _clear else ALERT_BAND,
-                      width=band, tags="ring")
-        c.create_oval(cx - 4, cy - 4, cx + 4, cy + 4, fill=palette.FG_SOFT, outline="")
-    # A Tk canvas does not clip: BG strips cut rings and rig dots off at the map square.
-    width, height = SIZE + 2 * BORDER, SIZE + BAND + HINT + 2 * BORDER
-    for box in ((0, 0, width, BORDER), (0, BORDER + SIZE, width, height),
-                (0, 0, BORDER, height), (BORDER + SIZE, 0, width, height)):
-        c.create_rectangle(*box, fill=palette.BG, outline="", tags="mask")
-    if heading is None:
-        c.create_oval(mid - 6, mid - 6, mid + 6, mid + 6, fill=palette.SRV, outline=palette.BG)
-    else:
-        a = math.radians(heading)
-        chevron = [(0, -1.0), (0.7, 0.8), (0, 0.4), (-0.7, 0.8)]
-        c.create_polygon([v for px, py in chevron
-                          for v in (mid + (px * math.cos(a) - py * math.sin(a)) * 10,
-                                    mid + (px * math.sin(a) + py * math.cos(a)) * 10)],
-                         fill=palette.SRV, outline=palette.BG)
-    c.create_text(BORDER + SIZE / 2, BORDER + SIZE + BAND / 2, text=_text, font=uiscale.fixed(FONT, c),
-                  fill=palette.GOOD if _clear else palette.WARN)
+    c.config(height=_height(side))
+    top, middle = 2 * BORDER + side, BORDER + SIZE / 2
+    c.create_image(middle, BORDER, image=_photo, anchor="n", tags="scope")
+    c.create_rectangle(0, top, SIZE + 2 * BORDER - 1, top + BAND + HINT - 1, fill=palette.PANEL,
+                       outline=palette.RULE)
+    c.create_text(middle, top + BAND / 2 + 1, text=("\u2713 " if _clear else "\u2715 ") + _text,
+                  font=uiscale.fixed(FONT), fill=palette.GOOD if _clear else palette.WARN,
+                  tags="line")
     if _button:
-        c.create_text(BORDER + SIZE / 2, BORDER + SIZE + BAND + HINT / 2,
-                      text=hide_line(_button), font=uiscale.fixed(HINT_FONT, c),
+        c.create_text(middle, top + BAND + HINT / 2 - 2,
+                      text=hide_line(_button), font=uiscale.fixed(HINT_FONT),
                       fill=palette.FG_SOFT, tags="hint")
     _place()
+
+
+def _height(side):
+    """The window's height for a scope of `side` px; its width is the text's, always."""
+    return side + BAND + HINT + 2 * BORDER
 
 
 def hide_line(button):
@@ -185,15 +193,37 @@ def hide_line(button):
     return f"To hide: double tap {'Space' if button == 'space' else button}"
 
 
+def _side():
+    """The scope's side, px: smaller in a small game window, to stay over the compass."""
+    rect = None if framed.on() else overlay._game_rect()
+    if not rect:
+        return SIZE
+
+    return max(SMALLEST, min(SIZE, int((rect[3] - rect[1]) * SHARE)))
+
+
+def _spot(left, top, right, bottom, width, height, arrow):
+    """(x, y) of the window: top middle, over the Rhino's compass, where the guide arrow goes;
+    with the `arrow` up right beside it. As much room over it as between it and the compass."""
+    tall = bottom - top
+    y = min(max(24, int(tall * 0.04)), (int(tall * COMPASS) - height) // 2)
+    middle = (left + right) // 2
+    x = middle + overlay.WIDTH // 2 + GAP if arrow else middle - width // 2
+
+    return x, top + max(4, y)
+
+
 def _place():
-    width, height = SIZE + 2 * BORDER, SIZE + BAND + HINT + 2 * BORDER
+    if framed.on():
+        framed.remember(_window, WINDOW_KEY)
+        return
+    width, height = SIZE + 2 * BORDER, _height(_side())
     rect = overlay._game_rect()
     if rect:
         left, top, right, bottom = rect
     else:
         left, top, right, bottom = 0, 0, _window.winfo_screenwidth(), _window.winfo_screenheight()
-    x = left + (right - left - width) // 2
-    y = top + max(24, int((bottom - top) * 0.04)) + overlay.HEIGHT + GAP
+    x, y = _spot(left, top, right, bottom, width, height, overlay.guiding())
     _window.geometry(f"{width}x{height}+{x}+{y}")
     if overlay.win32():
         try:

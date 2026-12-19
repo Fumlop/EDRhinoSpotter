@@ -101,10 +101,13 @@ try:
     pump(0.6)
     scan._draw = real_draw
     rail, card, px = widths()
-    want_card, want_px = round(scan.CARD_WIDTH * target / base), round(scan.MAP_PX * target / base)
+    # A screen narrower than the target holds the window at its own width.
+    grown = window.winfo_width() / base
+    want_card, want_px = round(scan.CARD_WIDTH * grown), min(
+        round(scan.MAP_PX * grown), int(window.winfo_height() * scan.MAP_SHARE))
     check("2 wider x1.6: card and map grown, rail unchanged",
-          rail == scan.RAIL_WIDTH and abs(card - want_card) <= 2 and abs(px - want_px) <= 2,
-          f"rail {rail}, card {card} vs {want_card}, map {px} vs {want_px}")
+          grown > 1.3 and rail == scan.RAIL_WIDTH and abs(card - want_card) <= 2 and abs(px - want_px) <= 2,
+          f"x{grown:.2f}, rail {rail}, card {card} vs {want_card}, map {px} vs {want_px}")
     photo = scan._map_picture[1]
     check("2 the cached map picture itself is the grown size, not the 240 px one",
           (photo.width(), photo.height()) == (px, px), f"{photo.width()}x{photo.height()} vs {px}")

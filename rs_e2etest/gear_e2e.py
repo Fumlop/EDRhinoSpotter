@@ -162,9 +162,9 @@ def run():
     print("tooltip")
     tips = lambda: [w for w in gear.winfo_children() if isinstance(w, tk.Toplevel)]
     gear.event_generate("<Enter>")
-    pump(root, 300)
-    check("no tooltip at 300 ms", not tips())
-    pump(root, 400)
+    pump(root, 100)
+    check("no tooltip at 100 ms", not tips())
+    pump(root, 600)
     shown = tips()
     text = shown[0].winfo_children()[0].cget("text") if shown else None
     check("tooltip at 700 ms", text == "Setting available materials", repr(text))
@@ -220,15 +220,15 @@ def run():
     config.values[KEY] = list(want)
     tab = minimap.prefs(root, worth=main._worth())
     select = next((w for w in walk(tab) if isinstance(w, tk.Button)
-                   and w.cget("text") == "Select..."), None)
-    check("Settings tab has Select...", select is not None)
+                   and w.cget("text") == "Choose..."), None)
+    check("Settings tab has Choose...", select is not None)
     if select is None:
         return
     select.invoke()
     pump(root, 200)
     box = next((w for w in walk(root) if isinstance(w, tk.Toplevel)
                 and w.title() == "RhinoSpotter materials"), None)
-    check("Select... opens the dialog", box is not None)
+    check("Choose... opens the dialog", box is not None)
     if box is None:
         return
     press_ok(box, ["Osmium"])

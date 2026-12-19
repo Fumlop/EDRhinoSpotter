@@ -201,10 +201,6 @@ def child():
           yields.describe(row(diamond)), "4 t this cycle  ·  held 139 t")
     check("card before any measured cycle: the floor is the cycle, said once",
           yields.describe(row(alex)), "46 t this cycle")
-    check("header and row line up",
-          len(scan._columns("Material", "Rigs", "Brg", "Dist", "Mined", "Est. left")),
-          len(scan._columns("Alexandrite", "4", "359°", "5.7 km", "≥46 t",
-                            "≈ 620-1,200 t left")))
 
     # 6b'. Bearing and distance from the location's centre: due east 120 m of a
     #      set centre is 90° / 120 m; a map with no centre set gives '-'.
@@ -322,6 +318,18 @@ def child():
     draws = []
     real_draw = scan._draw
 
+    # The header's columns stand over the rows' columns: the same right edge under "Left".
+    window.update()
+    stack, header = [window], None
+    while stack and header is None:
+        frame = stack.pop()
+        texts = [w.cget("text").strip() for w in frame.winfo_children() if isinstance(w, tk.Label)]
+        header = frame if "Left" in texts and "Material" in texts else None
+        stack.extend(frame.winfo_children())
+    ends = [max(w.winfo_rootx() + w.winfo_width() for w in frame.winfo_children() if isinstance(w, tk.Label))
+            for frame in (header, *scan._rows.values())]
+    check("header and rows line up: one right edge under Left", (len(ends) > 1, len(set(ends))), (True, 1))
+
     def counted():
         start = time.perf_counter()
         real_draw()
@@ -385,7 +393,7 @@ def child():
     check("11 leftovers: no _draw", len(draws), 0)
     check("11 row reads the leftovers in place",
           spent_labels.get("depleted") and spent_labels["depleted"].cget("text").strip(),
-          "depleted (7 t)")
+          "depleted 7 t")
     check("11 card reads the leftovers in place",
           spent_labels.get("worked out") and spent_labels["worked out"].cget("text"),
           "worked out (7 t)")

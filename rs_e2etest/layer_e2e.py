@@ -76,7 +76,7 @@ def child():
         was.ground = cover.ground
         # HEAD has one texture a family; it loads the body's pick here, so only
         # the drawing is compared (the pick: texture_e2e.py).
-        old._texture = lambda ground, size: coverage._texture(ground, size, cover.body)
+        old._texture = lambda ground, size, body=None: coverage._texture(ground, size, cover.body)
         stats["old_new"] += 1
         if ImageChops.difference(was.mask, cover.mask).getbbox():
             fails.append(f"{label}: mask differs from HEAD")

@@ -15,8 +15,9 @@ from tkinter import messagebox
 
 from PIL import Image
 
-from rs_core import (bodies, cards, coverage, coverstore, database, deposit, grounds, guide, icons,
-                     measure, medal, palette, share, spotcard, spotmark, team, store, thumb, yields)
+from rs_core import (arrow, bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
+                     icons, measure, medal, palette, share, spotcard, spotmark, team, store, thumb,
+                     yields)
 from rs_core.logging import logger
 from rs_ui import clipboard, minimap, overlay, rhino, uiscale, widgets
 
@@ -30,10 +31,10 @@ NAME_WIDTH = 8
 # The bookmark table, in characters: material, rigs, bearing and distance from
 # the location's centre, tons taken out of it, what is left of it.
 MATERIAL_W = 17     # "Quartz Pyroxenite", the longest _short() name
-RIGS_W = 6
+RIGS_W = 7          # the count and medal.pips()
 BEARING_W = 4
 FROM_W = 6
-MINED_W = 9
+MINED_W = 8
 LEFT_W = 15          # "≈ 1,430-4,200 t", 15 characters; rows omit " left", the header has it
 ICON_PX = 16         # terrain and note icons in a bookmark row, at UI scale 100 %
 NOTE_TIP = 80        # characters of a note in its icon's tooltip
@@ -47,7 +48,11 @@ MARKS_W = 14
 SUMMARY_W = 54
 HEADER_MATERIALS = 3     # materials named on a location line
 # Indent of a bookmark row under its location line.
-INDENT = "      "
+INDENT = "  "
+BUTTON_GAP = uiscale.px(8)   # between two buttons side by side
+# A row beside its text columns, px: accent strip, terrain, note and arrow buttons, scrollbar,
+# pane margins.
+ROW_PX = uiscale.px(124)
 
 BG = palette.BG
 PANEL = palette.PANEL
@@ -63,18 +68,19 @@ RULE = palette.RULE
 
 # Window size: a share of the screen both ways, fixed so a pick does not resize it.
 # Pixel sizes below are at 100 % EDMC UI scale, times uiscale.factor(): fonts grow with it (#41).
-SCREEN_SHARE = 0.6
-MIN_WIDTH = uiscale.px(900)
+SCREEN_SHARE = 0.7       # at 1920 px the bookmark table fits at 10 pt, see _table()
+MIN_WIDTH = uiscale.px(1000)
 MIN_HEIGHT = uiscale.px(520)
 RAIL_WIDTH = uiscale.px(280)
 CARD_WIDTH = uiscale.px(310)
 # Square map over the bookmark card, px. At CARD_WIDTH it pushed the card buttons off screen.
 # Not times uiscale.factor(): at 200 % a 480 px map pushed "Guide me there" off a 1040 px card.
 MAP_PX = 240
+MAP_SHARE = 0.36         # of the window's height, at most
 # Half the picked bookmark's diamond on that map, px: over a dot (~4 px at 240).
 DIAMOND_PX = 6
 # ms a resize has to settle before the card pane is redrawn at its new width.
-RESIZE_MS = 150
+RESIZE_MS = 350
 
 # Material names that do not fit a MATERIAL_W column or a one-line sentence.
 SHORT_NAMES = {
@@ -85,8 +91,8 @@ SHORT_NAMES = {
     "periclase dunite": "P. Dunite",
 }
 
-HINT = ("A location folds. The arrow the card starts draws over the game, top "
-        "middle - borderless or windowed only.")
+FAILED = "\u2715 "         # starts a _state["status"] that says what did not work
+HINT = "Up / Down pick a bookmark.  Enter guides you there.  F2 edits it."
 
 _window = None           # only ever one, so the button cannot bury the panel
 _host = None             # standalone.py: the root drawn into instead of a Toplevel
@@ -95,7 +101,8 @@ _docking = None          # plugin: main._dock_panel, called with the window befo
 _scan = None             # (register, sheet, focus, variable, materials)
 _on_select = None        # main._pick_materials(parent), the gear beside MATERIAL FILTER; None: disabled
 _status_label = None     # the middle pane's status line, rebuilt by _draw() and _redraw_middle()
-_base_width = None       # the window width _size() set, px: the card grows past it
+_base_width = _base_height = None      # px, as _size() set the window: the card grows past the width
+_sizing = False           # True from _size() to the first settle() of _on_resize
 _resize_job = None       # the pending after() of _on_resize
 _canvases = {}           # the scrolling canvases of the draw on screen
 _scroll = {}             # how far each of them had been scrolled, by name
@@ -130,18 +137,20 @@ _rows = {}
 _panes = {}
 # cards.spot_marks(), read once a draw: the location lines and their order.
 _spots = {}
-# thumb.image() PhotoImages by (colour, down), see _thumb().
-_thumbs = {}
 # medal.image() PhotoImages by (rigs, background), see _medal().
 _medals = {}
 # icons.image() PhotoImages by (name, colour, background, px), see _icon().
 _icons = {}
+# medal.pips() and arrow.icon() PhotoImages by their arguments, see _drawn().
+_pictures = {}
+# The records of the drawn bookmark rows, top to bottom: Up and Down walk it.
+_order = []
 
 # On open, a location with a bookmark this close to the ship is unfolded, m.
 UNFOLD_M = 5000.0
 
 # The row marker of the bookmark the ship is at; INDENT's width.
-HERE_MARK = "  ◉   "
+HERE_MARK = "◉ "
 
 # The browsed system's register, kept between draws: adopt() re-reads the body
 # cache, and a draw happens on every click in the window.
@@ -220,6 +229,10 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
     if _host is None:
         _window.bind("<Escape>", lambda event: _window.destroy())
     _window.bind("<Activate>", _on_front, add="+")
+    for key, action in (("<Up>", lambda: _step(-1)), ("<Down>", lambda: _step(1)),
+                        ("<Return>", lambda: _with_picked(_toggle_guide)),
+                        ("<F2>", lambda: _with_picked(_edit_bookmark))):
+        _window.bind(key, lambda event, run=action: _typing(event) or run(), add="+")
     _raise()
     _size(_window)
     _window.bind("<Configure>", _on_resize, add="+")
@@ -234,6 +247,39 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
     _mark_here()
     _draw()
     return _window
+
+
+def _typing(event):
+    """Whether the key belongs to the widget it was pressed in: a field, a list or a dialog."""
+    return (not isinstance(event.widget, tk.Misc) or event.widget.winfo_toplevel() is not _window
+            or isinstance(event.widget, (tk.Entry, tk.Spinbox, tk.Text, tk.Menubutton)))
+
+
+def _step(by):
+    """The bookmark row `by` rows on becomes the picked one and is scrolled into sight."""
+    if _state["view"] != "bookmarks" or not _order:
+        return
+    keys = [_key(record) for record in _order]
+    at = keys.index(_panes["picked"]) if _panes.get("picked") in keys else -1
+    at = min(len(_order) - 1, max(0, at + by))
+    _pick_record(_order[at])
+
+    canvas, row = _canvases.get("list"), _rows.get(keys[at])
+    if canvas is None or row is None:
+        return
+    total, top = max(1, row.master.winfo_height()), row.winfo_y()
+    first, last = (share * total for share in canvas.yview())
+    if top < first:
+        canvas.yview_moveto(top / total)
+    elif top + row.winfo_height() > last:
+        canvas.yview_moveto((top + row.winfo_height() - (last - first)) / total)
+
+
+def _with_picked(action):
+    """`action` on the bookmark the card shows; nothing without one, or without its coordinates."""
+    record = next((r for r in _order if _key(r) == _panes.get("picked")), None)
+    if record is not None and (action is not _toggle_guide or record.get("latitude") is not None):
+        action(record)
 
 
 def _raise():
@@ -323,26 +369,36 @@ def _mark_here():
 
 def _size(window):
     """SCREEN_SHARE of the screen both ways times uiscale.factor(), at least MIN_WIDTH x MIN_HEIGHT,
-    at most the screen; sets _base_width."""
+    at most the screen; sets _base_width and _base_height."""
     screen_w, screen_h = window.winfo_screenwidth(), window.winfo_screenheight()
     fraction = SCREEN_SHARE * uiscale.factor()
     width = min(screen_w, max(MIN_WIDTH, int(screen_w * fraction)))
     height = min(screen_h, max(MIN_HEIGHT, int(screen_h * fraction)))
     logger.debug(f"scan: {width}x{height}, {SCREEN_SHARE:.0%} of the screen")
-    global _base_width
+    global _base_width, _base_height, _sizing
     window.geometry(f"{width}x{height}")
     window.minsize(min(screen_w, MIN_WIDTH), min(screen_h, MIN_HEIGHT))
-    _base_width = width
+    _base_width, _base_height, _sizing = width, height, True
+
+
+def _window_size():
+    """(width, height) px of the window; what _size() set until its first <Configure>s are through:
+    Tk shows it at 200 x 200 first. No update_idletasks() for it: that runs a waiting open_scan(),
+    which draws the window anew in the middle of a draw."""
+    if _sizing:
+        return _base_width, _base_height
+    return _window.winfo_width(), _window.winfo_height()
 
 
 def _grown(px):
     """`px` scaled by how far the window is wider than _size() made it; never below `px`."""
-    width = _window.winfo_width() if _window is not None and _window.winfo_exists() else 0
+    width = _window_size()[0] if _window is not None and _window.winfo_exists() else 0
     return round(px * max(1.0, width / _base_width)) if _base_width else px
 
 
 def _on_resize(event):
-    """<Configure>: once the size has held RESIZE_MS, one _draw if the card width changed."""
+    """<Configure>: once the size has held RESIZE_MS, one _draw if the card width or _table()
+    changed."""
     global _resize_job
     if event.widget is not _window:
         return
@@ -350,9 +406,10 @@ def _on_resize(event):
         _window.after_cancel(_resize_job)
 
     def settle():
-        global _resize_job
-        _resize_job = None
-        if _panes.get("card_px") != _grown(CARD_WIDTH):
+        global _resize_job, _sizing
+        _resize_job, _sizing = None, False
+        if (_panes.get("card_px") != _grown(CARD_WIDTH)
+                or _panes.get("table") not in (None, _table(_window))):
             _draw()
     _resize_job = _window.after(RESIZE_MS, settle)
 
@@ -385,8 +442,8 @@ def _pack_dock(parent):
     Unpacked again when `parent` is destroyed by the next draw."""
     if _dock is None:
         return
-    # Natural width, left: filled, column 1 stretched Rigs and the menus to the pane's right edge.
-    _dock.pack(in_=parent, anchor="w", padx=16, pady=(10, 0))
+    # Filled: main._place_wide goes by the width of the pane, its fields stay left.
+    _dock.pack(in_=parent, fill="x", padx=16, pady=(10, 0))
     # Older than the pane frames in stacking order: without lift() they cover it.
     _dock.lift()
 
@@ -440,7 +497,7 @@ def _draw():
 
     _import_strip(middle)
 
-    _card(card, register, sheet, body, picked, maps)
+    _card(card, sheet, body, picked, maps)
     _panes.update(card=card, middle=middle, register=register, sheet=sheet, body=body, maps=maps,
                   card_px=_grown(CARD_WIDTH), picked=_card_key(picked))
 
@@ -484,7 +541,7 @@ def _redraw_middle():
         for child in card.winfo_children():
             child.destroy()
         _card_tons.clear()
-        _card(card, register, sheet, body, picked, _panes["maps"])
+        _card(card, sheet, body, picked, _panes["maps"])
         _panes["picked"] = _card_key(picked)
 
 
@@ -712,8 +769,7 @@ def _search_box(parent):
     """
     typed = tk.StringVar(value=_state["search"])
     entry = tk.Entry(parent, textvariable=typed, bg=BG, fg=FG, insertbackground=FG,
-                     relief="solid", borderwidth=1, highlightthickness=0,
-                     font=("Segoe UI", 9))
+                     font=("Segoe UI", 10), **widgets.BORDER)
     totals = _totals()
     title = "SYSTEMS WITH BOOKMARKS" + (f"  ·  {totals[0]}" if totals else "")
     tk.Label(parent, text=title, bg=PANEL, fg=DIM, anchor="w",
@@ -905,9 +961,8 @@ def _picker(parent, variable, materials, focus):
         widgets.tooltip(gear, "Setting available materials")
 
     picker = tk.OptionMenu(box, variable, *materials)
-    picker.config(relief="solid", borderwidth=1, highlightthickness=0,
-                  bg=BG, fg=FG, activebackground=BG, activeforeground=ACCENT,
-                  anchor="w", padx=6, pady=0, font=("Segoe UI", 9))
+    picker.config(**widgets.BORDER, bg=BG, fg=FG, activebackground=BG, activeforeground=ACCENT,
+                  anchor="w", padx=6, pady=2, font=("Segoe UI", 10))
     picker["menu"].config(bg=PANEL, fg=FG, activebackground=ACCENT,
                           activeforeground=BG, borderwidth=1,
                           activeborderwidth=0, tearoff=False,
@@ -977,10 +1032,19 @@ def _middle(parent, register, sheet, focus, body, records, groups, maps, materia
 def _status_line(parent, idle):
     """The status line at the bottom of `parent`; `idle`: its text while _state["status"] is empty."""
     global _status_label
-    _status_label = tk.Label(parent, text=_state["status"] or idle, bg=BG, fg=DIM,
-                             anchor="w", justify="left", font=("Segoe UI", 8))
+    _status_label = tk.Label(parent, bg=BG, anchor="w", justify="left", font=("Segoe UI", 9),
+                             **_signed(_state["status"], idle))
     _status_label.pack(side="bottom", fill="x", padx=16, pady=(6, 10))
     _status_label.bind("<Configure>", widgets.wrap_to_width, add="+")
+
+
+def _signed(status, idle):
+    """The status line's text and colour: a check mark before what was done, FAILED as it is."""
+    if not status:
+        return {"text": idle, "fg": DIM}
+    if status.startswith(FAILED):
+        return {"text": status, "fg": ALERT}
+    return {"text": f"\u2713 {status}", "fg": FG_SOFT}
 
 
 def _import_strip(parent):
@@ -1007,10 +1071,10 @@ def _import_code():
         state, spot = share.take(_state["import"])
     except (sqlite3.Error, OSError) as err:
         logger.warning(f"could not import a shared bookmark: {err}")
-        _say(f"Bookmark not imported: {err}")
+        _say(f"{FAILED}Bookmark not imported: {err}")
         return
     if state is None:
-        _say("No RhinoData code found. Paste the whole RhinoData:... line.")
+        _say(f"{FAILED}No RhinoData code found. Paste the whole RhinoData:... line.")
         return
     what = f"{spot['commodity']} on {spot['planet_name']}"
     if state == "seen":
@@ -1033,7 +1097,7 @@ def _say(text):
     """Set the status line without a _draw(): a full redraw rebuilds every pane."""
     _state["status"] = text
     if _status_label is not None and _status_label.winfo_exists():
-        _status_label.config(text=text or HINT)
+        _status_label.config(**_signed(text, HINT))
     else:
         _draw()
 
@@ -1042,9 +1106,9 @@ def _tab(parent, text, view, enabled):
     """The Bookmarks or Mapped tab, packed from the right edge inwards."""
     on = _state["view"] == view
     tab = widgets.button(parent, text, (lambda: _pick_view(view)) if enabled else None)
-    tab.config(bg=PANEL if on else BG, fg=ACCENT if on else FG_SOFT,
-               activebackground=PANEL, padx=10)
-    tab.pack(side="right", padx=(6, 0))
+    tab.config(look="picked" if on else "plain", rim=ACCENT if on else widgets.EDGE,
+               fg=ACCENT if on else FG_SOFT)
+    tab.pack(side="right", padx=(BUTTON_GAP, 0))
 
 
 def _bookmark_list(parent, body, groups, maps):
@@ -1053,16 +1117,22 @@ def _bookmark_list(parent, body, groups, maps):
     Returns the bookmark the card shows: the selected one if its location is
     open, else the first open row, else None.
     """
+    _order.clear()
+    font, full = _panes["table"] = _table(parent)
     header = tk.Frame(parent, bg=BG)
     header.pack(fill="x", padx=16, pady=(12, 0))
-    # 4 px: the accent strip each row starts with.
-    tk.Frame(header, bg=BG, width=4).pack(side="left", fill="y")
-    tk.Label(header, text=INDENT + _columns("Material", "Rigs", "Brg", "Dist", "Mined", "Est. left"),
-             bg=BG, fg=DIM, anchor="w", font=("Consolas", 9)).pack(side="left")
     if groups:
         folded = all(not _unfolded(body["name"], index) for index, _group in groups)
         widgets.button(header, "Open all" if folded else "Fold all",
                        lambda: _fold_all(body["name"], groups, not folded)).pack(side="right")
+    # 4 px: the accent strip each row starts with.
+    tk.Frame(header, bg=BG, width=4).pack(side="left", fill="y")
+    _cell(header, f"{INDENT}{'Material':<{MATERIAL_W}} ", DIM, BG, font)
+    _cell(header, f"{'Rigs':<{RIGS_W}}", DIM, BG, font)
+    if full:
+        _cell(header, f"{'Brg':>{BEARING_W}} {'Dist':>{FROM_W}}", DIM, BG, font)
+        _cell(header, f"{'Mined':>{MINED_W}} ", DIM, BG, font)
+    _cell(header, f"{'Left':>{LEFT_W}}", DIM, BG, font)
     tk.Frame(parent, bg=RULE, height=1).pack(fill="x", padx=16, pady=(3, 0))
 
     listing = _scrollable(parent, "list")
@@ -1088,8 +1158,27 @@ def _bookmark_list(parent, body, groups, maps):
         if not open_here:
             continue
         for record in rows:
-            _bookmark_row(listing, body["name"], record, picked, maps)
+            _order.append(record)
+            _bookmark_row(listing, body["name"], record, picked, maps, font, full)
     return picked
+
+
+def _table(parent):
+    """(font, full) of the bookmark table: Consolas 11, else 10, where every column fits the pane;
+    `full` False: Brg, Dist and Mined left out, so Left is never cut."""
+    room = _window_size()[0] - RAIL_WIDTH - _grown(CARD_WIDTH) - ROW_PX
+    chars = len(INDENT) + MATERIAL_W + 1 + RIGS_W + BEARING_W + 1 + FROM_W + MINED_W + 1 + LEFT_W
+    for size in (11, 10):
+        if tkfont.Font(root=parent, family="Consolas", size=size).measure("0") * chars <= room:
+            return ("Consolas", size), True
+    return ("Consolas", 10), False
+
+
+def _cell(row, text, colour, bg, font):
+    """One column of the table: no padding, so the header stands over its column."""
+    label = tk.Label(row, text=text, bg=bg, fg=colour, font=font, bd=0, padx=0)
+    label.pack(side="left")
+    return label
 
 
 def _location_header(parent, body, index, group, maps, status, open_here):
@@ -1114,13 +1203,13 @@ def _location_header(parent, body, index, group, maps, status, open_here):
 
     # The picture is found on the press: that rebuilds a mask per saved map of the body.
     share = widgets.button(row, "Share map", (lambda: _share_map(body, group)) if maps else None)
-    # Created before the thumbs to give them its height, packed after: they hold the right edge.
-    tall = share.winfo_reqheight() - 2 * int(share.cget("borderwidth"))
-    _spot_button(row, body, index, cards.BAD_SPOT, bad, tall).pack(side="right", padx=(4, 16))
-    _spot_button(row, body, index, cards.GOOD_SPOT, good, tall).pack(side="right", padx=(8, 0))
-    share.pack(side="right", padx=(8, 0))
-    tk.Label(row, text=_nearest(group, status), bg=BG, fg=DIM if bad else FG_SOFT, anchor="e",
-             font=("Consolas", 9)).pack(side="right")
+    # fill: the thumbs as tall as Share map.
+    _spot_button(row, body, index, cards.BAD_SPOT, bad).pack(side="right", fill="y", padx=(6, 16))
+    _spot_button(row, body, index, cards.GOOD_SPOT, good).pack(side="right", fill="y",
+                                                               padx=(BUTTON_GAP, 0))
+    share.pack(side="right", fill="y", padx=(BUTTON_GAP, 0))
+    tk.Label(row, text=_nearest(group, status), bg=BG, fg=DIM if bad else FG, anchor="e",
+             font=("Consolas", 10)).pack(side="right")
 
     # Each material once, HEADER_MATERIALS of them, most Cr/t first (Sheet.values()).
     # Unpriced (0, or mining_sheet.json missing) keep the row order: most rigs first.
@@ -1133,61 +1222,91 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     worked = sum(1 for record in group if cards.depleted(record))
     gone = sum(1 for record in group if record.get("deleted_on_server"))
     # Deleted count before the names: the line is cut at SUMMARY_W 54 characters.
+    # Open: the rows below name the materials.
     summary = (f"{len(group)} deposit{'' if len(group) == 1 else 's'}"
-               + (f"  ·  {gone} deleted on server" if gone else "") + f"  ·  {names}"
+               + (f"  ·  {gone} deleted on server" if gone else "")
+               + (f"  ·  {names}" if not open_here else "")
                + (f"  ·  {worked} worked out" if worked else ""))
     tk.Label(row, text=summary[:SUMMARY_W], bg=BG, fg=GOLD if good else DIM, anchor="w",
-             font=("Consolas", 8)).pack(side="left")
+             font=("Consolas", 9)).pack(side="left")
 
     widgets.clickable(row, lambda: _fold(body, index), skip_buttons=True)
     tk.Frame(parent, bg=PANEL, height=1).pack(fill="x", padx=(0, 16), pady=(4, 0))
 
 
-def _bookmark_row(parent, body, record, picked, maps):
-    """One deposit row: material, rigs, bearing and distance from the map centre, mined, left, Edit."""
+def _bookmark_row(parent, body, record, picked, maps, font, full):
+    """One deposit row: material, rigs, bearing and distance from the map centre, mined, left,
+    terrain, note, arrow. `font`, `full`: _table()."""
     lit = picked is not None and _key(record) == _key(picked)
     dead = cards.depleted(record)
     dim = dead or bool(record.get("deleted_on_server"))
-    bg = PANEL if lit else BG
+    bg = widgets.LIT if lit else BG
     row = tk.Frame(parent, bg=bg)
-    row.pack(fill="x", padx=(0, 16), pady=1)
+    row.pack(fill="x", padx=(0, 16), pady=1, ipady=2)
     tk.Frame(row, bg=ACCENT if lit else bg, width=4).pack(side="left", fill="y")
     _rows[_key(record)] = row
-    # Packed before the labels: pack gives out width in call order, so a
-    # narrow pane clips Est. left instead of dropping the button.
-    widgets.button(row, "Edit", lambda: _edit_bookmark(record)).pack(side="right", padx=(3, 0))
-    _note_button(row, record, bg).pack(side="right", padx=(1, 0))
-    _terrain_button(row, record, bg).pack(side="right", padx=(3, 0))
+    # Packed before the labels: pack gives out width in call order.
+    go = _guide_button(row, record, bg)
+    go.pack(side="right", padx=(4, 4))
+    _note_button(row, record, bg).pack(side="right", padx=(4, 0))
+    _terrain_button(row, record, bg).pack(side="right", padx=(8, 0))
 
     rigs = record.get("rigs")
     # One label per colour.
     material = _short(record.get("commodity"))
     mark = HERE_MARK if _key(record) == _state["here"] else INDENT
-    tk.Label(row, text=mark + f"{material[:MATERIAL_W]:<{MATERIAL_W}} ",
-             bg=bg, fg=DIM if dim else ACCENT, anchor="w",
-             font=("Consolas", 9)).pack(side="left")
-    tk.Label(row, text=f"{(str(rigs) if rigs is not None else '-'):>{RIGS_W}} ", bg=bg,
-             fg=DIM if dim else (medal.colour(rigs) or ACCENT), anchor="w",
-             font=("Consolas", 9)).pack(side="left")
-    bearing, away = _from_centre(maps, body, record)
-    tk.Label(row, text=f"{bearing:>{BEARING_W}} {away:>{FROM_W}} ", bg=bg,
-             fg=DIM if dim else FG_SOFT, anchor="e",
-             font=("Consolas", 9)).pack(side="left")
-    # Own label: refresh_mined() sets it in place.
-    mined = yields.short(record)
-    label = tk.Label(row, text=f"{mined or '-':>{MINED_W}} ", bg=bg,
-                     fg=GOOD if mined else DIM, anchor="e", font=("Consolas", 9))
-    label.pack(side="left")
-    _mined[_key(record)] = label
+    _cell(row, mark + f"{material[:MATERIAL_W]:<{MATERIAL_W}} ", DIM if dim else ACCENT, bg, font)
+    _rigs_cell(row, rigs, DIM if dim else (medal.colour(rigs) or ACCENT), bg, font)
+    if full:
+        bearing, away = _from_centre(maps, body, record)
+        _cell(row, f"{bearing:>{BEARING_W}} {away:>{FROM_W}}", DIM if dim else FG_SOFT, bg, font)
+        # Own label: refresh_mined() sets it in place.
+        mined = yields.short(record)
+        _mined[_key(record)] = _cell(row, f"{mined or '-':>{MINED_W}} ", GOOD if mined else DIM,
+                                     bg, font)
     left_text = _left_cell(record)
-    left_label = tk.Label(row, text=left_text, bg=bg,
-                          fg=ALERT if dead else (WARN if left_text.strip() != "-" else DIM), anchor="e",
-                          font=("Consolas", 9))
-    left_label.pack(side="left")
+    colour = ALERT if dead else WARN if left_text.strip() != "-" else DIM
+    left_label = _cell(row, left_text, colour, bg, font)
     if dead:
         _spent_labels.append((_key(record), left_label, "depleted"))
 
     widgets.clickable(row, lambda: _pick_record(record), skip_buttons=True)
+
+
+def _rigs_cell(row, rigs, colour, bg, font):
+    """RIGS_W characters wide: the count, then a bar per rig."""
+    face = tkfont.Font(root=row, font=font)
+    box = tk.Frame(row, bg=bg, width=face.measure("0") * RIGS_W,
+                   height=max(medal.SIZE, face.metrics("linespace") + 2))      # 2: Label's own rim
+    box.pack(side="left")
+    box.pack_propagate(False)
+    tk.Label(box, text=str(rigs) if rigs is not None else "-", bg=bg, fg=colour, font=font,
+             bd=0, padx=0).pack(side="left")
+    tk.Label(box, image=_drawn(row, medal.pips, rigs, colour), bg=bg,
+             bd=0).pack(side="left", padx=(3, 0))
+
+
+def _drawn(parent, draw, *args):
+    """draw(*args), an RGBA picture, as a PhotoImage built once: Tk drops an unreferenced image."""
+    key = (draw.__name__, *args)
+    if key not in _pictures:
+        out = io.BytesIO()
+        draw(*args).save(out, format="PNG")
+        _pictures[key] = tk.PhotoImage(master=parent, data=out.getvalue())
+    return _pictures[key]
+
+
+def _guide_button(row, record, bg):
+    """The guide arrow of the game, small: GOOD while it points to this bookmark. No coordinates:
+    greyed."""
+    running = overlay.guiding(record)
+    has_fix = record.get("latitude") is not None and record.get("longitude") is not None
+    button = _icon_button(row, bg, lambda: _toggle_guide(record),
+                          lambda: "Stop the arrow" if running else "Guide me there", "Go")
+    colour = GOOD if running else ACCENT if has_fix else DIM
+    button.config(image=_drawn(row, arrow.icon, 45, colour, 18),
+                  state="normal" if has_fix else "disabled")
+    return button
 
 
 def _left_cell(record):
@@ -1210,13 +1329,6 @@ def _spent(record, word):
     """`word`, with the tons the depleted cycle gave: 'depleted (612 t)'."""
     tons = yields.depleted_tons(record)
     return f"{word} ({tons:,} t)" if tons else word
-
-
-def _columns(material, rigs, bearing, away, mined, left):
-    """A bookmark table line at MATERIAL_W .. LEFT_W; the header and the rows both use it."""
-    return (f"{material[:MATERIAL_W]:<{MATERIAL_W}} {rigs:>{RIGS_W}} "
-            f"{bearing:>{BEARING_W}} {away:>{FROM_W}} "
-            f"{mined:>{MINED_W}} {left:>{LEFT_W}}")
 
 
 def _from_centre(maps, body, record):
@@ -1318,21 +1430,76 @@ def _empty(parent, register, focus):
 # ------------------------------------------------------------------- the card
 
 
-def _card(parent, register, sheet, body, picked, maps):
-    """The location map (bookmarks view), then the card of `picked`: bookmark, map row or empty."""
+def _card(parent, sheet, body, picked, maps):
+    """The card of `picked`: a map row, empty, or a bookmark: its readout and buttons, the
+    location map, the details. In that order: a low window cuts the details, not the buttons."""
     if picked is not None and body is not None and _state["view"] == "bookmarks":
+        _readout(_card_box(parent), body, picked)
         _location_map(parent, sheet, body, picked, maps)
+        _bookmark_card(_card_box(parent), sheet, body, picked)
+        return
+    box = _card_box(parent)
+    if picked is None or body is None:
+        _empty_card(box, body)
+        return
+    _map_card(box, body, picked)
+
+
+def _card_box(parent):
+    """A PANEL box with a RULE border, as wide as the card pane."""
     box = tk.Frame(parent, bg=PANEL, highlightthickness=1,
                    highlightbackground=RULE, highlightcolor=RULE)
     box.pack(fill="x", padx=(0, 14), pady=(14, 0))
 
-    if picked is None or body is None:
-        _empty_card(box, body)
-        return
-    if _state["view"] == "mapped":
-        _map_card(box, body, picked)
-        return
-    _bookmark_card(box, register, sheet, body, picked, maps)
+    return box
+
+
+def _readout(box, body, record):
+    """Material and location, then way, tons left and rigs in large figures, then the buttons."""
+    dead = cards.depleted(record)
+    rigs = record.get("rigs")
+    head = tk.Frame(box, bg=PANEL)
+    head.pack(fill="x", padx=13, pady=(10, 0))
+    tk.Label(head, text=_loc(record.get("location_index")), bg=PANEL, fg=FG,
+             font=("Segoe UI", 12, "bold")).pack(side="right")
+    tk.Label(head, text=_short(record.get("commodity")), bg=PANEL, fg=ACCENT, anchor="w",
+             font=("Segoe UI", 14, "bold")).pack(side="left")
+
+    reading = guide.fix(spotmark.read_status(), record)
+    metres, bearing = reading.get("distance_m"), reading.get("bearing_deg")
+    left = _left_cell(record).strip().lstrip("≈ ")
+    row = tk.Frame(box, bg=PANEL)
+    row.pack(fill="x", padx=13, pady=(6, 0))
+    way = _gauge(row, "AWAY", guide.metres(metres) if metres is not None else "-", FG)
+    if metres is not None and bearing is not None:
+        tk.Label(way, text=f" {guide.compass(bearing)}",
+                 image=_drawn(row, arrow.icon, arrow.bucket(bearing) * arrow.STEP, ACCENT, 18),
+                 compound="left", bg=PANEL, fg=ACCENT, font=("Consolas", 10), bd=0).pack(anchor="w")
+    else:
+        # Wrapped: "supercruise or docked" in one line pushes Rigs off the card.
+        tk.Label(way, text=_away_text(record), bg=PANEL, fg=DIM, font=("Segoe UI", 9),
+                 bd=0, justify="left", wraplength=uiscale.px(90)).pack(anchor="w")
+    known = left != "-"
+    tons = _gauge(row, "LEFT", "0 t" if dead else left, ALERT if dead else WARN if known else DIM)
+    tk.Label(tons, text="depleted" if dead else "estimate" if known else "set rigs in Edit",
+             bg=PANEL, fg=ALERT if dead else DIM, font=("Segoe UI", 9), bd=0).pack(anchor="w")
+    colour = DIM if dead else medal.colour(rigs) or ACCENT
+    count = _gauge(row, "RIGS", str(rigs) if rigs is not None else "-", colour)
+    tk.Label(count, image=_drawn(row, medal.pips, rigs, colour), bg=PANEL,
+             bd=0).pack(anchor="w", pady=(3, 0))
+
+    _card_buttons(box, record, dead)
+
+
+def _gauge(row, name, value, colour):
+    """A small name over a large figure; returns the frame for the line under it."""
+    gap = uiscale.px(12) if row.winfo_children() else 0
+    box = tk.Frame(row, bg=PANEL)
+    box.pack(side="left", padx=(gap, 0), anchor="n")
+    tk.Label(box, text=name, bg=PANEL, fg=DIM, font=("Segoe UI", 8), bd=0).pack(anchor="w")
+    tk.Label(box, text=value, bg=PANEL, fg=colour, font=("Consolas", 13, "bold"), bd=0,
+             padx=0).pack(anchor="w")
+    return box
 
 
 def _empty_card(box, body):
@@ -1353,36 +1520,9 @@ def _empty_card(box, body):
     label.bind("<Configure>", widgets.wrap_to_width, add="+")
 
 
-def _bookmark_card(box, register, sheet, body, record, maps):
-    """The card of `record`: coordinates, deposit, tons, ground rates, dates, buttons."""
-    index = record.get("location_index")
+def _bookmark_card(box, sheet, body, record):
+    """The details of `record`: deposit, tons, ground rates, coordinates, dates."""
     dead = cards.depleted(record)
-    rigs = record.get("rigs")
-    # Packed first, at the bottom: a card taller than the pane clips the text above, not the buttons.
-    _card_buttons(box, record, dead)
-
-    head = tk.Frame(box, bg=PANEL)
-    head.pack(fill="x", padx=13, pady=(13, 0))
-    tk.Label(head, text=_loc(index) + "  ·  ", bg=PANEL, fg=FG, anchor="w",
-             font=("Segoe UI", 13, "bold")).pack(side="left")
-    tk.Label(head, text=_short(record.get("commodity")), bg=PANEL, fg=ACCENT, anchor="w",
-             font=("Segoe UI", 13, "bold")).pack(side="left")
-
-    tk.Label(box, text=f"{register.system or ''} {body['short']}  ·  "
-                       + (f"{rigs} rigs" if rigs is not None else "rigs unknown"),
-             bg=PANEL, fg=DIM, anchor="w", justify="left",
-             font=("Segoe UI", 8)).pack(fill="x", padx=13, pady=(3, 0))
-    tk.Frame(box, bg=RULE, height=1).pack(fill="x", padx=13, pady=(10, 0))
-
-    _field(box, "COORDINATES")
-    tk.Label(box, text=_coords(record) or "none recorded", bg=PANEL, fg=GOOD, anchor="w",
-             font=("Consolas", 11)).pack(fill="x", padx=13)
-    heading = record.get("heading")
-    tk.Label(box, text="  ·  ".join(part for part in (
-                 f"heading {heading}°" if heading is not None else "",
-                 _away_text(record)) if part),
-             bg=PANEL, fg=DIM, anchor="w", font=("Consolas", 8)).pack(fill="x", padx=13)
-
     _field(box, "DEPOSIT")
     amount, density = record.get("amount"), record.get("density")
     read = "  ·  ".join(part for part in (f"{amount} amount" if amount else "",
@@ -1400,13 +1540,11 @@ def _bookmark_card(box, register, sheet, body, record, maps):
         line.pack(fill="x", padx=13)
         if text != whole:
             widgets.tooltip(line, whole)
-    left = deposit.describe(rigs, amount, density)
-    left_label = tk.Label(box, text=_spent(record, "worked out") if dead
-                          else (left or "tons left unknown"),
-                          bg=PANEL, fg=ALERT if dead else WARN, anchor="w",
-                          font=("Consolas", 9))
-    left_label.pack(fill="x", padx=13, pady=(2, 0))
     if dead:
+        left_label = tk.Label(box, text=_spent(record, "worked out"), bg=PANEL, fg=ALERT,
+                              anchor="w",
+                              font=("Consolas", 9))
+        left_label.pack(fill="x", padx=13, pady=(2, 0))
         _spent_labels.append((_key(record), left_label, "worked out"))
     # Counted from MiningRefined within yields.ATTRIBUTE_M.
     collected = yields.describe(record)
@@ -1419,6 +1557,10 @@ def _bookmark_card(box, register, sheet, body, record, maps):
     for line in _ground_lines(sheet, body, record.get("commodity")):
         tk.Label(box, text=line, bg=PANEL, fg=DIM, anchor="w",
                  font=("Consolas", 8)).pack(fill="x", padx=13, pady=(2, 0))
+
+    _field(box, "COORDINATES")
+    tk.Label(box, text=_coords(record) or "none recorded", bg=PANEL, fg=GOOD, anchor="w",
+             font=("Consolas", 10)).pack(fill="x", padx=13)
 
     _field(box, "MARKED")
     # To the minute, and the depleted date without its time: the two full
@@ -1441,7 +1583,7 @@ def _bookmark_card(box, register, sheet, body, record, maps):
             if text != whole:
                 widgets.tooltip(line, whole)
     if record.get("deleted_on_server"):
-        tk.Label(box, text="deleted on the team server - remove it:\nSettings > RhinoSpotter > Remove bookmarks\ndeleted on server",
+        tk.Label(box, text="deleted on the team server - remove it:\nSettings > RhinoSpotter > Team >\nRemove those deleted on the server",
                  bg=PANEL, fg=WARN, anchor="w", justify="left", font=("Consolas", 8)).pack(fill="x", padx=13)
     # yields.regrow() takes the mark off at yields.days_to_lift() 0, on start and each jump.
     days = yields.days_since_depleted(record)
@@ -1471,35 +1613,34 @@ def _clamped(text, font, width):
 
 
 def _card_buttons(box, record, dead):
-    """Guide me there, then a 2 x 2 grid; Delete last, ALERT under the pointer."""
+    """Guide me there, then two rows; Delete at the far end in ALERT."""
     buttons = tk.Frame(box, bg=PANEL)
-    buttons.pack(side="bottom", fill="x", padx=13, pady=(12, 13))
+    buttons.pack(fill="x", padx=13, pady=(10, 12))
 
     running = overlay.guiding(record)
     # No coordinates (bookmarks older than the sidecar): no Guide, Share or Copy.
     has_fix = record.get("latitude") is not None and record.get("longitude") is not None
-    arrow = widgets.button(buttons, "Stop the arrow" if running else "Guide me there",
-                           (lambda: _toggle_guide(record)) if has_fix else None)
-    arrow.config(fg=GOOD if running else ACCENT, font=("Segoe UI", 9))
-    arrow.pack(fill="x")
+    rim = GOOD if running else ACCENT if has_fix else widgets.EDGE
+    go = widgets.button(buttons, "Stop the arrow" if running else "Guide me there",
+                        (lambda: _toggle_guide(record)) if has_fix else None)
+    go.config(look="picked" if running else "main" if has_fix else "plain", rim=rim, fg="#ffffff",
+              font=("Segoe UI", 11, "bold"), pady=uiscale.px(8),
+              icon=arrow.icon(45, rim if has_fix else DIM, 18))
+    go.pack(fill="x")
 
-    # 2 x 2 grid, uniform columns: pack with expand sized each button by its text.
-    grid = tk.Frame(buttons, bg=PANEL)
-    grid.pack(fill="x", pady=(6, 0))
-    grid.columnconfigure((0, 1), weight=1, uniform="card")
-    depleted = widgets.button(grid, "Set active" if dead else "Mark depleted",
-                              lambda: _toggle_depleted(record))
-    depleted.config(fg=WARN)
-    for index, button in enumerate((
-            widgets.button(grid, "Share bookmark",
-                           (lambda: _share_bookmark(record)) if share.shareable(record) else None),
-            depleted,
-            widgets.button(grid, "Copy coords", (lambda: _copy_coords(record)) if has_fix else None),
-            widgets.button(grid, "Delete", lambda: _delete_bookmark(record), active=ALERT))):
-        row, column = divmod(index, 2)
-        # 3 px either side of the gap: padding on one column only made it 6 px narrower.
-        button.grid(row=row, column=column, sticky="ew",
-                    padx=(3, 0) if column else (0, 3), pady=(6 if row else 0, 0))
+    sharing = (lambda: _share_bookmark(record)) if share.shareable(record) else None
+    copying = (lambda: _copy_coords(record)) if has_fix else None
+    marking = "Set active" if dead else "Mark depleted"
+    for line in ((("Edit", lambda: _edit_bookmark(record), FG),
+                  (marking, lambda: _toggle_depleted(record), WARN),
+                  ("Delete", lambda: _delete_bookmark(record), ALERT)),
+                 (("Share bookmark", sharing, FG), ("Copy coords", copying, FG))):
+        row = tk.Frame(buttons, bg=PANEL)
+        row.pack(fill="x", pady=(BUTTON_GAP, 0))
+        for index, (text, command, fg) in enumerate(line):
+            button = widgets.button(row, text, command, active=fg)
+            button.config(fg=fg, padx=uiscale.px(6))
+            button.pack(side="left", fill="x", expand=True, padx=(BUTTON_GAP if index else 0, 0))
 
 
 def _map_card(box, body, row):
@@ -1550,7 +1691,7 @@ def _location_map(parent, sheet, body, record, maps):
         return
     if not name:
         return
-    px = _grown(MAP_PX)
+    px = min(_grown(MAP_PX), int(_window_size()[1] * MAP_SHARE))
     data = dict(maps)[name]
     key = (body["name"], name, _marks_key(body), coverage.golden_m, px)
     if _map_picture is None or _map_picture[0] != key:
@@ -1600,7 +1741,8 @@ def _draw_location_map(parent, sheet, body, name, data, px=MAP_PX):
         if cover is None:
             return None
         marks, golden = _map_marks(cover, body["marks"], sheet)
-        image = coverage.picture(cover.mask, marks, (), (), cover.border_m, golden)
+        image = coverage.picture(cover.mask, marks, (), (), cover.border_m, golden,
+                                 body.get("ground"), body["name"])
         out = io.BytesIO()
         image.resize((px, px), Image.LANCZOS).save(out, format="PNG")
         return tk.PhotoImage(master=parent, data=out.getvalue())
@@ -1707,21 +1849,27 @@ def _pick_record(record):
     _light(_rows[key], True)
     for child in card.winfo_children():
         child.destroy()
-    _card(card, _panes["register"], _panes["sheet"], _panes["body"], record, _panes["maps"])
+    _card(card, _panes["sheet"], _panes["body"], record, _panes["maps"])
     _panes["picked"] = _card_key(record)
 
 
 def _light(row, lit):
     """A list row's background and left strip as _bookmark_row draws them."""
-    bg = PANEL if lit else BG
+    bg = widgets.LIT if lit else BG
     row.config(bg=bg)
     for child in row.winfo_children():
         if isinstance(child, tk.Frame) and int(child.cget("width")) == 4:
             child.config(bg=ACCENT if lit else bg)
+        elif isinstance(child, tk.Frame):           # _rigs_cell
+            for part in (child, *child.winfo_children()):
+                part.config(bg=bg)
         elif isinstance(child, tk.Label):
             child.config(bg=bg)
         elif hasattr(child, "icon"):
             _icon_show(child, *child.icon, bg)
+        else:                                       # _guide_button
+            child.config(bg=bg, activebackground=bg)
+            widgets.edge(child, bg)
 
 
 def _pick_map(key):
@@ -1762,7 +1910,7 @@ def _toggle_depleted(record):
         messagebox.showwarning(
             "Depleted", "The bookmark could not be written - see the EDMC log.",
             parent=_window)
-        _state["status"] = "The bookmark could not be written - see the EDMC log."
+        _state["status"] = f"{FAILED}The bookmark could not be written - see the EDMC log."
     _draw()
 
 
@@ -1774,7 +1922,7 @@ def _toggle_guide(record):
     elif overlay.start(_window, record, on_stop=refresh) is None:
         # No arrow to be had here - it said why in the log.
         logger.info("scan: no overlay, the card is unchanged")
-        _state["status"] = "No arrow: the game is not on this body."
+        _state["status"] = f"{FAILED}No arrow: the game is not on this body."
     else:
         _state["status"] = (f"Arrow on {_loc(record.get('location_index'))} - top "
                             "middle of the game window, borderless or windowed.")
@@ -1788,8 +1936,7 @@ def _stop_guide():
     _draw()
 
 
-# Edit dialog: unset Amount/Density label, value column minsize px, body name wraplength px.
-NOT_SET = "-"
+# Edit window: value column minsize px, body name wraplength px.
 EDIT_FIELD_PX = uiscale.px(170)
 EDIT_WIDTH_PX = uiscale.px(300)
 
@@ -1805,7 +1952,9 @@ def _pickable(record):
 
 
 def _edit_bookmark(record):
-    """Modal Edit dialog: material, rigs, amount, density, location; coordinates, heading, marked_at stay."""
+    """Modal Edit window: the panel's fields in its order; coordinates, heading, marked_at stay.
+    Enter saves, except in the note, where it starts a new line; Esc closes."""
+    from rs_ui import main          # imports this module
     if _window is None:
         return
     box = tk.Toplevel(_window, bg=BG)
@@ -1825,62 +1974,78 @@ def _edit_bookmark(record):
 
     material = tk.StringVar(value=record.get("commodity") or "")
     rigs = tk.StringVar(value="" if record.get("rigs") is None else str(record["rigs"]))
-    amount = tk.StringVar(value=record.get("amount") or NOT_SET)
-    density = tk.StringVar(value=record.get("density") or NOT_SET)
+    amount = tk.StringVar(value=record.get("amount") or "")
+    density = tk.StringVar(value=record.get("density") or "")
+    terrain = tk.StringVar(value=_terrain_of(record) or "")
     location = tk.StringVar(value="" if record.get("location_index") is None
                             else str(record["location_index"]))
 
     def field(row, text, widget):
         tk.Label(box, text=text, bg=BG, fg=FG_SOFT, anchor="w",
                  font=("Segoe UI", 9)).grid(row=row, column=0, sticky="w", padx=(14, 8), pady=3)
-        widgets.style_field(widget)
-        widget.grid(row=row, column=1, sticky="we", padx=(0, 14), pady=3)
+        picks = isinstance(widget, tk.Frame)
+        widgets.restyle(widget)
+        widget.grid(row=row, column=1, sticky="w" if picks else "we", padx=(0, 14), pady=3)
 
     picker = tk.OptionMenu(box, material, *_pickable(record))
     widgets.letter_jump(picker)
-    field(2, "Material", picker)
-    field(3, "Rigs", widgets.whole_number(tk.Spinbox(box, from_=0, to=deposit.MAX_RIGS, textvariable=rigs),
-                                          deposit.MAX_RIGS))
-    field(4, "Amount", tk.OptionMenu(box, amount, NOT_SET, *deposit.AMOUNTS))
-    field(5, "Density", tk.OptionMenu(box, density, NOT_SET, *deposit.DENSITIES))
-    field(6, "Location", widgets.whole_number(tk.Spinbox(box, from_=spotmark.NO_LOCATION,
+    field(2, "Location", widgets.whole_number(tk.Spinbox(box, from_=spotmark.NO_LOCATION,
                                                          to=spotmark.MAX_LOCATION, textvariable=location),
                                               spotmark.MAX_LOCATION))
+    field(3, "Material", picker)
+    field(4, "Rigs", main.rig_beam(box, rigs))
+    field(5, "Amount", main.amount_chips(box, amount))
+    field(6, "Density", main.density_chips(box, density))
+    field(7, "Terrain", main.terrain_chips(box, terrain))
+    note = _note_box(box, record, 3)
+    field(8, "Note", note)
     # tk.Spinbox writes from_ into an empty variable: a bookmark with no
     # location would save as loc 0.
     location.set("" if record.get("location_index") is None else str(record["location_index"]))
 
     buttons = tk.Frame(box, bg=BG)
-    buttons.grid(row=7, column=0, columnspan=2, sticky="e", padx=14, pady=(10, 14))
+    buttons.grid(row=9, column=0, columnspan=2, sticky="we", padx=14, pady=(10, 14))
+
+    def save(event=None):
+        if event is None or event.widget is not note:
+            _save_edit(box, record, material.get(), rigs.get(), amount.get(), density.get(),
+                       location.get(), terrain.get(), _noted(note))
+
     widgets.button(buttons, "Cancel", box.destroy).pack(side="right")
-    widgets.button(buttons, "Save",
-            lambda: _save_edit(box, record, material.get(), rigs.get(),
-                               amount.get(), density.get(), location.get())
-            ).pack(side="right", padx=(0, 6))
+    saving = widgets.button(buttons, "Save", save)
+    widgets.main_button(saving)
+    saving.pack(side="left", fill="x", expand=True, padx=(0, BUTTON_GAP))
+    box.bind("<Return>", save)
+    box.bind("<Escape>", lambda event: box.destroy())
 
     widgets.centre_over(box, _window)
     box.grab_set()
     box.wait_window()
 
 
-def _save_edit(box, record, material, rigs, amount, density, location):
-    """Write the dialog back, then _draw. An unparsable Rigs or Location keeps the old value."""
+def _save_edit(box, record, material, rigs, amount, density, location, terrain, note):
+    """Write what was changed in the dialog, then _draw: a field left alone keeps what came to the
+    row meanwhile. An unparsable Rigs or Location keeps the old value."""
     fields = {
         "commodity": material or record.get("commodity"),
         "rigs": _int_or(rigs, record.get("rigs")),
-        "amount": None if amount == NOT_SET else amount,
-        "density": None if density == NOT_SET else density,
+        "amount": amount or None,
+        "density": density or None,
+        "terrain": terrain or None,
+        "note": note,
         "location_index": _int_or(location, record.get("location_index")),
     }
+    fields = {name: value for name, value in fields.items() if value != record.get(name)}
     try:
-        spotcard.save(cards.edited(record, fields), id=record["id"])
+        saved = cards.edited(record, fields)
+        spotcard.save(saved, id=record["id"])
     except Exception as err:        # any raise: the dialog says Not saved, the row is unchanged
         logger.exception("scan: could not save the edit")
         messagebox.showwarning("Edit bookmark", f"Not saved: {err}", parent=box)
         return
     box.destroy()
-    _state["selected"] = _key(dict(record, **fields))
-    _state["status"] = f"{_loc(fields['location_index'])}, {fields['commodity']}, edited."
+    _state["selected"] = _key(saved)
+    _state["status"] = f"{_loc(saved.get('location_index'))}, {saved['commodity']}, edited."
     _draw()
 
 
@@ -1909,7 +2074,7 @@ def _delete_bookmark(record):
     if overlay.guiding(record):
         overlay.stop()
     if record.get("team") and isinstance(record.get("server_id"), int):
-        team.hide(record["server_id"])          # not downloaded again; Settings: Reload team bookmarks
+        team.hide(record["server_id"])          # not downloaded again; Settings: Load team bookmarks again
     if not cards.delete(record):
         messagebox.showwarning(
             "Delete bookmark",
@@ -2111,18 +2276,18 @@ def _spot_mark(body, index):
                       cards.UNMARKED)
 
 
-def _spot_button(row, body, index, mark, lit, tall):
+def _spot_button(row, body, index, mark, lit):
     """Thumb up (GOOD_SPOT) / down (BAD_SPOT): GOLD / ALERT when lit, FG unlit; the lit one unmarks.
 
-    `tall`: px inside the border; an image button is image + border high, Tk ignores pady.
     Unnumbered (index None): disabled, no key to keep the mark under.
     """
     colour, word, effect = {cards.GOOD_SPOT: (GOLD, "good", "listed first"),
                             cards.BAD_SPOT: (ALERT, "bad", "listed last")}[mark]
     button = widgets.button(row, "", (lambda: _set_spot_mark(body, index, mark))
                             if index is not None else None, active=colour)
-    button.config(image=_thumb(row, colour if lit else FG, mark == cards.BAD_SPOT), padx=4,
-                  height=tall)
+    button.config(icon=thumb.clear(colour if lit else FG, mark == cards.BAD_SPOT),
+                  padx=uiscale.px(7), look="picked" if lit else "plain",
+                  rim=colour if lit else widgets.EDGE)
     widgets.tooltip(button, "Set a loc number in Edit to mark it" if index is None
                     else f"Unmark {word}" if lit else f"Mark {word}: {effect}")
     return button
@@ -2145,16 +2310,6 @@ def _medal(parent, rigs, background):
     return _medals[key]
 
 
-def _thumb(parent, colour, down):
-    """thumb.image() as a PhotoImage, built once per (colour, down): Tk drops an unreferenced image."""
-    key = (colour, down)
-    if key not in _thumbs:
-        out = io.BytesIO()
-        thumb.image(colour, down).save(out, format="PNG")
-        _thumbs[key] = tk.PhotoImage(master=parent, data=out.getvalue())
-    return _thumbs[key]
-
-
 def _icon(parent, name, colour, background):
     """icons.image() as a PhotoImage, 16 px at UI scale 100 %, built once per (name, colour, background, px).
     None when icons/<name>.png is missing or unreadable: logged, the row keeps a text button."""
@@ -2174,8 +2329,10 @@ def _icon(parent, name, colour, background):
 def _icon_button(row, bg, command, tip, fallback):
     """Borderless button for an icon, drawn by _icon_show(); a tk.Button, so widgets.clickable skips it.
     `tip()` gives the tooltip text at hover; `fallback` text when the icon does not load."""
-    button = tk.Button(row, command=command, bg=bg, activebackground=bg,
-                       relief="flat", borderwidth=0, highlightthickness=0, cursor="hand2")
+    button = tk.Button(row, command=command, bg=bg, activebackground=bg, relief="flat",
+                       borderwidth=0, cursor="hand2")
+    button.bind("<Return>", lambda _: (button.invoke(), "break")[1])
+    widgets.edge(button, bg)
     button.fallback = fallback
     widgets.tooltip(button, tip)
     return button
@@ -2187,6 +2344,7 @@ def _icon_show(button, name, colour, bg):
     image = _icon(button, name, colour, bg)
     look = {"image": image} if image else {"image": "", "text": button.fallback, "fg": FG, "font": ("Segoe UI", 8)}
     button.config(bg=bg, activebackground=bg, **look)
+    widgets.edge(button, bg)
 
 
 def _terrain_of(record):
@@ -2256,7 +2414,7 @@ def _save_fields(record, fields, done, button, show):
         spotcard.save(saved, id=record["id"])
     except Exception as err:        # any raise: the status line says Not saved, the row is unchanged
         logger.exception("scan: could not save the bookmark")
-        _say(f"Not saved: {err}")
+        _say(f"{FAILED}Not saved: {err}")
         return
     record.update(saved)        # with what changed on the row since `record` was read
     status = f"{_loc(record.get('location_index'))}, {done}."
@@ -2268,6 +2426,23 @@ def _save_fields(record, fields, done, button, show):
     show(button, record, button.cget("bg"))
     _pick_record(record)
     _say(status)
+
+
+def _note_box(parent, record, lines):
+    """The text box for the note of `record`, `lines` high. Tab leaves it."""
+    text = tk.Text(parent, width=44, height=lines, wrap="word", bg=PANEL, fg=FG,
+                   insertbackground=FG, relief="flat", highlightthickness=1,
+                   highlightbackground=widgets.EDGE, highlightcolor=ACCENT, font=("Segoe UI", 9),
+                   padx=6, pady=4)
+    text.insert("1.0", record.get("note") or "")
+    text.bind("<Tab>", lambda _: (text.tk_focusNext().focus_set(), "break")[1])
+
+    return text
+
+
+def _noted(text):
+    """What a _note_box() holds, at most cards.NOTE_MAX characters; None when empty."""
+    return text.get("1.0", "end").strip()[:cards.NOTE_MAX] or None
 
 
 def _edit_note(record, button):
@@ -2282,23 +2457,22 @@ def _edit_note(record, button):
     tk.Label(box, text=f"{_loc(record.get('location_index'))} on {record.get('planet_name') or 'no body'}"
                        f"  ·  {record.get('commodity') or ''}",
              bg=BG, fg=FG, anchor="w", font=("Segoe UI", 11, "bold")).pack(fill="x", padx=14, pady=(14, 6))
-    text = tk.Text(box, width=44, height=6, wrap="word", bg=PANEL, fg=FG, insertbackground=FG,
-                   relief="flat", highlightthickness=1, highlightbackground=RULE, highlightcolor=ACCENT,
-                   font=("Segoe UI", 9), padx=6, pady=4)
-    text.insert("1.0", record.get("note") or "")
+    text = _note_box(box, record, 6)
     text.pack(fill="both", padx=14)
     tk.Label(box, text=f"Up to {cards.NOTE_MAX} characters. Empty and Save removes the note.",
              bg=BG, fg=DIM, anchor="w", font=("Segoe UI", 8)).pack(fill="x", padx=14, pady=(4, 0))
 
     def save():
-        note = text.get("1.0", "end").strip()[:cards.NOTE_MAX] or None
+        note = _noted(text)
         box.destroy()
         _save_fields(record, {"note": note}, "note saved" if note else "note removed", button, _note_show)
 
     buttons = tk.Frame(box, bg=BG)
     buttons.pack(fill="x", padx=14, pady=(10, 14))
     widgets.button(buttons, "Cancel", box.destroy).pack(side="right")
-    widgets.button(buttons, "Save", save).pack(side="right", padx=(0, 6))
+    saving = widgets.button(buttons, "Save", save)
+    widgets.main_button(saving, 4)
+    saving.pack(side="right", padx=(0, BUTTON_GAP))
     box.bind("<Escape>", lambda event: box.destroy())
     widgets.centre_over(box, _window)
     text.focus_set()
@@ -2316,7 +2490,7 @@ def _set_spot_mark(body, index, mark):
                                                 cards.BAD_SPOT: "marked bad.",
                                                 cards.UNMARKED: "unmarked."}[mark]
     else:
-        _state["status"] = "The mark could not be written - see the EDMC log."
+        _state["status"] = f"{FAILED}The mark could not be written - see the EDMC log."
     _draw()
 
 

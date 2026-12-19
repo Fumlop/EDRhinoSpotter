@@ -247,8 +247,10 @@ def on_tk(function):
 
 
 def panel_line():
-    """(hint label text, hint label gridded) as main._show_line left them."""
-    return main._hint_label.cget("text"), bool(main._hint_label.grid_info())
+    """(hint label text without its sign, hint label gridded) as main._show_line left them."""
+    text = str(main._hint_label.cget("text")).removeprefix(main.SIGNS["next"][0])
+
+    return text, bool(main._hint_label.grid_info())
 
 
 def hold(combo):
@@ -485,7 +487,7 @@ def body():
         text = take_popup()
         check("13 start: popup names Zoom (Ctrl+Alt+M), another program, where to change it",
               text and "Zoom (Ctrl+Alt+M) is taken by another program" in text
-              and "File > Settings > RhinoSpotter > Hotkeys" in text, repr(text))
+              and "File > Settings > RhinoSpotter > Keys" in text, repr(text))
         check("13 panel line says the key and what to do",
               panel_line() == ("Zoom key Ctrl+Alt+M taken - change it in Settings", True), str(panel_line()))
         check("13 warned list holds Ctrl+Alt+M",

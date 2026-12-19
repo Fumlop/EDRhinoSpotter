@@ -56,23 +56,23 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 ## The panel
 
 <p align="center">
-  <img src="docs/plugin.png?v=8.2.3" alt="The RhinoSpotter panel in EDMC">
+  <img src="docs/plugin.png?v=8.5.0" alt="The RhinoSpotter panel in EDMC">
 </p>
 
 1. Land, put the rigs down.
 2. Set **Material** and **Rigs**. **Location** fills itself on landing; type over it if it is wrong.
-   **Amount** and **Density** from the HUD are optional.
+   Rigs is a beam of six bars: click the number, or drag along it. **Amount** and **Density** from the HUD are optional.
 3. Press **Bookmark** before you drive off: the position is taken when you press it.
 
 The same material within 120 m updates the bookmark that is already there instead of adding a new one.
 With a team server: where a team bookmark and your own are the same deposit, only the team's is shown and counted. Yours is kept and comes back when the team's goes.
 
-**Terrain**: click flat ground, hills or too rough to land; a second click clears it.
+**Terrain**: click Flat, Hills or Rough. A second click on any pressed button clears it, on the beam too.
 
-**Without leaving the game:** **Ctrl+Alt+X** opens the same fields over Elite. Enter saves, Esc closes.
+**Without leaving the game:** **Ctrl+Alt+X** opens the same fields over Elite. The keys 1 to 6 set the rigs, Enter saves, Esc closes.
 
 <p align="center">
-  <img src="docs/bookmark-window.png?v=8.2.3" alt="The Bookmark window over the game, Terrain set to too rough to land">
+  <img src="docs/bookmark-window.png?v=8.5.0" alt="The Bookmark window over the game, Terrain set to too rough to land">
 </p>
 
 **Hide** on the top line folds the fields and Bookmark away; RhinoData has them too. **Show** brings them back.
@@ -82,7 +82,7 @@ With a team server: where a team bookmark and your own are the same deposit, onl
 **RhinoData** button or **Ctrl+Alt+D**.
 
 <p align="center">
-  <img src="docs/bookmarks.png?v=8.2.3" width="720"
+  <img src="docs/bookmarks.png?v=8.5.0" width="720"
        alt="RhinoData: bodies of the system on the left, one body's bookmarks by location in the middle, the picked bookmark's card on the right">
 </p>
 
@@ -92,8 +92,8 @@ With a team server: where a team bookmark and your own are the same deposit, onl
 - **Terrain and note icons** at the end of each bookmark row: click the terrain icon to switch
   not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters).
   A set terrain is blue, too rough to land red, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries flat ground and hills, not too rough to land and not the note.
-- **Right:** the map around the bookmark and its buttons:
-  **Guide me there**, **Share bookmark**, **Mark depleted**, **Copy coords**, **Delete**.
+- **Right:** how far away the bookmark is, the tons left and its rigs, then **Guide me there**, **Edit**, **Mark depleted**,
+  **Delete**, **Share bookmark**, **Copy coords**, and the map around it.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
   Shown on the body, on the location line and in the Rigs column. Depleted spots get none.
 - In the SRV, the bookmark you are standing at (within 175 m) is already picked: Mark depleted is one click.
@@ -101,16 +101,16 @@ With a team server: where a team bookmark and your own are the same deposit, onl
 - **Systems with bookmarks:** type three letters to jump to another system, or click **N bookmarks** under the box for the whole list.
 
 <p align="center">
-  <img src="docs/systems.png?v=8.2.3" width="280" alt="Every system with bookmarks, the last marked one first">
+  <img src="docs/systems.png?v=8.5.0" width="280" alt="Every system with bookmarks, the last marked one first">
 </p>
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/rhinoscan-filtered.png?v=8.2.3" width="360"
+    <td align="center"><img src="docs/rhinoscan-filtered.png?v=8.5.0" width="360"
          alt="RhinoData filtered to one material"></td>
-    <td align="center"><img src="docs/mapped.png?v=8.2.3" width="360"
+    <td align="center"><img src="docs/mapped.png?v=8.5.0" width="360"
          alt="The Mapped tab of one body"></td>
-    <td align="center"><img src="docs/edit.png?v=8.2.3" width="200"
+    <td align="center"><img src="docs/edit.png?v=8.5.0" width="200"
          alt="The Edit bookmark dialog"></td>
   </tr>
   <tr>
@@ -129,7 +129,7 @@ The material numbers tell you where to look, not what a location holds: the game
 ## Guide
 
 <p align="center">
-  <img src="docs/guide.png?v=8.2.3" width="200" alt="The guide arrow with distance">
+  <img src="docs/guide.png?v=8.5.0" width="200" alt="The guide arrow with distance">
 </p>
 
 An arrow at the top middle of the game with the distance to the bookmark.
@@ -139,10 +139,10 @@ Borderless or windowed mode only.
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/minimap.png?v=8.2.3" width="230" alt="Minimap, no center"></td>
-    <td align="center"><img src="docs/minimap-center.png?v=8.2.3" width="230" alt="Minimap, center set"></td>
-    <td align="center"><img src="docs/minimap-big.png?v=8.2.3" width="300" alt="Minimap at 2x with distances"></td>
-    <td align="center"><img src="docs/minimap-ship.png?v=8.2.3" width="230" alt="Minimap in the ship, no saved map"></td>
+    <td align="center"><img src="docs/minimap.png?v=8.5.0" width="230" alt="Minimap, no center"></td>
+    <td align="center"><img src="docs/minimap-center.png?v=8.5.0" width="230" alt="Minimap, center set"></td>
+    <td align="center"><img src="docs/minimap-big.png?v=8.5.0" width="300" alt="Minimap at 2x with distances"></td>
+    <td align="center"><img src="docs/minimap-ship.png?v=8.5.0" width="230" alt="Minimap in the ship, no saved map"></td>
   </tr>
   <tr>
     <td align="center"><em>Driving</em></td>
@@ -153,7 +153,8 @@ Borderless or windowed mode only.
 </table>
 
 - Shows up in the SRV while Elite is in front. It paints 2 km (your scanner range) around where you drive; 12 km across, north up.
-- Your bookmarks are dots with a material code: green = active, red = depleted.
+- Teal is the ground you have driven. Your bookmarks are light dots with one to three letters for the material;
+  a ring round the dot is the medal (4 rigs and more), a grey empty one is depleted.
 - In the ship, under 2 km over a saved map: the map, with a dashed 2 km ring where an SRV dropped here would scan.
 - No saved map there, but a bookmark within 10 km (yours or a teammate's): an empty map with the dots, and the way to the nearest active one.
 - At 2x zoom: a solid line to the nearest bookmark of the same material, a dotted one to the next cheaper one.
@@ -178,7 +179,7 @@ Ctrl+Alt+R again). Rigs are placed 80 m apart inside it and the arrow points at
 rig 1. Put the rig there; the arrow moves on to the next one.
 
 <p align="center">
-  <img src="docs/planrigs.png?v=8.2.3" width="200" alt="The arrow to rig 2 of 5">
+  <img src="docs/planrigs.png?v=8.5.0" width="200" alt="The arrow to rig 2 of 5">
 </p>
 
 Each time you dock the SRV, a map picture is saved; **Share map** on a location line opens it.
@@ -186,24 +187,72 @@ Gold circles mark the best 3 spots where 5+ rigs (4+ if there is no 5) fit withi
 one Rhino stop for all of them.
 
 <p align="center">
-  <img src="docs/mapshare.png?v=8.2.3" width="440" alt="A saved map picture with bookmarks and legend">
+  <img src="docs/mapshare.png?v=8.5.0" width="440" alt="A saved map picture with bookmarks and legend">
 </p>
+
+## Rig radar
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/rigradar-close.png?v=8.5.0" width="260" alt="Rig radar, too close to the last rig"></td>
+    <td align="center"><img src="docs/rigradar-clear.png?v=8.5.0" width="260" alt="Rig radar, far enough from every rig"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Too close: drive on</em></td>
+    <td align="center"><em>Next rig: OK here</em></td>
+  </tr>
+</table>
+
+Rigs need 80 m between them. Place one in the Rhino (hold the rig button 2 s or longer) and the radar opens at the
+top middle of the game.
+
+- **Teal** is the ground within 80 m of a rig you placed: drive out of it. You are in the middle, north is up.
+- **Red rim:** too close, the line under it says how many metres to drive on. **Green rim:** the next rig can go down here.
+- It sits over the compass, and beside the guide arrow while that is up.
+- **Double click** the rig button to hide it. It closes by itself when you leave the Rhino or the body.
+- Which button, or no radar at all: [Settings](#settings) > Rig radar. Borderless or windowed mode only. Not on Linux.
+
+## VR
+
+You play in VR? Use **Desktop+** to see RhinoSpotter in the headset. It is a free tool by another author that shows
+desktop windows in SteamVR: [Steam](https://store.steampowered.com/app/1494460/),
+[GitHub](https://github.com/elvissteinjr/DesktopPlus).
+
+1. **RhinoData** and the EDMC panel are normal windows: add them in Desktop+ as they are.
+2. **Map, guide arrow and rig radar** are see-through overlays that Desktop+ does not find. In the RhinoSpotter settings
+   tick **Map, guide arrow and rig radar as normal windows** (8.5.0 and newer).
+3. Open the one you want: the map in the SRV, the arrow with **Guide me there**, the rig radar with the first rig.
+   Desktop+ lists a window only while it is open.
+4. In Desktop+ press **[+]** and pick the window itself, for example **RhinoSpotter minimap**, not the desktop. Only then
+   can you move, turn, resize and toggle it on its own.
+5. In Desktop+ turn on the advanced settings. In the properties of that overlay, under **Capture**, tick **Use Strict
+   Window Matching**. Without it Desktop+ may show another EDMC window there after the map or arrow was closed.
+6. To toggle it with a hotkey: give the overlay a tag, for example `map` (properties, **Advanced**), and let the action of
+   the hotkey target that tag.
+
+The overlay goes when its window closes (SRV docked, guide stopped) and is back when it opens again.
+They stay up when Elite is not in front. Other tools that show desktop windows in VR should work the same way, not tested.
 
 ## Settings
 
 <p align="center">
-  <img src="docs/settings.png?v=8.2.3" width="480" alt="The RhinoSpotter settings tab">
+  <img src="docs/settings.png?v=8.5.0" width="480" alt="The RhinoSpotter settings tab">
 </p>
 
 Everything works without touching these.
 
-- Minimap on/off, keep it up when you alt-tab, which corner, or **Free move** (drag it anywhere, any monitor).
-- **Golden circle radius:** 500-2500 m in 250 m steps, default 1250.
-- **Materials in the lists: Select...** pick which of the 38 materials the dropdowns offer.
+Pick a section in the list at the left:
+
+- **Map:** on or off, also in the ship, kept up when you alt-tab. **Position** is a corner or where you drag it
+  with **Move it...** (any monitor). **Golden circles:** 500-2500 m in 250 m steps, default 1250.
+- **Rig radar:** on or off, and which button places a rig.
+- **Keys:** modifier + key for each. **Back to the defaults** resets them all.
+- **RhinoData:** **Materials > Choose...** picks which of the 38 materials the dropdowns offer.
   At first: the 18 worth over 50,000 Cr/t, plus any you have a bookmark for.
-- **Hotkeys:** modifier + key for each.
-- **Upload bookmarks to a team server** (off): only if your team runs one; the admin gives you the
-  address and key. [docs/UPLOAD.md](docs/UPLOAD.md).
+- **Team:** **Share my bookmarks with my team's server** (off), only if your team runs one; the admin gives you
+  the address and key. [docs/UPLOAD.md](docs/UPLOAD.md).
+- **VR:** **Map, guide arrow and rig radar as normal windows** (off): for [VR](#vr) with Desktop+. Move them by the title bar.
+  Closing the map hides it until you launch or dock the SRV or press OK in Settings; it keeps painting.
 
 ## Something does not work
 

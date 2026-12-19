@@ -13,6 +13,7 @@ The percentages are measured over mining locations already read. No game feed
 reports what a location holds.
 """
 
+import itertools
 import json
 import os
 
@@ -71,7 +72,7 @@ MAGMA_SPLIT = ('rock 80%+ [metallic magma]', 'rock 80%+ [rocky magma]')
 UNSHEETED = {'bromellite': 33396}
 
 # Minimap codes pinned regardless of price rank; codes() assigns the rest around them.
-FIXED_CODES = {'helium': 'H', 'helium-3': 'H3', 'haematite': 'HT'}
+FIXED_CODES = {'helium': 'H', 'helium-3': 'H3'}
 
 # Low-value threshold in Cr/t, measured against values() (median, best across
 # grounds). Sheet.worth() drops everything below it. The default of the
@@ -150,6 +151,19 @@ def label(ground):
     return GROUND_LABEL.get(ground, ground or 'unknown')
 
 
+def _wanted(name, rank):
+    """Codes for `name`, best first, as the `rank`-th dearest with its first letter."""
+    first, letters = name[0].upper(), [char.upper() for char in name[1:] if char.isalpha()]
+    if rank == 1:
+        yield first
+    if rank == 2:
+        yield from (first + char for char in letters)
+    for one, two in itertools.combinations(letters, 2):
+        yield first + one + two
+    for number in itertools.count(2):
+        yield f"{first}{number}"
+
+
 class Sheet:
     """mining_sheet.json, parsed once at construction.
 
@@ -217,29 +231,29 @@ class Sheet:
     def codes(self):
         """{lowercased material: 1-3 letter code} for minimap dot labels.
 
-        Codes are unique. FIXED_CODES first; the rest by descending
-        values(), ties by name: first letter, else first letter plus the first free letter of the name, else
-        first letter plus a digit. Thortveitite T, Thorium TH, Titanium TI.
+        Codes are unique. FIXED_CODES first. The rest by descending values(), ties by name: of
+        those with the same first letter the dearest gets that letter, the next two letters, all
+        others three. Thortveitite T, Tritium TR, Tantalum TAN. A name without free letters gets a
+        digit.
 
         Upper case throughout: lowercase l reads as 1 at 12 px. A sheet refresh
         that re-ranks prices can reassign codes.
         """
-        price = {name: value for name, value in self.values().items()}
+        price = self.values()
         codes = {name: FIXED_CODES[name] for name in price if name in FIXED_CODES}
         taken = set(FIXED_CODES.values())
+        ranks = {}
+        for code in FIXED_CODES.values():
+            ranks[code[0]] = ranks.get(code[0], 0) + 1
+
         for name in sorted(price, key=lambda n: (-price[n], n)):
             if name in codes:
                 continue
             first = name[0].upper()
-            wanted = [first] + [first + ch.upper() for ch in name[1:] if ch.isalpha()]
-            code = next((c for c in wanted if c not in taken), None)
-            n = 2
-            while code is None:
-                if f"{first}{n}" not in taken:
-                    code = f"{first}{n}"
-                n += 1
-            taken.add(code)
-            codes[name.lower()] = code
+            ranks[first] = ranks.get(first, 0) + 1
+            codes[name] = next(code for code in _wanted(name, ranks[first]) if code not in taken)
+            taken.add(codes[name])
+
         return codes
 
     def values(self):

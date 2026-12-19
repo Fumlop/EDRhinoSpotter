@@ -3,6 +3,7 @@
 import math
 
 import pytest
+from PIL import ImageChops, ImageStat
 
 from rs_core import coverage, measure, palette
 
@@ -465,7 +466,7 @@ class TestRender:
         def red(marks):
             image = coverage.render(fresh(), 0, 0, None, side, marks=marks)
             return sum(1 for i in range(side // 2, side) for j in range(side // 2 - 20, side // 2 + 20)
-                       if image.getpixel((i, j)) == palette.rgb(palette.FG))
+                       if image.getpixel((i, j)) == coverage.MARK)
         assert red([(1500, 0, "T")]) > red([(1500, 0)]) + 10
 
     def test_the_srv_marker_keeps_its_1x_size_when_zoomed(self):
@@ -522,6 +523,50 @@ class TestRender:
         assert coverage.render(plain, 0, 0, None, 240).getpixel(corner) == bg
         assert coverage.render(textured, 0, 0, None, 240).getpixel(corner) != bg
 
+    def test_the_driven_area_is_teal_on_every_ground(self):
+        """Green and blue well over red where driven, not so on the ground outside."""
+        def teal(cover):
+            # Beside the marker, 1 km round it.
+            image = coverage.render(cover, 0, 0, None, 240).crop((92, 92, 108, 148))
+            red, green, blue = ImageStat.Stat(image).mean
+            return min(green, blue) / max(1, red)
+
+        for ground in (*coverage.TEXTURE_OF, 'rock 80%+ [none]'):
+            unknown, driven = fresh(), fresh()
+            unknown.ground = driven.ground = ground
+            driven.add(*at(0, 0))
+            assert teal(driven) > 2.5 > 1.8 > teal(unknown), ground
+
+    @pytest.mark.parametrize("ground", ["icy", "metal-rich", None])
+    @pytest.mark.parametrize("border", [False, True])
+    def test_a_patched_layer_is_the_whole_layer(self, ground, border):
+        cover = fresh()
+        cover.ground = ground
+        if border:
+            cover.recenter(LAT, LON)
+            cover.set_border(*at(0, 5200))
+        cover.layer(180)
+        for x, y in ((0, 0), (300, 250), (900, -700), (4100, 2600), (9900, 9800), (-9999, 0)):
+            cover.add(*at(x, y))
+            whole = coverage._draw_layer(cover.mask, 180, tuple(round(v) for v in cover.anchor()),
+                                         cover.border_m, ground=ground, body=cover.body)
+            assert ImageChops.difference(cover.layer(180), whole).getbbox() is None
+
+    def test_a_bookmark_is_a_soft_dot_ringed_from_four_rigs_on(self):
+        side = 440
+        per_m = side / (2 * coverage.VIEW_M)
+        wanted = {2: None, 3: None, 4: palette.BRONZE, 5: palette.SILVER, 6: palette.GOLD}
+        for rigs, colour in wanted.items():
+            image = coverage.render(fresh(), 0, 0, None, side,
+                                    marks=[(3000, 2000, "RU", False, 0, rigs)])
+            x, y = int(side / 2 + 3000 * per_m), int(side / 2 - 2000 * per_m)
+            assert image.getpixel((x, y)) == coverage.MARK
+            reach = round(coverage._mark_radius(side)) + 2
+            above = [image.getpixel((x, y - k)) for k in range(reach)]
+            ringed = colour and any(sum(abs(a - b) for a, b in zip(pixel, palette.rgb(colour))) < 60
+                                    for pixel in above[reach // 2:])
+            assert bool(ringed) == bool(colour), (rigs, above)
+
     def test_scan_range_rings_around_the_latest_droppoint(self):
         side = 240
         per_m = side / (2 * coverage.VIEW_M)
@@ -556,7 +601,8 @@ class TestRender:
         assert self.pixel(image, side / 2 + 3000 * per_m, side / 2 + 2000 * per_m) == coverage.MARK
         ring_x, ring_y = side / 2 - 3000 * per_m, side / 2 + 2000 * per_m
         r = coverage._mark_radius(side)
-        assert self.pixel(image, ring_x, ring_y) != coverage.MARK_DEPLETED
+        # Hollow.
+        assert self.pixel(image, ring_x, ring_y) not in (coverage.MARK, coverage.MARK_DEPLETED)
         # Right edge too: the code's stroke must not cover it.
         for sign in (-1, 1):
             assert coverage.MARK_DEPLETED in [self.pixel(image, ring_x + sign * d, ring_y)

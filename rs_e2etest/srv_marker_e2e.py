@@ -38,6 +38,7 @@ def at(east_m, north_m):
 
 
 SRV = palette.rgb(palette.SRV)
+LIGHT = 45                # %, coverage._marker
 FG = palette.rgb(palette.FG)
 
 # 2. distance to every other colour drawn on the map
@@ -62,7 +63,10 @@ for side, base in ((180, None), (240, None), (480, None), (480, 240)):
         c = side // 2
         centre = image.getpixel((c, c))
         tag = f"{side}px base={base} heading={heading}"
-        check(f"1/3/4/5 marker centre is SRV ({tag})", centre == SRV, f"{centre}")
+        # Its left half is lit: any mix of SRV and FG up to LIGHT counts.
+        lit = [tuple(a + (b - a) * k / 100 for a, b in zip(SRV, FG)) for k in range(LIGHT + 1)]
+        check(f"1/3/4/5 marker centre is SRV or its lit side ({tag})",
+              min(math.dist(centre, colour) for colour in lit) <= 12, f"{centre}")
         # Without marks: the bookmark codes are drawn in FG beside their dots.
         bare = coverage.render(cover, x, y, heading, side, base=base)
         size = coverage._marker_size(base or side)

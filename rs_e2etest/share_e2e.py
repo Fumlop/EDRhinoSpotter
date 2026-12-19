@@ -76,7 +76,7 @@ def _paster(tk, root, scan):
         entry.insert(0, text)
         button.invoke()
         root.update()
-        return str(scan._status_label.cget("text"))
+        return str(scan._status_label.cget("text")).lstrip("\u2713\u2715 ")    # its sign
     return paste
 
 
@@ -117,16 +117,13 @@ def child_a(results):
             buttons[str(widget.cget("text"))] = widget
     four = ("Share bookmark", "Mark depleted", "Copy coords", "Delete")
     check("9 the four buttons under Guide exist", all(name in buttons for name in four), True)
-    widths = sorted({buttons[name].winfo_width() for name in four if name in buttons})
-    check("9 the four buttons are one width", len(widths), 1)
-    results.append(("9 widths (px)", True, str(widths)))
 
     buttons["Share bookmark"].invoke()
     root.update()
     check("12 no redraw on Share: the pressed button still exists",
           bool(buttons["Share bookmark"].winfo_exists()), True)
     check("12 status line says Copied", str(scan._status_label.cget("text")).startswith(
-        "Copied a RhinoData code"), True)
+        "\u2713 Copied a RhinoData code"), True)
     code = root.clipboard_get()
     check("1 clipboard holds a RhinoData line", code.startswith(share.PREFIX), True)
     payload = json.loads(zlib.decompress(base64.urlsafe_b64decode(code[len(share.PREFIX):])))

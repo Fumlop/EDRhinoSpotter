@@ -42,7 +42,7 @@ def hide(server_id, db=None):
 
 
 def unhide_all(db=None):
-    """Empty the hide list (Settings: Reload team bookmarks)."""
+    """Empty the hide list (Settings: Load team bookmarks again)."""
     with database.connect(db) as conn:
         conn.execute("DELETE FROM meta WHERE key = ?", (HIDDEN_KEY,))
 

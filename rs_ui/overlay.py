@@ -24,9 +24,9 @@ import io
 import time
 import tkinter as tk
 
-from rs_core import arrow, guide, palette, spotmark, system
+from rs_core import arrow, cards, guide, palette, spotmark, system
 from rs_core.logging import logger
-from rs_ui import uiscale
+from rs_ui import framed, uiscale
 
 try:
     from config import config
@@ -64,6 +64,7 @@ GAME_TITLE_PREFIX = "Elite - Dangerous"
 # Off Windows: where the arrow was dragged, "x,y" screen pixels of its top left.
 # No game window to find there, and the screen centre of two monitors is the seam.
 POS_KEY = "rhinospotter_arrow_xy"
+WINDOW_KEY = "rhinospotter_arrow_window_xy"      # position as a normal window (rs_ui.framed)
 
 FG = palette.FG
 DIM = palette.MUTED
@@ -114,7 +115,7 @@ def start(parent, record, on_stop=None):
     `on_stop` is called when the overlay takes itself down, so the button that
     started it can go back to saying Guide.
     """
-    global _window, _canvas, _target, _placed, _on_stop, _since, _pointed, _here
+    global _target, _on_stop, _since, _pointed, _here
     _target = record
     _on_stop = on_stop
     _since = _here = None
@@ -130,26 +131,7 @@ def start(parent, record, on_stop=None):
     # the arrow has to outlive it - you close the list and fly.
     root = parent.master or parent
     try:
-        _window = tk.Toplevel(root)
-        _window.overrideredirect(True)
-        _window.configure(bg=KEY)
-        _window.attributes("-topmost", True)
-        try:
-            _window.attributes("-transparentcolor", KEY)
-        except tk.TclError:      # not Windows: a solid panel rather than nothing
-            logger.warning("overlay: no transparent colour here, drawing solid")
-        _canvas = tk.Canvas(_window, width=WIDTH, height=HEIGHT, bg=KEY,
-                            highlightthickness=0, borderwidth=0)
-        _canvas.pack()
-        _placed = None
-        _window.update_idletasks()
-        _click_through(_window)
-        if not win32():
-            # Left drag moves it, right click back to the screen's top middle.
-            _canvas.bind("<ButtonPress-1>", _take)
-            _canvas.bind("<B1-Motion>", _drag)
-            _canvas.bind("<ButtonRelease-1>", _drop)
-            _canvas.bind("<ButtonPress-3>", _reset)
+        _open(root)
     except tk.TclError as err:
         # Whatever the reason - no window manager that will take it, a display
         # that will not have it on top - it is not worth a traceback out of a
@@ -161,6 +143,57 @@ def start(parent, record, on_stop=None):
                 f"{record.get('planet_name')}")
     _tick()
     return _window
+
+
+def _open(root):
+    """The window and its canvas; a normal window with framed.on(). Raises tk.TclError."""
+    global _window, _canvas, _placed, _hidden
+    windowed = framed.on()
+    _window = tk.Toplevel(root)
+    if windowed:
+        _window.withdraw()
+    else:
+        _window.overrideredirect(True)
+        _window.attributes("-topmost", True)
+        try:
+            _window.attributes("-transparentcolor", KEY)
+        except tk.TclError:      # not Windows: a solid panel rather than nothing
+            logger.warning("overlay: no transparent colour here, drawing solid")
+    _window.configure(bg=KEY)
+    _canvas = tk.Canvas(_window, width=WIDTH, height=HEIGHT, bg=KEY,
+                        highlightthickness=0, borderwidth=0)
+    _canvas.pack()
+    _placed = None
+    _hidden = False
+    if windowed:
+        framed.make(_window, "RhinoSpotter arrow", WINDOW_KEY, stop)
+    _window.update_idletasks()
+    if windowed:
+        framed.show(_window)
+        return
+    _click_through(_window)
+    if not win32():
+        # Left drag moves it, right click back to the screen's top middle.
+        _canvas.bind("<ButtonPress-1>", _take)
+        _canvas.bind("<B1-Motion>", _drag)
+        _canvas.bind("<ButtonRelease-1>", _drop)
+        _canvas.bind("<ButtonPress-3>", _reset)
+
+
+def reopen():
+    """framed.on() changed in Settings: the window of a running guide built again, same target."""
+    if not guiding():
+        return
+    _cancel()
+    root = _window.master
+    _window.destroy()
+    try:
+        _open(root)
+    except tk.TclError as err:
+        logger.warning(f"overlay: no arrow here, skipping it: {err}")
+        stop()
+        return
+    _tick()
 
 
 def _cancel():
@@ -197,7 +230,7 @@ def _tick():
     global _after, _since, _pointed, _here
     if _window is None or not _window.winfo_exists():
         return
-    focused = game_focused()
+    focused = framed.on() or game_focused()
     # Not in front: nothing over the desktop or another window.
     _show(focused)
     reading = guide.fix(spotmark.read_status(), _target or {})
@@ -255,6 +288,9 @@ def _place():
     and an arrow left behind on the desktop is worse than one that follows.
     """
     global _placed
+    if framed.on():
+        framed.remember(_window, WINDOW_KEY)
+        return
     if _grab is not None:
         return                   # being dragged: the pointer places it
     rect = _game_rect()
@@ -398,7 +434,8 @@ def set_topmost(handle, x, y, width, height, force=False):
 
 
 def _game_rect():
-    """Where Elite is on screen, as (left, top, right, bottom), or None."""
+    """Where Elite's picture is on screen, as (left, top, right, bottom), or None: without the
+    title bar and frame in window mode."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -409,6 +446,12 @@ def _game_rect():
     if not hwnd:
         return None
     rect = wintypes.RECT()
+    corner = wintypes.POINT()
+    if (user32.GetClientRect(hwnd, ctypes.byref(rect)) and rect.right > 0 and rect.bottom > 0
+            and user32.ClientToScreen(hwnd, ctypes.byref(corner))):
+        return corner.x, corner.y, corner.x + rect.right, corner.y + rect.bottom
+
+    # Minimised: no client area, the window's own place instead, None would mean no game.
     if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         return None
     if rect.right <= rect.left or rect.bottom <= rect.top:
@@ -455,7 +498,12 @@ def _draw(reading):
 
     if state == "arrived":
         _ring(WIDTH / 2, 100, 34, GOOD)
-        _line(WIDTH / 2, 100, "HERE", GOOD, ("Segoe UI", 14, "bold"))
+        _line(WIDTH / 2, 84, "\u2713", GOOD, ("Segoe UI Symbol", 13, "bold"))
+        _line(WIDTH / 2, 107, "HERE", GOOD, ("Segoe UI", 14, "bold"))
+        if target.get("rigs") and not cards.depleted(target):
+            rigs = target["rigs"]
+            _line(WIDTH / 2, 178, f"put down {rigs} rig{'' if rigs == 1 else 's'}", FG,
+                  ("Segoe UI", 11, "bold"))
         _line(WIDTH / 2, 160, guide.metres(reading["distance_m"]), DIM,
               ("Consolas", 10))
         return
@@ -529,6 +577,12 @@ def _ring(cx, cy, radius, colour):
 
 
 def _line(cx, cy, text, colour, font):
-    """`font` in points, drawn as its 100 % pixel size: EDMC's UI scale does not grow it (#41)."""
-    if text:
-        _canvas.create_text(cx, cy, text=text, fill=colour, font=uiscale.fixed(font, _canvas))
+    """`font` in points, drawn as its 100 % pixel size: EDMC's UI scale does not grow it (#41).
+    A dark edge round each letter: it stands on whatever the game shows behind it."""
+    if not text:
+        return
+
+    made = uiscale.fixed(font)
+    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+        _canvas.create_text(cx + dx, cy + dy, text=text, fill=palette.BG, font=made, tags="edge")
+    _canvas.create_text(cx, cy, text=text, fill=colour, font=made)

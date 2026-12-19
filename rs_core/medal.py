@@ -10,6 +10,9 @@ from rs_core import palette
 SIZE = 16           # px, square, as thumb.SIZE
 SS = 4              # drawn at SIZE * SS and resized down: the anti-aliased edge
 MIN_RIGS = 4
+PIPS = 6            # bars of pips(), deposit.MAX_RIGS
+PIP_STEP = 6        # px from bar to bar, 2 of them the gap
+PIPS_PX = (PIPS * PIP_STEP, 12)
 
 COLOUR = {4: palette.BRONZE, 5: palette.SILVER}     # 6+: palette.GOLD
 
@@ -28,6 +31,21 @@ def colour(rigs):
     if not isinstance(rigs, int) or rigs < MIN_RIGS:
         return None
     return COLOUR.get(rigs, palette.GOLD)
+
+
+def pips(rigs, colour, edge=palette.EDGE):
+    """`rigs` of PIPS bars filled in `colour`, the rest outlined in `edge`; RGBA, PIPS_PX."""
+    width, height = PIPS_PX
+    picture = Image.new("RGBA", (width * SS, height * SS))
+    draw = ImageDraw.Draw(picture)
+    for index in range(PIPS):
+        x = index * PIP_STEP * SS
+        box = (x, SS, x + (PIP_STEP - 2) * SS - 1, (height - 1) * SS - 1)
+        filled = isinstance(rigs, int) and index < rigs
+        draw.rectangle(box, fill=palette.rgb(colour) if filled else None,
+                       outline=palette.rgb(colour if filled else edge), width=SS)
+
+    return picture.resize((width, height), Image.LANCZOS)
 
 
 def image(rigs, background=palette.BG):

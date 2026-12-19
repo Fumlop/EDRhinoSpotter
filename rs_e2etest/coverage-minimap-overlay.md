@@ -16,7 +16,7 @@ First all-pass run with these checks: `out/20260921-184952`, 56/56.
 | TestRhino::test_the_rhino_paints | 17 Rhino: painted; 17 Rhino map saved to the test db |
 | TestRhino::test_switched_off_paints_nothing | 18 switched off: map down; 18 switched off: the Rhino map untouched; 18 switched off: nothing saved |
 | TestRhino::test_another_srv_paints_nothing | 16 Scarab: nothing saved |
-| TestFreeMove::test_off_by_default | 0 Free move unticked by default |
+| TestFreeMove::test_off_by_default | 0 Position is the corner by default |
 | TestFreeMove::test_the_position_is_screen_pixels | 4 position stored under rhinospotter_minimap_xy as screen pixels; 6 free move: at the stored pixels |
 | TestFreeMove::test_a_position_on_a_second_monitor_stays_there | not covered: one monitor (2048x1152) on the test machine |
 | TestFreeMove::test_a_position_past_the_edge_is_pulled_back_onto_the_monitor | 15 5000,5000 pulled back to the monitor's bottom right |

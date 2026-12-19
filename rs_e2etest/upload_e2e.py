@@ -608,7 +608,7 @@ try:
     hidden = line.winfo_manager() == ""
     main._upload_core.enabled = True                     # what prefs_changed sets
     main._set_upload_status("12 bookmarks uploaded")
-    shown = line.winfo_manager() == "grid" and line.cget("text") == "12 bookmarks uploaded"
+    shown = line.winfo_manager() == "grid" and line.cget("text") == main.SIGNS["good"][0] + "12 bookmarks uploaded"
     main._upload_core.enabled = False
     main._set_upload_status("12 bookmarks uploaded")
     check("14 upload line hidden while off", hidden)
@@ -618,12 +618,14 @@ try:
     main._upload_text = ""
 
     # 10. Settings tab: "Send my CMDR name" ticked with nothing stored
-    sys.modules["myNotebook"] = types.SimpleNamespace(Checkbutton=tk.Checkbutton, Label=tk.Label)
+    sys.modules["myNotebook"] = types.SimpleNamespace(
+        Checkbutton=tk.Checkbutton, Label=tk.Label, Frame=tk.Frame, Button=tk.Button)
     del config.values[upload.UPLOAD_INCLUDE_CMDR_NAME_KEY]
     import importlib                                     # noqa: E402
     import rs_ui.upload as ui_upload                     # noqa: E402
     importlib.reload(ui_upload)
-    ui_upload.prefs(tk.Frame(root))
+    from rs_ui import pages                              # noqa: E402
+    ui_upload.prefs(pages.Page(tk.Frame(root), ui_upload.nb))
     shown = ui_upload._upload_include_cmdr_name.get()
     ui_upload.prefs_changed()
     stored = config.get_bool(upload.UPLOAD_INCLUDE_CMDR_NAME_KEY)

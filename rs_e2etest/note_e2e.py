@@ -251,8 +251,9 @@ def body():
         type_text(NOTE)
         click_at(dialog_button(dialog("Note"), "Save"))
         record = fresh()
-        on_tk(lambda: scan._save_edit(tk.Toplevel(root), record, record.get("commodity"), "3", scan.NOT_SET,
-                                      scan.NOT_SET, str(record.get("location_index"))))
+        on_tk(lambda: scan._save_edit(tk.Toplevel(root), record, record.get("commodity"), "3", "", "",
+                                      str(record.get("location_index")), record.get("terrain"),
+                                      record.get("note")))
         after = fresh()
         check("7 Edit save keeps terrain and note", (after.get("terrain"), after.get("note"), after.get("rigs"))
               == ("flat", NOTE, 3), repr((after.get("terrain"), after.get("note"), after.get("rigs"))))
@@ -293,7 +294,7 @@ def body():
         check("9 no Est. left cell cut at the default size", all(c <= 0 for _, _, c in found),
               repr(max(c for _, _, c in found)))
         order = [w.cget("text") or "icon" for w, _ in row_buttons()]
-        check("9 row ends terrain, note, Edit", order[-3:] == ["icon", "icon", "Edit"], repr(order))
+        check("9 row ends terrain, note, guide arrow", order[-3:] == ["icon"] * 3, repr(order))
 
         # 10 reopen: state read back from the db
         on_tk(lambda: scan._window.destroy())

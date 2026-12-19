@@ -231,7 +231,7 @@ try:
                     and w.winfo_exists() and w.title() == "Edit bookmark"), None)
         if box is None:
             return
-        spin = next(w for w in widgets(box, tk.Spinbox) if int(w.grid_info()["row"]) == 6)
+        spin, = widgets(box, tk.Spinbox)
         edit.update(range=(float(spin.cget("from")), float(spin.cget("to"))), value=spin.get())
         spin.delete(0, "end")
         spin.insert(0, "3")
@@ -262,7 +262,7 @@ try:
                     and w.winfo_exists() and w.title() == "Edit bookmark"), None)
         if box is None:
             return
-        spin = next(w for w in widgets(box, tk.Spinbox) if int(w.grid_info()["row"]) == 6)
+        spin, = widgets(box, tk.Spinbox)
         blank.update(value=spin.get())
         next(b for b in widgets(box, tk.Button) if b.cget("text") == "Save").invoke()
 
@@ -295,11 +295,13 @@ try:
     root.update()
     lat += STEP
     status(lat)
+    main._loc.set("")           # the poll may have filled it from a bookmark near
     root.winfo_containing = lambda x, y: main._docked["card"]
     seen = press(button="Cancel")
     del root.winfo_containing
     check("13 popup over RhinoData", seen.get("master") is window,
           f"master {seen.get('master')}, RhinoData {window}")
+    main._loc.set("")
     root.winfo_containing = lambda x, y: None
     seen = press(button="Cancel")
     del root.winfo_containing

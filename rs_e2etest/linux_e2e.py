@@ -227,10 +227,10 @@ try:
         return labels
 
     def dialog():
-        """Settings opened, Select... pressed: (frame, dialog, {name: checkbox}, {text: button})."""
+        """Settings opened, Choose... pressed: (frame, dialog, {name: checkbox}, {text: button})."""
         frame = main.prefs(root)
         next(w for w in widgets(frame) if isinstance(w, tk.Button)
-             and w.cget("text") == "Select...").invoke()
+             and w.cget("text") == "Choose...").invoke()
         box = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel)
                    and w.title() == "RhinoSpotter materials")
         boxes = {str(w.cget("text")): w for w in widgets(box) if isinstance(w, tk.Checkbutton)}

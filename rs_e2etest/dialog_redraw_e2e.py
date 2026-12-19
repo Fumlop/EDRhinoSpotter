@@ -24,6 +24,7 @@ import tkinter as tk                                                # noqa: E402
 
 from rs_core import cards, coverage, database, update, upload, yields  # noqa: E402
 from rs_ui import main, scan                                        # noqa: E402
+import uipress  # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 SYSTEM, ADDR, RADIUS = "E2E Dialog", 2_870_514_689_419, 1_200_000.0     # m
@@ -215,13 +216,16 @@ def plugin_window():
     during("Note", lambda: open_note(second), renamed)
 
     def edit(box):
-        rigs = next(w for w in walk(box) if isinstance(w, tk.Spinbox))
-        rigs.delete(0, "end")
-        rigs.insert(0, "5")
+        beam = uipress.rays(box)
+        while not beam.winfo_ismapped():        # Tk drops a press on a window not shown yet
+            root.update()
+        blank = beam.cget("image")
+        uipress.rig(beam, 5)
+        lit = beam.cget("image")
         mark(second, terrain="hills")
         root.update()
         check("7 Edit dialog still open after a redraw, entry kept",
-              bool(box.winfo_exists()) and rigs.get() == "5")
+              bool(box.winfo_exists()) and beam.cget("image") == lit != blank)
         if box.winfo_exists():
             press(box, "Save")
         now = stored(second)

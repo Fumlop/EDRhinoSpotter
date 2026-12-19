@@ -35,7 +35,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 import tkinter as tk                                     # noqa: E402
 
 from PIL import ImageGrab                                # noqa: E402
-from rs_core import coverage, database, measure, paths, rigplan   # noqa: E402
+from rs_core import coverage, database, palette, paths, rigplan, rigscope   # noqa: E402
 from rs_ui import main, minimap, overlay, press, rigradar         # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
@@ -144,32 +144,42 @@ def visible():
     return bool(handle) and bool(u.IsWindowVisible(handle))
 
 
-def rings():
-    """[(outline, dash, inner edge m, outer edge m)] of the rig bands on the canvas."""
-    c = rigradar._canvas
-    if c is None:
-        return []
-    px_m = rigradar.SIZE / rigradar.VIEW_M
-    out = []
-    for i in c.find_withtag("ring"):
-        x0, _, x1, _ = c.coords(i)
-        r, w = (x1 - x0) / 2 / px_m, float(c.itemcget(i, "width")) / px_m
-        out.append((c.itemcget(i, "outline"), c.itemcget(i, "dash"), round(r - w / 2, 1), round(r + w / 2, 1)))
-    return out
+def scope():
+    """The scope as drawn now: (rigs on it, the rim's colour name, share of it outside the teal mesh).
+
+    Read from the picture on the canvas, at the rim's top and over the ground inside it.
+    """
+    def read():
+        c, photo = rigradar._canvas, rigradar._photo
+        if c is None or not c.find_withtag("scope"):
+            return 0, None, None
+        side = rigradar._side()
+        bezel = round(rigscope.BEZEL * side / 220)
+        ground = bezel + 8
+        at = lambda x, y: tuple(int(v) for v in (photo.get(x, y) if isinstance(photo.get(x, y), tuple)
+                                                 else photo.get(x, y).split()))
+        rim = at(side // 2, bezel)
+        name = min(("GOOD", "ALERT"), key=lambda n: math.dist(rim, palette.rgb(getattr(palette, n))))
+        inside = [at(x, y) for x in range(ground, side - ground) for y in range(ground, side - ground)
+                  if math.hypot(x - side / 2, y - side / 2) < side / 2 - ground]
+        return len(rigradar._rigs), name, 1 - 2 * sum(teal(p) for p in inside) / len(inside)
+    return on_tk(read)
 
 
-def band(colour):
-    """True when every ring is a solid `colour` band from 76 to 80 m, edges +-0.6 m (half a px)."""
-    return bool(rings()) and all(o == colour and d == "" and abs(lo - measure.RIG_SPACING) <= 0.6
-                                 and abs(hi - rigplan.SPACING_M) <= 0.6 for o, d, lo, hi in rings())
+def seen_through():
+    """Share of the scope's pixels in the see-through key."""
+    def read():
+        photo, side = rigradar._photo, rigradar._side()
+        at = [photo.get(x, y) for x in range(side) for y in range(side)
+              if math.hypot(x - side / 2, y - side / 2) < side / 2 - rigscope.BEZEL]
+        return sum(tuple(p) == palette.rgb(overlay.KEY) for p in at) / len(at)
+    return on_tk(read)
 
 
-def border():
-    c = rigradar._canvas
-    if c is None:
-        return None
-    return next((c.itemcget(i, "outline") for i in c.find_all()
-                 if c.type(i) == "rectangle" and "mask" not in c.gettags(i)), None)   # mask: BG clip strips
+def teal(pixel):
+    """Taken ground (rigscope.TAKEN, every second pixel): green over blue, and twice the red."""
+    red, green, blue = pixel
+    return green >= blue and green > 2 * red
 
 
 def hint():
@@ -181,15 +191,6 @@ def hint():
             return None
         return next((c.itemcget(i, "text") for i in c.find_withtag("hint")), None)
     return on_tk(read)
-
-
-def grid():
-    """(vertical, horizontal) raster lines on the canvas."""
-    c = rigradar._canvas
-    if c is None:
-        return 0, 0
-    lines = [c.coords(i) for i in c.find_withtag("grid")]
-    return sum(1 for x0, y0, x1, y1 in lines if x0 == x1), sum(1 for x0, y0, x1, y1 in lines if y0 == y1)
 
 
 def on_tk(function):
@@ -320,45 +321,49 @@ def body():
         check("2 rig button learned: right", press._rig_button == "right", repr(press._rig_button))
         check("2 ms measured 2300 +-80", r and abs(int(r[-1]["ms"]) - 2300) <= 80, r[-1]["ms"] if r else "")
         check("2 radar visible", visible())
-        check("2 text at the rig", rigradar._text == f"Next rig: drive {rigplan.SPACING_M:.0f} m on", rigradar._text)
+        check("2 text at the rig", rigradar._text == f"Too close: drive {rigplan.SPACING_M:.0f} m on", rigradar._text)
         check("2 hide line names the rig button", hint() == "To hide: double click right mouse", repr(hint()))
-        check("2 no border", rigradar._canvas is not None and border() is None, border())
-        check("2 too close: solid ALERT band 76-80 m", band(rigradar.ALERT_BAND), repr(rings()))
-        widths = [rigradar._canvas.itemcget(i, "width") for i in rigradar._canvas.find_withtag("ring")]
-        check("2 band width whole px (EDMC's Tk rejects a float)", widths and all(float(w).is_integer() for w in widths),
-              repr(widths))
-        lines = grid()
-        want = int(rigradar.VIEW_M / rigradar.GRID_M)
-        check("2 10 m raster: 25-26 lines each way", all(want <= n <= want + 1 for n in lines), repr(lines))
+        close = scope()
+        check("2 too close: one rig, rim ALERT", close[:2] == (1, "ALERT"), repr(close))
+        check("2 the taken ground is teal: 80 m of the 111 m in view, the rest is not",
+              0.25 <= close[2] <= 0.65, repr(close))
+        check("2 round: the corner is the see-through key", on_tk(lambda: rigradar._outside) == overlay.KEY)
+        check("2 no ground picture: the game shows in over a third of the scope", seen_through() > 0.35,
+              f"{seen_through():.2f}")
         grabs.append(shot("radar-1-at-rig.png"))
 
         # 3: drive away
         status(north_m=50.0, heading=0)
         pump(0.6)
-        check("3 50 m north: drive 30 m on", rigradar._text == "Next rig: drive 30 m on", rigradar._text)
+        check("3 50 m north: drive 30 m on, rounded up", rigradar._text in (
+            "Too close: drive 30 m on", "Too close: drive 31 m on"), rigradar._text)
         status(north_m=90.0, heading=45)
         pump(0.6)
         check("3 90 m north: OK here", rigradar._text == "Next rig: OK here", rigradar._text)
-        check("3 90 m north: solid GOOD band 76-80 m", band(rigradar.GOOD_BAND), repr(rings()))
-        check("3 90 m north: still no border", border() is None, border())
+        free = scope()
+        check("3 90 m north: rim GOOD, less teal", free[1] == "GOOD" and free[2] > close[2], repr(free))
         grabs.append(shot("radar-2-ok.png"))
 
-        # 4: position under the arrow
+        # 4: position at the top, beside the arrow while that is up
         left, top, right, bottom = overlay._game_rect()
         want_x = left + (right - left - rigradar._window.winfo_width()) // 2
-        want_y = top + max(24, int((bottom - top) * 0.04)) + overlay.HEIGHT + rigradar.GAP
+        want_y = top + max(4, min(max(24, int((bottom - top) * 0.04)),
+                                  (int((bottom - top) * rigradar.COMPASS)
+                                   - rigradar._window.winfo_height()) // 2))
         got = (rigradar._window.winfo_rootx(), rigradar._window.winfo_rooty())
-        check("4 centred under the guide arrow", abs(got[0] - want_x) <= 2 and abs(got[1] - want_y) <= 2,
+        check("4 top middle, over the compass", abs(got[0] - want_x) <= 2 and abs(got[1] - want_y) <= 2,
               f"at {got}, want {(want_x, want_y)}")
 
         # 5: second rig
         hold("right", 2.3)
-        check("5 two rings", len(rings()) == 2, f"{len(rings())} rings")
-        check("5 text from the nearest (new) rig", rigradar._text == f"Next rig: drive {rigplan.SPACING_M:.0f} m on",
+        two = scope()
+        check("5 two rigs, more teal than with one", two[0] == 2 and two[2] < free[2], repr(two))
+        check("5 text from the nearest (new) rig", rigradar._text == f"Too close: drive {rigplan.SPACING_M:.0f} m on",
               rigradar._text)
         status(north_m=130.0, heading=180)
         pump(0.6)
-        check("5 40 m past rig 2: drive 40 m on", rigradar._text == "Next rig: drive 40 m on", rigradar._text)
+        check("5 40 m past rig 2: drive 40 m on, rounded up", rigradar._text in (
+            "Too close: drive 40 m on", "Too close: drive 41 m on"), rigradar._text)
         grabs.append(shot("radar-3-two-rigs.png"))
 
         # 6: left button
@@ -376,7 +381,7 @@ def body():
         n = len(rows())
         hold("right", 2.3, at="harness")
         check("8 long press, Elite not in front: not logged", len(rows()) == n, f"{len(rows()) - n} rows")
-        check("8 still two rings", len(rings()) == 2, f"{len(rings())}")
+        check("8 still two rigs", scope()[0] == 2, repr(scope()))
         front("elite")
         pump(0.6)
         check("7 back in front: radar shown", visible())

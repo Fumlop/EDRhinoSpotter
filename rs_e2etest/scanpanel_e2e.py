@@ -23,9 +23,11 @@ sys.path.insert(0, PLUGIN)
 sys.stdout.reconfigure(encoding="utf-8")
 
 import tkinter as tk                                     # noqa: E402
+import tkinter.font as tkfont                           # noqa: E402
 
 from rs_core import cards, coverage, database, palette, paths   # noqa: E402
 from rs_ui import main, minimap, scan                    # noqa: E402
+import uipress  # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 
@@ -69,10 +71,10 @@ class Notebook:
         return tk.OptionMenu(master, variable, default, *values)
 
 
-def status(flags):
+def status(flags, altitude=0):
     with open(os.path.join(JOURNALS, "Status.json"), "w", encoding="utf-8") as handle:
         json.dump({"Flags": flags, "BodyName": BODY, "Latitude": 10.0, "Longitude": 20.0,
-                   "Altitude": 0, "PlanetRadius": RADIUS, "Heading": 0}, handle)
+                   "Altitude": altitude, "PlanetRadius": RADIUS, "Heading": 0}, handle)
 
 
 def rows():
@@ -174,34 +176,34 @@ try:
     check("2 copy has no RhinoData button; EDMC's panel has one",
           find(dock, tk.Button, text="RhinoData") is None
           and find(main._frame, tk.Button, text="RhinoData") is not None, "")
-    version = f"RhinoSpotter {main.update.RUNNING}"
+    version = f"Version {main.update.RUNNING}"
     check("2 copy has no version label or landable count; EDMC's panel has both",
           find(dock, tk.Label, text=version) is None and copy().get("count") is None
           and find(main._frame, tk.Label, text=version) is not None and main._scan_count is not None, "")
-    check("2 copy at its natural width, narrower than its pane",
-          dock.winfo_width() == dock.winfo_reqwidth() < master.winfo_width(),
-          f"{dock.winfo_width()} / req {dock.winfo_reqwidth()} / pane {master.winfo_width()} px")
+    ends = [w.winfo_rootx() + w.winfo_width() for w in dock.winfo_children() if w.winfo_ismapped()
+            and not isinstance(w, tk.Label)]
+    edge = master.winfo_rootx() + master.winfo_width()
+    check("2 every field of the copy ends inside its pane", ends and max(ends) <= edge, f"{ends} / {edge}")
 
     # 3. shared variables
     entry = find(dock, tk.Spinbox, textvariable=str(main._loc))
     entry.delete(0, "end")
     entry.insert(0, "7")
-    spin = find(dock, tk.Spinbox, textvariable=str(main._rigs))
-    spin.delete(0, "end")
-    spin.insert(0, "4")
+    uipress.rig(uipress.rays(dock), 4)
     main._amount.set("Low")
-    amount_copy = find(dock, tk.Menubutton, textvariable=str(main._amount))
-    density_copy = find(dock, tk.Menubutton, textvariable=str(main._density))
-    density_copy["menu"].invoke(menu_labels(density_copy).index("High"))
+    main._density.set("")
+    amount_copy = uipress.chips(dock, "Low", "Med", "High", "Empty")
+    uipress.chips(dock, "Low", "Med", "High").buttons["High"].invoke()
     check("3 Location typed in the copy reaches main._loc", main._loc.get() == "7", repr(main._loc.get()))
-    check("3 Rigs typed in the copy reaches main._rigs", main._rigs.get() == "4", repr(main._rigs.get()))
+    check("3 Rigs pressed in the copy reaches main._rigs", main._rigs.get() == "4", repr(main._rigs.get()))
     check("3 EDMC-side Amount shows in the copy", amount_copy is not None
-          and str(amount_copy.cget("text")) == "Low", amount_copy and amount_copy.cget("text"))
+          and amount_copy.buttons["Low"].cget("look") == "picked", amount_copy)
     check("3 Density picked in the copy reaches main._density", main._density.get() == "High",
           repr(main._density.get()))
 
     # 4. Bookmark state follows the ground
     card = copy()["card"]
+    status(0, altitude=5000)
     check("4 off the ground: copy's Bookmark disabled",
           pump_until(lambda: str(card.cget("state")) == "disabled", 2.5), str(card.cget("state")))
     status(ON_GROUND)
@@ -261,6 +263,20 @@ try:
     scan._draw()
     pump(0.2)
     check("10 back on Bookmarks: copy mapped", before.winfo_ismapped(), "")
+
+    # 15. the Material box: whole, or cut before the indicator
+    was, shown = main._material.get(), {}
+    for name in (main.NO_MATERIAL, "Quartz Pyroxenite", "Methanol Monohydrate Crystals"):
+        main._material.set(name)
+        root.update()
+        menu = copy()["menu"]
+        wide = tkfont.Font(root=root, font=menu.cget("font")).measure(menu.cget("text"))
+        shown[name] = (menu.cget("text"), wide + 12 <= menu.winfo_width() - 18)     # padx, indicator
+    main._material.set(was)
+    check("15 Material box: text clear of the indicator, a long name with an ellipsis",
+          all(fits for _text, fits in shown.values())
+          and [text for text, _fits in shown.values()][:2] == list(shown)[:2]
+          and shown["Methanol Monohydrate Crystals"][0].endswith("\u2026"), shown)
 
     # 11. materials refill
     main._fill_menu()

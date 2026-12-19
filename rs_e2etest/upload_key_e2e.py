@@ -143,7 +143,7 @@ check("6 download_rev of the version 2 file loaded", rev_loaded == v2.get("downl
 migrated = [line for line in lines if "checksums moved to bookmark ids" in line]
 check("7 migration logged", migrated, migrated[0] if migrated else "")
 
-# 8. Settings "Reload team bookmarks" with uploads off saves before any migration
+# 8. Settings "Load team bookmarks again" with uploads off saves before any migration
 with open(FILE, "w", encoding="utf-8") as handle:
     handle.write(original)
 upload.UploadCore().reload_team()                   # worker not running: rev 0 saved now

@@ -30,7 +30,7 @@ sys.path.insert(0, PLUGIN_DIR)
 from PIL import Image, ImageGrab                            # noqa: E402
 
 from rs_core import bodies, coverage, coverstore, database, spotmark  # noqa: E402
-from rs_ui import main, minimap, overlay, scan              # noqa: E402
+from rs_ui import main, minimap, overlay, rigradar, scan    # noqa: E402
 
 DOCS = os.path.join(PLUGIN_DIR, "docs")
 SYSTEM = "Hyperion Reach AB-C d1-42"
@@ -108,8 +108,8 @@ RADIUS_4A = 1352744.5
 SPOTS = [
     (2400, 400, "T", False, 940000, "Thortveitite", 2),
     (600, -300, "T", False, 940000, "Thortveitite", 4),
-    (1900, -6100, "MZ", False, 460000, "Monazite", 3),
-    (-1500, -5600, "MZ", False, 460000, "Monazite", 2),
+    (1900, -6100, "M", False, 460000, "Monazite", 3),
+    (-1500, -5600, "M", False, 460000, "Monazite", 2),
     (-900, -6300, "PL", True, 180000, "Platinum", 3),
 ]
 
@@ -172,14 +172,8 @@ def edit_image(window, record, scale):
     box.destroy()
 
 
-def bookmark_window_image(backdrop, scale):
-    """The Ctrl+Alt+X window (main.mark_key) on the panel's values, too rough to land picked.
-
-    `backdrop` topmost right under it: the rounded corners and the 1 px frame let through
-    what is behind.
-    """
-    backdrop.attributes("-topmost", True)
-    backdrop.lift()
+def bookmark_window_image(scale):
+    """The Ctrl+Alt+X window (main.mark_key) on the panel's values, too rough to land picked."""
     main._terrain.set("rough")
     main.mark_key()
     box = main._popup
@@ -187,7 +181,6 @@ def bookmark_window_image(backdrop, scale):
     settle(box)
     grab(box, "bookmark-window.png", scale, top_margin=31, bottom=0)
     box.destroy()
-    backdrop.attributes("-topmost", False)
     main._terrain.set("")
 
 
@@ -246,7 +239,21 @@ def foreign_windows(x0, y0, x1, y1):
     return found
 
 
-def grab(window, name, scale, top_margin=0, bottom=6):
+_backdrop = None         # main_images(): the plain window behind everything grabbed
+
+
+def only(window, over=None):
+    """The backdrop over every other program, `window` over the backdrop, `over` on top."""
+    _backdrop.attributes("-topmost", True)
+    _backdrop.lift()
+    window.attributes("-topmost", True)
+    window.lift()
+    if over is not None:
+        overlay._topmost_sent.clear()       # an overlay: its next poll puts it on top again
+    settle(window, 20)
+
+
+def grab(window, name, scale, top_margin=0, bottom=6, over=None):
     """Save a window, in physical pixels.
 
     Tk reports logical units and ImageGrab works in physical ones. On a display
@@ -256,6 +263,7 @@ def grab(window, name, scale, top_margin=0, bottom=6):
     Raises SystemExit, and writes nothing, when a window of another process
     covers any point of the box.
     """
+    only(window, over)
     x, y = window.winfo_rootx(), window.winfo_rooty()
     w, h = window.winfo_width(), window.winfo_height()
     # Clamped to the screen: a point past its edge is in no picture.
@@ -286,6 +294,7 @@ def register():
 
 
 def main_images():
+    global _backdrop
     os.makedirs(DOCS, exist_ok=True)
     root = tk.Tk()
     root.withdraw()
@@ -294,15 +303,10 @@ def main_images():
     # window's edges for the title bar and the corners, and without this they
     # carried whatever was open behind - the terminal running this, into a
     # public README.
-    backdrop = tk.Toplevel(root)
+    backdrop = _backdrop = tk.Toplevel(root)
     backdrop.configure(bg="#0a0a0a")
     backdrop.overrideredirect(True)
     backdrop.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
-    # Pinned on top once, then released: that puts it above every other
-    # program, and the windows built after it still stack above it.
-    backdrop.attributes("-topmost", True)
-    settle(backdrop, 5)
-    backdrop.attributes("-topmost", False)
     settle(backdrop, 5)
     main.start(PLUGIN_DIR)
     sheet = main._sheet
@@ -326,7 +330,7 @@ def main_images():
     # No shadow margin under this one: the panel has no menu to cast one, and
     # those few pixels are whatever else is on the desktop.
     grab(panel, "plugin.png", scale, bottom=0)
-    bookmark_window_image(backdrop, scale)
+    bookmark_window_image(scale)
     # Withdrawn, not destroyed: main._dock_panel copies its status and hint
     # into the panel RhinoData shows (minimap.PANEL_KEY, on by default). Its
     # 1 s poll is stopped: it hands the real Status.json to the minimap.
@@ -419,6 +423,7 @@ def main_images():
     rig = dict(marks[0], latitude=12.34012, longitude=-98.76760, marked_at="rig-2", hold=True,
                arrive_m=3.0, caption="Place rig 2/5, skip: Ctrl+Alt+P")
     overlay_image(root, scale, rig, "planrigs.png")
+    radar_images(root, scale)
     minimap_image(root, scale)
     backdrop.destroy()
     root.destroy()
@@ -465,23 +470,56 @@ class Notebook:
         return widget
 
 
+EDMC_LIBRARY = r"C:/Program Files (x86)/EDMarketConnector/library.zip"
+
+
+class Config(dict):
+    """EDMC's config in memory."""
+
+    def get_str(self, key, default=None):
+        return self.get(key, default)
+
+    get_bool = get_int = get_list = get_str
+
+
+def edmc_notebook():
+    """EDMC's own myNotebook out of its library.zip: the tab looks as it does there."""
+    import marshal
+    import types
+    import zipfile
+    sys.modules["l10n"] = types.ModuleType("l10n")
+    sys.modules["l10n"].__getattr__ = lambda name: (lambda *args, **kwargs: None)
+    module = types.ModuleType("myNotebook")
+    with zipfile.ZipFile(EDMC_LIBRARY) as library:
+        exec(marshal.loads(library.read("myNotebook.pyc")[16:]), module.__dict__)
+
+    return module
+
+
 def settings_image(root, scale):
-    """The Settings tab, as EDMC lays it out: the map switches, Free move and
-    the hotkeys."""
-    was_nb = minimap.nb
-    minimap.nb = Notebook
+    """The first page of the Settings tab, in EDMC's own widgets. Values made up."""
+    from rs_ui import upload
+    nb = edmc_notebook()
+    was = [(module, module.nb, module.config) for module in (minimap, upload)]
+    was_usage, coverstore.usage = coverstore.usage, lambda: (14, 2202009)
+    for module, *_ in was:
+        module.nb, module.config = nb, Config()
     window = tk.Toplevel(root)
-    window.configure(bg=Notebook.BG)
     window.attributes("-topmost", True)
     try:
-        minimap.prefs(window).pack(fill="both", expand=True, padx=8, pady=8)
+        book = nb.Notebook(window)
+        tab = main.prefs(book)
+        book.add(tab, text="RhinoSpotter")
+        book.pack(fill="both", expand=True)
         window.deiconify()
         window.lift()
         settle(window, 20)
         grab(window, "settings.png", scale, top_margin=0, bottom=0)
     finally:
         window.destroy()
-        minimap.nb = was_nb
+        coverstore.usage = was_usage
+        for module, kept, config in was:
+            module.nb, module.config = kept, config
 
 
 def overlay_image(root, scale, mark, name):
@@ -525,6 +563,47 @@ def overlay_image(root, scale, mark, name):
     backdrop.destroy()
     spotmark.read_status = was
     overlay._game_rect = was_rect
+
+
+RADAR_VIEW = (320, 320)         # px of ground behind the rig radar
+
+
+def radar_images(root, scale):
+    """The rig radar over ground, as over the game: too close to the last rig, then clear.
+
+    The ground is a map texture, darkened: the radar is see-through, and a grab of it is a
+    grab of what is behind. Metres north and east of the SRV per rig, invented.
+    """
+    from PIL import ImageEnhance, ImageTk
+    was_rect, was_status = overlay._game_rect, spotmark.read_status
+    # A game as narrow as the picture, at the top left as `view`: the radar opens over it.
+    overlay._game_rect = lambda: (0, 0, RADAR_VIEW[0], 1440)
+    body, lat, lon = f"{SYSTEM} 4 a", 12.34, -98.77
+    degree = RADIUS_4A * math.pi / 180.0
+    spotmark.read_status = lambda *args, **kwargs: {
+        "Flags": coverage.IN_SRV | 0x200000, "BodyName": body, "Latitude": lat,
+        "Longitude": lon, "Heading": 40, "PlanetRadius": RADIUS_4A}
+
+    ground = coverage._texture("rock 80%+ [rocky magma]", RADAR_VIEW[0] * 2, body)
+    ground = ground.convert("RGB").crop((0, 0, *RADAR_VIEW))
+    view = tk.Toplevel(root)
+    view.overrideredirect(True)
+    view.geometry("+0+0")
+    photo = ImageTk.PhotoImage(ImageEnhance.Brightness(ground).enhance(1.6), master=view)
+    tk.Label(view, image=photo, borderwidth=0).pack()
+    try:
+        for name, rigs in (("rigradar-close.png", ((95, -60), (-38, 30))),
+                           ("rigradar-clear.png", ((95, -60), (-62, 72)))):
+            for north, east in rigs:
+                rigradar.placed(root, body, lat + north / degree,
+                                lon + east / (degree * math.cos(math.radians(lat))),
+                                RADIUS_4A, "right")
+            grab(view, name, scale, bottom=0, over=rigradar._window)
+            rigradar.close()
+    finally:
+        rigradar.close()
+        view.destroy()
+        overlay._game_rect, spotmark.read_status = was_rect, was_status
 
 
 def minimap_image(root, scale):
@@ -624,17 +703,19 @@ def minimap_image(root, scale):
     # cache, which hold the commander's own flights.
     cover = minimap._coverage
     marks, legend = [], []
-    for x, y, code, depleted, _, material, rigs in SPOTS:
+    for x, y, code, depleted, value, material, rigs in SPOTS:
         at = reading(x, y, 0, 0)
-        marks.append((*cover.xy(at["Latitude"], at["Longitude"]), code, depleted))
+        marks.append((*cover.xy(at["Latitude"], at["Longitude"]), code, depleted, value, rigs))
         legend.append((code, f"{material}  ·  {at['Latitude']:.6f} / {at['Longitude']:.6f}"
                              f"  ·  {rigs} rigs" + ("  ·  depleted" if depleted else ""), depleted))
     centre = cover.origin
     title = ["4 a  -  " + SYSTEM, "Rocky World  ·  0.16 g  ·  1,284 Ls  ·  22 locations",
              f"map 1  ·  loc 22  ·  center {centre[0]:.6f} / {centre[1]:.6f}  ·  border 6.0 km",
              f"{cover.painted_km2():.0f} km² prospected  ·  3311-05-14 18:40"]
-    coverage.picture(cover.mask, marks, title, legend, cover.border_m).save(
-        os.path.join(DOCS, "mapshare.png"))
+    spots = [(x, y, rigs, value) for x, y, _, depleted, value, rigs in marks if not depleted]
+    golden = coverage.golden_best(coverage.golden_groups(spots), spots)
+    coverage.picture(cover.mask, marks, title, legend, cover.border_m, golden, cover.ground,
+                     cover.body).save(os.path.join(DOCS, "mapshare.png"))
     print(f"{'mapshare.png':<18} rendered")
 
     # In the ship at 800 m over a body without a saved map: the bookmarks and the way there.

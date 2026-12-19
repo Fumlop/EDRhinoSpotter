@@ -8,6 +8,7 @@ message boxes answered with a real click on their button. Tk runs on the main th
 """
 
 import ctypes
+import json
 import os
 import e2eout
 import sqlite3
@@ -62,7 +63,7 @@ from PIL import ImageGrab                                # noqa: E402
 import run as uicheck                                    # noqa: E402  foreign_windows()
 import rs_ui.upload                                      # noqa: E402
 from rs_core import cards, coverage, database, spotcard, team   # noqa: E402
-from rs_ui import main, scan                             # noqa: E402
+from rs_ui import main, pages, scan                             # noqa: E402
 
 assert database.PATH.startswith(DATA), database.PATH
 u = ctypes.WinDLL("user32")
@@ -217,7 +218,7 @@ def body():
         texts = card_texts()
         guide = card_button("Guide me there")
         check("3 deleted-on-server card: says where to remove it, Guide enabled",
-              any(t.startswith("deleted on the team server - remove it:") and "Remove bookmarks" in t for t in texts) and guide is not None
+              any(t.startswith("deleted on the team server - remove it:") and "Remove those" in t for t in texts) and guide is not None
               and on_tk(lambda: str(guide.cget("state"))) == "normal", repr(texts[-4:]))
 
         # 4 Delete on the card: Yes in the real dialog, server id on the hide list
@@ -242,7 +243,7 @@ def body():
             top.geometry("+0+0")
             frame = tk.Frame(top)
             frame.pack()
-            rs_ui.upload.prefs(frame, main._upload_core)
+            rs_ui.upload.prefs(pages.Page(frame, rs_ui.upload.nb), main._upload_core)
             top.update()
             return top, frame
         top, frame = on_tk(settings)
@@ -251,25 +252,27 @@ def body():
             return on_tk(lambda: box_of(next(w for w in walk(frame) if isinstance(w, tk.Button) and w.cget("text") == text)))
         u.SetForegroundWindow(int(on_tk(lambda: top.wm_frame()), 16))
         time.sleep(0.3)
-        press(settings_button("Remove bookmarks deleted on server"))
+        press(settings_button("Remove those deleted on the server"))
         asked = answer("Team bookmarks", NO)
         kept = ids["gone2"] in {r["id"] for r in cards.for_system(SYSTEM)}
-        check("5 Remove..., No: asks 'Remove 1 bookmark deleted on the team server?', nothing removed",
-              asked and "Remove 1 bookmark deleted on the team server?" in asked and kept, repr(asked))
-        press(settings_button("Remove bookmarks deleted on server"))
+        n = flagged + 1
+        words = f"Remove {n} bookmark{'s' * (n > 1)} deleted on the team server?"
+        check(f"5 Remove..., No: asks '{words}', nothing removed",
+              asked and words in asked and kept, repr(asked))
+        press(settings_button("Remove those deleted on the server"))
         asked = answer("Team bookmarks", YES)
         told = answer("Team bookmarks", OK)
         left = {r["id"] for r in cards.for_system(SYSTEM)}
-        check("5 Remove..., Yes: '1 removed.'; the flagged one gone, the teammate's and own stay",
-              told and "1 removed." in told and ids["gone2"] not in left and ids["mate"] in left
+        check(f"5 Remove..., Yes: '{n} removed.'; the flagged gone, the teammate's and own stay",
+              told and f"{n} removed." in told and ids["gone2"] not in left and ids["mate"] in left
               and ids["live"] in left and target["id"] in left,
               repr(told))
-        press(settings_button("Remove bookmarks deleted on server"))
+        press(settings_button("Remove those deleted on the server"))
         none = answer("Team bookmarks", OK)
         check("5 Remove... with none left: says so", none and "No team bookmarks are deleted on the server." in none, repr(none))
-        press(settings_button("Reload team bookmarks"))
+        press(settings_button("Load team bookmarks again"))
         told = answer("Team bookmarks", OK)
-        check("5 Reload team bookmarks: hide list emptied, says when", told and "download again after you press OK" in told
+        check("5 Load team bookmarks again: hide list emptied, says when", told and "download again after you press OK" in told
               and not team.hidden(), repr((told, team.hidden())))
         on_tk(top.destroy)
     except Exception:
@@ -291,6 +294,9 @@ target = next((r for r in cards.for_system(SYSTEM)
                if r.get("planet_name") == BODY and r.get("location_index") == LOC and r.get("latitude") is not None), None)
 if target is None:
     sys.exit(f"the live db has no bookmark with coordinates on {BODY} loc {LOC}")
+# The live db's own ones count with the two planted below, less the one deleted by hand in 3.
+flagged = sum(bool(json.loads(data).get("deleted_on_server"))
+              for data, in sqlite3.connect(database.PATH).execute("SELECT data FROM bookmarks"))
 ids = {"mate": plant("CMDR Mate", 0.0004, "2026-12-13T09:00:00+00:00", server_id=9101, depleted_at="2026-12-13T10:00:00+00:00",
                      depleted_by="CMDR Miner"),
        "live": plant("CMDR Mate", 0.0016, "2026-12-13T09:03:00+00:00", server_id=9104),

@@ -139,7 +139,7 @@ def child():
     check("C4 both deposits downloaded again: F still flagged, K not, no new bookmark",
           new == 0 and by_id(gone).get("deleted_on_server") and not by_id(kept).get("deleted_on_server"), f"new {new}")
     removed = team.remove_deleted()
-    check("C5 Remove bookmarks deleted on server: F gone, K stays",
+    check("C5 Remove those deleted on the server: F gone, K stays",
           removed == 1 and by_id(gone) is None and by_id(kept) is not None, f"removed {removed}")
 
     print("D. only a flagged bookmark G near")

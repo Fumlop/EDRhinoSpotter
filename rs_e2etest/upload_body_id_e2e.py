@@ -79,7 +79,7 @@ def old_checksum(bookmark):
 core._uploaded_bookmarks_checksums = {core._get_bookmark_dict_key(b): old_checksum(b) for b in own}
 after_update = len([b for b in core._get_new_bookmarks() if not b.get('team')])
 core._uploaded_bookmarks_checksums = {core._get_bookmark_dict_key(b): core._get_bookmark_checksum(b) for b in own}
-after_resend = len(core._get_new_bookmarks())
+after_resend = len([b for b in core._get_new_bookmarks() if not b.get('team')])
 checks = [
     ('1 one POST with 3 deposits', len(received) == 1 and len(sent) == 3, len(sent)),
     ('2 every deposit has an int body_id', all(isinstance(v, int) for v in with_id), with_id),
