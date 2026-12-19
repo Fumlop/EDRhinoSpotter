@@ -33,7 +33,7 @@ from tkinter import messagebox
 from rs_core import (arrow, cards, coverage, coverstore, database, grounds, guide, migrate,
                      palette, rigplan, spansh, spotmark, store)
 from rs_core.logging import logger
-from rs_ui import hotkey, overlay, rigradar, uiscale
+from rs_ui import framed, hotkey, overlay, rigradar, uiscale
 
 try:
     import myNotebook as nb
@@ -60,6 +60,7 @@ FREE_KEY = "rhinospotter_minimap_free"
 # any monitor, and it stays there when the game window moves. Not
 # rhinospotter_minimap_pos: that held an offset from the game window (5.5.1).
 POS_KEY = "rhinospotter_minimap_xy"
+WINDOW_KEY = "rhinospotter_minimap_window_xy"    # position as a normal window (rs_ui.framed)
 ZOOM_KEY = "rhinospotter_minimap_zoom"
 SRV_KEY = "rhinospotter_srv_type"
 # The materials the lists offer, picked on the settings tab. Not a minimap
@@ -136,6 +137,8 @@ _ship = None             # tk.BooleanVar on the settings tab
 _scan_ring = None        # tk.BooleanVar on the settings tab
 _hotkeys = {}            # hotkey id -> (modifier StringVar, key StringVar) on the settings tab
 _free = None             # tk.BooleanVar on the settings tab
+_windowed = None         # tk.BooleanVar on the settings tab, framed.KEY
+_closed = False          # closed by the X of its normal window: down until the SRV is launched or docked
 _picked = None           # [material] from the Select dialog, saved on Settings OK; None: untouched
 _golden = None           # tk.StringVar on the settings tab, metres
 _in_scan = None          # tk.BooleanVar on the settings tab; None: row not shown
@@ -428,7 +431,7 @@ def update(root, status, system=None, ids=None, ground=None):
     Nothing raises out of here: the caller is the panel's poll, and a raise
     would stop it rescheduling - Bookmark would stop greying out with it.
     """
-    global _coverage, _in_srv, _failed, _here, _unmapped
+    global _coverage, _in_srv, _failed, _here, _unmapped, _closed
     if not status:
         # A read that landed mid-write. Not a reason to take the map down and
         # count the next fix as a fresh launch.
@@ -444,9 +447,11 @@ def update(root, status, system=None, ids=None, ground=None):
         if fix is None:
             if _in_srv:
                 _docked(system)
+                _closed = False
             _in_srv = _failed = False
             if ship_view() and _over_map(root, status, system, ids, ground):
                 return
+            _closed = False
             _down("not in the SRV" if not int(status.get("Flags") or 0) & coverage.IN_SRV
                   else "in the SRV, but Status.json has no body or coordinates")
             return
@@ -473,6 +478,8 @@ def update(root, status, system=None, ids=None, ground=None):
             # Written now rather than up to two seconds later: the old map is
             # done with. Off the Tk thread - see Debounced.flush_later.
             _writes.flush_later()
+        if not _in_srv:
+            _closed = False
         _in_srv = True
         body, lat, lon, _, heading = fix
         _here = (lat, lon)
@@ -551,9 +558,14 @@ def _around_bookmark(system, fix, address):
 
 def _show_map(root, status, system, lat, lon, heading, in_reach, body, ship=False):
     global _drawn
-    rect = overlay._game_rect()
+    if _closed:
+        _down("its window was closed")
+        return
+    windowed = framed.on()
+    # A normal window: no corner of the game to sit in, its size not the game window's either.
+    rect = None if windowed else overlay._game_rect()
     minimised = bool(rect) and rect[3] - rect[1] < MIN_GAME_HEIGHT
-    if minimised or not (overlay.game_focused() or keep_up() or _placing):
+    if minimised or not (windowed or overlay.game_focused() or keep_up() or _placing):
         # Alt-tabbed out, or minimised: nothing over the desktop. Painting
         # carries on; only the window goes. The setting keeps it up through an
         # alt-tab, not through a minimise - a minimised game has no corner for
@@ -831,9 +843,14 @@ def _up():
 
 
 def hide():
-    """Hide the window. It and the painted area stay for the next launch."""
+    """Hide the window. It and the painted area stay for the next launch; a normal window is destroyed."""
     global _shown
     if _window is None or not _shown:
+        return
+    if framed.on():
+        # Desktop+ leaves the last picture of a hidden window up in VR; of a destroyed one its overlay
+        # goes, and is back with the next window of that title.
+        _rebuild()
         return
     try:
         if _handle:
@@ -842,6 +859,26 @@ def hide():
             _window.withdraw()
     except (tk.TclError, OSError):
         pass
+    _shown = False
+
+
+def _close():
+    """The X of the normal window. Painting carries on."""
+    global _closed
+    _closed = True
+    _down("its window was closed")
+
+
+def _rebuild():
+    """The window goes, the next reading to show builds the one for framed.on()."""
+    global _window, _canvas, _handle, _shown, _photo
+    _lock()
+    if _window is not None:
+        try:
+            _window.destroy()
+        except tk.TclError:
+            pass
+    _window = _canvas = _handle = _photo = None
     _shown = False
 
 
@@ -874,7 +911,7 @@ def prefs(parent, worth=(), panel=True):
     rows put two widgets in row 9 the last time one was inserted.
     """
     global _enabled, _corner, _keep, _ship, _free, _golden, _picked, _in_scan, _rig_radar, _rig_choice
-    global _scan_ring
+    global _scan_ring, _windowed
     frame = nb.Frame(parent)
     _golden = tk.StringVar(value=str(golden()))
     _enabled = tk.BooleanVar(value=enabled())
@@ -883,6 +920,7 @@ def prefs(parent, worth=(), panel=True):
     _ship = tk.BooleanVar(value=ship_view())
     _scan_ring = tk.BooleanVar(value=scan_ring())
     _free = tk.BooleanVar(value=free_move())
+    _windowed = tk.BooleanVar(value=framed.on())
     _picked = None
     _in_scan = tk.BooleanVar(value=panel_in_scan()) if panel else None
     _rig_radar = tk.BooleanVar(value=rig_radar())
@@ -920,6 +958,9 @@ def prefs(parent, worth=(), panel=True):
     line(lambda f: nb.Button(f, text="Place the map",
                              command=lambda: place(frame.nametowidget("."))),
          lambda f: nb.Label(f, text="Drag it, any monitor, then double-click or Esc."))
+    line(lambda f: nb.Checkbutton(
+        f, text="Map, guide arrow and rig radar as normal windows, for VR (Desktop+) - move them by the title bar",
+        variable=_windowed))
     line(lambda f: nb.Label(f, text="Painted means driven within "
                                     f"{coverage.SCAN_RADIUS_M / 1000:.0f} km, not scanned."))
     line(lambda f: nb.Checkbutton(
@@ -1045,6 +1086,9 @@ def place(root=None):
     global _placing, _held
     if _placing:
         return _lock()
+    if framed.on():
+        _notice_now("move it by its title bar")
+        return False
     if (_window is None or not _window.winfo_exists()) and (root is None or not _build(root)):
         _notice_now("no map window here to place")
         return False
@@ -1166,8 +1210,14 @@ def _open_folder():
 
 
 def prefs_changed():
-    global _placed, _drawn
+    global _placed, _drawn, _closed
+    _closed = False
     if config is not None:
+        if _windowed is not None and bool(_windowed.get()) != framed.on():
+            config.set(framed.KEY, bool(_windowed.get()))
+            _rebuild()
+            overlay.reopen()
+            rigradar.reopen()
         if _enabled is not None:
             config.set(ENABLED_KEY, bool(_enabled.get()))
         if _corner is not None:
@@ -1221,23 +1271,28 @@ def _build(root):
     if _window is not None and _window.winfo_exists():
         return True
     try:
+        windowed = framed.on()
         _window = tk.Toplevel(root)
         _window.withdraw()
-        _window.overrideredirect(True)
         _window.configure(bg=KEY)
-        _window.attributes("-topmost", True)
-        try:
-            # Nothing is drawn in the key colour. It is set because the
-            # click-through style needs a layered window to have been given
-            # attributes, and this is the call that gives them.
-            _window.attributes("-transparentcolor", KEY)
-            _window.attributes("-alpha", MAP_ALPHA)
-        except tk.TclError:
-            pass
+        if windowed:
+            framed.make(_window, "RhinoSpotter minimap", WINDOW_KEY, _close)
+        else:
+            _window.overrideredirect(True)
+            _window.attributes("-topmost", True)
+            try:
+                # Nothing is drawn in the key colour. It is set because the
+                # click-through style needs a layered window to have been given
+                # attributes, and this is the call that gives them.
+                _window.attributes("-transparentcolor", KEY)
+                _window.attributes("-alpha", MAP_ALPHA)
+            except tk.TclError:
+                pass
         _canvas = tk.Canvas(_window, bg=palette.PANEL, highlightthickness=0, borderwidth=0)
         _canvas.pack()
         _window.update_idletasks()
-        overlay._click_through(_window)
+        if not windowed:
+            overlay._click_through(_window)
         try:
             _handle = _user32().GetParent(_window.winfo_id()) or None
         except (ImportError, AttributeError, OSError):
@@ -1280,6 +1335,15 @@ def _place(side, where, rect, base=None):
     tick, HWND_TOPMOST re-sent every overlay.TOPMOST_EVERY_S and on a re-show."""
     global _placed, _shown
     _, _, _, width, height = _layout(side, base)
+    if framed.on():
+        if (width, height) != _placed:
+            _canvas.config(width=width, height=height)
+            _placed = (width, height)
+        if not _shown:
+            framed.show(_window)
+            _shown = True
+        framed.remember(_window, WINDOW_KEY)
+        return
     if rect:
         left, top, right, bottom = rect
     else:
