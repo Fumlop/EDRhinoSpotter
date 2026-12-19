@@ -22,9 +22,12 @@ after each bookmark (variant C): orange since the last bookmark, white before it
 9. Wrong across the 180th meridian.
 10. Slows EDMC: a draw much longer than without a trail.
 11. Standing still adds to it (Status.json drifts by 1 m) or redraws.
-12. Saved map or shared picture carries the trail.
+12. The saved map carries the trail.
 
 ## Not covered
 
+- The shared picture: `coverage.picture` is drawn from the mask and never gets the trail.
+- Launched again within 250 m of where the Rhino was docked: the trail goes on, as built.
+- The last 50 m before a bookmark stay orange: no point was kept there yet.
 - The real game: its Status.json rate while driving, legibility over a real scene.
 - A pause of EDMC during which the Rhino drives more than 250 m: the trail starts new, as built.

@@ -512,8 +512,8 @@ def update(root, status, system=None, ids=None, ground=None):
         _in_srv = True
         body, lat, lon, radius, heading = fix
         _here = (lat, lon)
-        _trail.add(body, lat, lon, radius)
         in_reach = _coverage.add(lat, lon)
+        _trail.add(body, lat, lon, radius)
         index = spotmark.location_index(status)
         if index is not None:
             _coverage.location = index
@@ -1518,8 +1518,8 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
           view=coverage.VIEW_M, ship=False, scan=False, way=()):
     global _photo
     unit, pad, band, width, height = _layout(side, base)
-    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship, scan,
-                            way)
+    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base,
+                            ship, scan, way)
     data = io.BytesIO()
     image.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(data=base64.b64encode(data.getvalue()))

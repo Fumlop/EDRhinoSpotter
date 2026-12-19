@@ -659,6 +659,8 @@ def minimap_image(root, scale):
                                              y1 + (y2 - y1) * i / steps,
                                              heading, minimap.coverage.IN_SRV), SYSTEM,
                                ground=of)
+            if (x2, y2) == launches[-1][2]:
+                minimap._trail.bookmark()       # the trail white up to here, orange after
         if track is not launches[-1]:
             # Back in the ship for the hop: nothing painted until the next launch.
             minimap.update(root, reading(*track[-1], 0, 0x1000000), SYSTEM, ground=of)

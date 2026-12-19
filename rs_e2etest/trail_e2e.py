@@ -183,9 +183,12 @@ try:
     # 1, 2, 3: 7 km north, then the picture
     start()
     drive(0, 7000)
-    got = look("1_line", (0, 6700), (0, 6000), (0, 4500), (0, 3000), (0, 1600))
+    got = look("1_line", (0, 6700), (0, 6000), (0, 4500), (0, 2500), (0, 1800))
     check("1 orange behind the Rhino", got[0][1] == got[1][1] == "orange", got)
-    check("2 still there 4 km back, gone 5.4 km back", got[3][1] and not got[4][1], got)
+    check("2 still there 4.5 km back, gone 5.2 km back", got[3][1] and not got[4][1], got)
+    kept = minimap._trail._points
+    check("2 4.9 to 5 km are kept", 4900 <= kept[-1][2] - kept[0][2] <= 5000,
+          round(kept[-1][2] - kept[0][2]))
     force = [f for f, _ in got[:4]]
     check("3 fades: each place further back is weaker",
           force[1] > force[2] > force[3] > 0 and force[0] >= force[1], force)
@@ -194,16 +197,20 @@ try:
     start()
     drive(0, 2000), drive(300, 2000), drive(300, 0), drive(600, 0), drive(600, 2000)
     got = look("2_bends", (300, 1000), (0, 1500), (0, 500))
-    check("2 bends: 3.3 km driven back is there, 5.1 km is gone though 1.6 km away",
-          got[0][1] and not got[2][1], got)
+    check("2 bends: 3.3 km driven back is there, 5.1 km is gone though 800 m away",
+          got[0][1] and not got[1][1] and not got[2][1], got)
 
     # 4, 8: a bookmark, then on
     start()
     drive(0, 2000)
     before = look("4_before", (0, 1500))
-    bookmark()
+    minimap._drawn, old = None, shown()
     tick()
-    now = look("4_bookmark", (0, 1500))
+    bookmark()
+    tick()                          # one reading, standing still
+    image = shown("4_bookmark")
+    now = [line(image, without(), 0, 1500)]
+    check("4 the bookmark redraws the map without a move", image.tobytes() != old.tobytes())
     drive(2000, 2000)
     after = look("4_after", (0, 1500), (1000, 2000))
     check("4 orange before any bookmark", before[0][1] == "orange", before)
@@ -212,7 +219,7 @@ try:
           [c for _, c in after] == ["white", "orange"], after)
     image = shown()
     dot = [image.getpixel(p) for p in spot(image, 0, 2000)]
-    check("8 the bookmark dot covers the line", palette.rgb(palette.FG_SOFT) in dot, dot[12])
+    check("8 the bookmark dot covers the line", palette.rgb(palette.FG_SOFT) == dot[12], dot[12])
     middle = [image.getpixel(p) for p in spot(image, *place)]
     check("8 the Rhino marker covers the line", middle[12] == without().getpixel(
         (image.width // 2, image.height // 2)), middle[12])
@@ -253,8 +260,11 @@ try:
     start()
     drive(0, 2000)
     minimap.config.values[minimap.SHIP_KEY] = True
-    place[:] = 0, 2000
-    tick(SHIP_FLAGS, Altitude=30.0, Flags2=0)
+    count = len(minimap._trail._points)
+    for y in (1900, 1800, 2000):
+        place[:] = 0, y
+        tick(SHIP_FLAGS, Altitude=30.0, Flags2=0)
+    check("6 flying adds nothing to the trail", len(minimap._trail._points) == count, count)
     ship, up = shown("6_ship"), minimap._shown
     minimap._trail, kept = trail.Trail(), minimap._trail
     minimap._drawn = None
@@ -278,7 +288,21 @@ try:
     drive(1500, 0)
     got = look("9_meridian", (1000, 0), (-1000, 0))
     check("9 across the 180th meridian: one line", [c for _, c in got] == ["orange", "orange"], got)
+    drive(1500, 600), drive(-1500, 600)
+    got = look("9_back", (1000, 600), (-1000, 600), (0, 300))
+    check("9 and back west: one line, nothing across the map",
+          [c for _, c in got] == ["orange", "orange", ""], got)
     origin[:] = LAT, LON
+
+    # 5: how far apart two readings may be
+    start()
+    drive(0, 1920, step=240)
+    got = look("5_fast", (0, 1000))
+    check("5 a reading every 240 m: one line", got[0][1] == "orange", got)
+    start()
+    drive(0, 2080, step=260)
+    check("5 every 260 m: not driven, no line", len(minimap._trail._points) == 1,
+          len(minimap._trail._points))
 
     # 11: standing still
     start()

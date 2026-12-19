@@ -139,10 +139,10 @@ Borderless or windowed mode only.
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/minimap.png?v=8.5.0" width="230" alt="Minimap, no center"></td>
-    <td align="center"><img src="docs/minimap-center.png?v=8.5.0" width="230" alt="Minimap, center set"></td>
-    <td align="center"><img src="docs/minimap-big.png?v=8.5.0" width="300" alt="Minimap at 2x with distances"></td>
-    <td align="center"><img src="docs/minimap-ship.png?v=8.5.0" width="230" alt="Minimap in the ship, no saved map"></td>
+    <td align="center"><img src="docs/minimap.png?v=8.5.0-1" width="230" alt="Minimap, no center"></td>
+    <td align="center"><img src="docs/minimap-center.png?v=8.5.0-1" width="230" alt="Minimap, center set"></td>
+    <td align="center"><img src="docs/minimap-big.png?v=8.5.0-1" width="300" alt="Minimap at 2x with distances"></td>
+    <td align="center"><img src="docs/minimap-ship.png?v=8.5.0-1" width="230" alt="Minimap in the ship, no saved map"></td>
   </tr>
   <tr>
     <td align="center"><em>Driving</em></td>
