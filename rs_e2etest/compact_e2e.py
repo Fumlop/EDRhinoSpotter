@@ -143,7 +143,7 @@ try:
     main.build(root)
     status(0)
     root.update()
-    version = f"RhinoSpotter {main.update.RUNNING}"
+    version = f"Version {main.update.RUNNING}"
     rhino = find(main._frame, tk.Button, text="RhinoData")
 
     # 1. default on

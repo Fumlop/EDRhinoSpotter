@@ -176,7 +176,7 @@ try:
     check("2 copy has no RhinoData button; EDMC's panel has one",
           find(dock, tk.Button, text="RhinoData") is None
           and find(main._frame, tk.Button, text="RhinoData") is not None, "")
-    version = f"RhinoSpotter {main.update.RUNNING}"
+    version = f"Version {main.update.RUNNING}"
     check("2 copy has no version label or landable count; EDMC's panel has both",
           find(dock, tk.Label, text=version) is None and copy().get("count") is None
           and find(main._frame, tk.Label, text=version) is not None and main._scan_count is not None, "")
@@ -192,7 +192,7 @@ try:
     uipress.rig(uipress.rays(dock), 4)
     main._amount.set("Low")
     main._density.set("")
-    amount_copy = uipress.chips(dock, "Low", "Med", "High", "Depleted")
+    amount_copy = uipress.chips(dock, "Low", "Med", "High", "Empty")
     uipress.chips(dock, "Low", "Med", "High").buttons["High"].invoke()
     check("3 Location typed in the copy reaches main._loc", main._loc.get() == "7", repr(main._loc.get()))
     check("3 Rigs pressed in the copy reaches main._rigs", main._rigs.get() == "4", repr(main._rigs.get()))

@@ -78,7 +78,7 @@ try:
     check("1 Amount starts at High", main._amount.get() == "High", repr(main._amount.get()))
 
     # 3. one button per amount, High pressed
-    row = uipress.chips(main._frame, "Low", "Med", "High", "Depleted")
+    row = uipress.chips(main._frame, "Low", "Med", "High", "Empty")
     check("3 buttons Low, Med, High, Depleted, High pressed",
           row is not None and [b.cget("look") for b in row.buttons.values()]
           == ["plain", "plain", "picked", "plain"], row)

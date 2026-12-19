@@ -280,7 +280,7 @@ def _panel(parent, docked=False, wide=False):
         head = tk.Frame(frame)
         head.grid(row=0, column=0, columnspan=4, sticky="we")
         head.columnconfigure(1, weight=1)
-        tk.Label(head, text=f"RhinoSpotter {update.RUNNING}", anchor="w").grid(
+        tk.Label(head, text=f"Version {update.RUNNING}", anchor="w").grid(
             row=0, column=0, sticky="w", padx=2, pady=(4, 2))
 
         # Up here with the system-level things, not down beside the button. How
@@ -353,7 +353,7 @@ def _panel(parent, docked=False, wide=False):
 
     # One line under the buttons (_show_line): status or upload in `status`, else
     # the honk/FSS hint in `hint`, MUTED. Same cell; both off the grid while empty.
-    status = tk.Label(frame, text="", anchor="w", wraplength=320, justify="left")
+    status = tk.Label(frame, text="", anchor="w", wraplength=uiscale.px(270), justify="left")
     status.grid(row=8, column=0, columnspan=6, sticky="w", padx=2, pady=(0, 2))
     status.grid_remove()
     hint = tk.Label(frame, text="", anchor="w", fg=palette.MUTED)
@@ -404,12 +404,11 @@ def _place_wide(frame, rows, buttons):
 
 def rig_beam(parent, variable, word=True):
     """1 to deposit.MAX_RIGS on `variable` as widgets.beam, in the colour of their medal."""
-    names = {palette.BRONZE: ", bronze", palette.SILVER: ", silver", palette.GOLD: ", gold"}
-
     def say(rigs):
         if not rigs:
             return "not set"
-        return f"{rigs} rig{'s' if rigs > 1 else ''}{names.get(medal.colour(rigs), '')}"
+
+        return f"{rigs} rig{'s' if rigs > 1 else ''}"
 
     return widgets.beam(parent, variable, deposit.MAX_RIGS,
                         lambda rigs: medal.colour(rigs) or palette.ACCENT, say if word else None)
@@ -420,7 +419,7 @@ def amount_chips(parent, variable):
     return widgets.chips(parent, variable, [
         (name, text, palette.ALERT if name == "Depleted" else palette.ACCENT, f"Amount {name}")
         for name, text in (("Low", "Low"), ("Medium", "Med"), ("High", "High"),
-                           ("Depleted", "Depleted"))])
+                           ("Depleted", "Empty"))])
 
 
 def density_chips(parent, variable):
@@ -435,7 +434,7 @@ def terrain_chips(parent, variable):
     return widgets.chips(parent, variable, [
         (name, word, scan.terrain_colour(name), scan.TERRAIN_WORDS[name].capitalize(),
          _terrain_icon(name))
-        for name, word in zip(cards.TERRAINS[1:], ("Flat", "Hills", "Too rough"))])
+        for name, word in zip(cards.TERRAINS[1:], ("Flat", "Hills", "Rough"))])
 
 
 def _terrain_icon(name):

@@ -67,7 +67,7 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 The same material within 120 m updates the bookmark that is already there instead of adding a new one.
 With a team server: where a team bookmark and your own are the same deposit, only the team's is shown and counted. Yours is kept and comes back when the team's goes.
 
-**Terrain**: click Flat, Hills or Too rough. A second click on any pressed button clears it, on the beam too.
+**Terrain**: click Flat, Hills or Rough. A second click on any pressed button clears it, on the beam too.
 
 **Without leaving the game:** **Ctrl+Alt+X** opens the same fields over Elite. The keys 1 to 6 set the rigs, Enter saves, Esc closes.
 

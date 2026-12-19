@@ -22,7 +22,7 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 - Buttons are shaded, with more room between them; a picked one is lit from inside. Amount, Density and Terrain are buttons in one click each, same order in the panel, the Bookmark and the Edit window.
 - RhinoData: the card starts with the way, tons left and rigs, then Guide me there and the other buttons, then the map. Rigs as bars in each row, guide arrow at its end.
 - Panel above the bookmark list: in a narrow window the fields move below each other. Was: cut off.
-- EDMC panel: 80 px narrower, the title no longer pushes the fields to the right. With the fields hidden RhinoData sits at the left.
+- EDMC panel narrower: the title reads "Version 8.5.0" and no longer pushes the fields to the right, the buttons read Empty (was Depleted) and Rough (was Too rough). With the fields hidden RhinoData sits at the left.
 - Material above the bookmark list: 17 characters wide, longer names end in "…". Was: the drop-down mark over the text.
 - Messages start with a sign: done, failed, or what to do next. Failed ones are red.
 - "bookmarks uploaded" and "team bookmarks received" leave the panel after 1 minute. Failed ones stay until the next try.

@@ -90,9 +90,9 @@ def beam_checks(beam, words):
         rigs.set(str(n) if n else "")
         root.update()
         seen.append((words.cget("text"), main._frame.winfo_reqwidth()))
-    check("4 the count and the medal in words",
-          [text for text, _w in seen] == ["not set", "1 rig", "2 rigs", "3 rigs", "4 rigs, bronze",
-                                          "5 rigs, silver", "6 rigs, gold"], seen)
+    check("4 the count in words",
+          [text for text, _w in seen] == ["not set", "1 rig", "2 rigs", "3 rigs", "4 rigs",
+                                          "5 rigs", "6 rigs"], seen)
     check("4 one width for every count", len({width for _t, width in seen}) == 1, seen)
 
 
@@ -157,13 +157,13 @@ def edit_checks():
               box.winfo_exists() and note.get("1.0", "end").startswith("ridge\n"))
         note.insert("end", "x" * 300)
         uipress.rig(uipress.rays(box), 6)
-        uipress.chip(box, "Too rough").invoke()
+        uipress.chip(box, "Rough").invoke()
         next(w for w in uipress.walk(box) if isinstance(w, tk.Button)
              and w.cget("text") == "Save").invoke()
 
     def no_note(box):
         next(w for w in uipress.walk(box) if isinstance(w, tk.Text)).delete("1.0", "end")
-        key(uipress.chip(box, "Too rough"), "Escape")
+        key(uipress.chip(box, "Rough"), "Escape")
         check("6 Esc closes the window", not box.winfo_exists())
 
     def emptied(box):
@@ -195,7 +195,7 @@ def width_checks():
               dock.cells is cells, f"pane {dock.winfo_width()} px")
         edge = dock.winfo_rootx() + dock.winfo_width()
         fields = [main._docked["card"], uipress.rays(dock), *uipress.chips(dock, "Low", "Med", "High",
-                                                                          "Depleted").buttons.values()]
+                                                                          "Empty").buttons.values()]
         ends = [w.winfo_rootx() + w.winfo_width() for w in fields]
         whole = all(w.winfo_width() >= w.winfo_reqwidth() for w in fields)
         check(f"7 window {width} px: Bookmark, beam and Amount whole and inside the pane",
@@ -245,7 +245,7 @@ try:
     uipress.rig(copy, 5)
     root.update()
     check("8 a press on the copy in RhinoData shows on EDMC's panel",
-          main._rigs.get() == "5" and words.cget("text") == "5 rigs, silver", words.cget("text"))
+          main._rigs.get() == "5" and words.cget("text") == "5 rigs", words.cget("text"))
     edit_checks()
     width_checks()
     for n in (0, 3, 6):

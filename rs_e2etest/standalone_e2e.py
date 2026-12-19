@@ -356,7 +356,7 @@ def part_a():
     append("".join(SCANS))
     counted = ui_wait(lambda: len(main._register), 5)
     check("3 appended Scan: bodies in the register", counted, counted)
-    version = f"RhinoSpotter {main.update.RUNNING}"
+    version = f"Version {main.update.RUNNING}"
     labels = ui(lambda: [str(w.cget("text")) for w in main._frame.winfo_children()
                          if isinstance(w, main.tk.Label)])
     buttons = ui(lambda: [str(b.cget("text")) for w in main._frame.winfo_children()
