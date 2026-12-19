@@ -19,12 +19,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 SYSTEM, BODY, LOC = "Aramo", "Aramo AB 1 a", 11
 # name, EDMC ui_scale % applied to Tk, ui_scale % uiscale sees (100 at 200: the code before #41)
-# seen 0: no `theme` module at all (standalone.py).
-CASES = [("100", 100, 100), ("150-old", 150, 100), ("150", 150, 150), ("200", 200, 200),
-         ("no-theme", 100, 0)]
+# seen 0: no `theme` module at all (standalone.py). Last: Windows' display scaling %, in Tk's own
+# scaling before EDMC touches it (EDMC.exe is dpiAware).
+CASES = [("100", 100, 100, 100), ("150-old", 150, 100, 100), ("150", 150, 150, 100),
+         ("200", 200, 200, 100), ("no-theme", 100, 0, 100), ("win125", 100, 100, 125),
+         ("win150", 100, 100, 150), ("win125-150", 150, 150, 125)]
 
 
-def child(out, applied, seen):
+def child(out, applied, seen, windows):
     data = os.path.join(out, "localappdata")
     os.environ["LOCALAPPDATA"] = data
     sys.path.insert(0, PLUGIN)
@@ -33,7 +35,7 @@ def child(out, applied, seen):
 
     root = tk.Tk()
     root.withdraw()
-    default = float(root.tk.call("tk", "scaling"))
+    default = 96 / 72 * windows / 100.0
     root.tk.call("tk", "scaling", default * applied / 100.0)
     # EDMC's theme as far as uiscale reads it: set before any plugin import, as EDMC does.
     if seen:
@@ -41,10 +43,10 @@ def child(out, applied, seen):
             default_ui_scale=default, startup_ui_scale=seen))
 
     from rs_core import cards, coverage, database
-    from rs_ui import main, minimap, overlay, rigradar, scan, uiscale
+    from rs_ui import main, minimap, rigradar, scan, uiscale
     assert database.PATH.startswith(data), database.PATH
     if seen and seen != applied:
-        uiscale.fixed = lambda font, widget: (font[0], round(font[1]), *font[2:])      # the code before #41: point fonts
+        uiscale.fixed = lambda font: (font[0], round(font[1]), *font[2:])      # the code before #41: point fonts
 
     coverage.clear_old_textures = lambda: None
     scan.spotmark.read_status = lambda: {}
@@ -117,8 +119,7 @@ def child(out, applied, seen):
                      if a[1][0] < b[1][2] and b[1][0] < a[1][2] and a[1][1] < b[1][3] and b[1][1] < a[1][3]]
         outside += [f"{side}px {t!r} {box}" for t, box in items if box[0] < 0 or box[2] > width]
 
-    canvas = tk.Canvas(root)
-    fonts = {name: tkfont.Font(root=root, font=uiscale.fixed(font, canvas)).metrics("linespace")
+    fonts = {name: tkfont.Font(root=root, font=uiscale.fixed(font)).metrics("linespace")
              for name, font in (("minimap keys", minimap.KEY_FONT), ("minimap bold", ("Segoe UI", 10, "bold")),
                                 ("rigradar", rigradar.FONT), ("guide", ("Segoe UI", 16, "bold")))}
     result = {"tk_scaling": float(root.tk.call("tk", "scaling")), "factor": uiscale.factor(),
@@ -138,7 +139,7 @@ def parent():
     out = e2eout.fresh(__file__)
     live = os.path.join(os.environ["LOCALAPPDATA"], "RhinoSpotter", "db", "rhinospotter.db")
     got = {}
-    for name, applied, seen in CASES:
+    for name, applied, seen, windows in CASES:
         case = os.path.join(out, f"case-{name}")
         os.makedirs(os.path.join(case, "localappdata", "RhinoSpotter", "db"))
         src = sqlite3.connect(f"file:{live}?mode=ro", uri=True)
@@ -146,7 +147,8 @@ def parent():
         src.backup(dst)
         src.close()
         dst.close()
-        run = subprocess.run([sys.executable, __file__, case, str(applied), str(seen)],
+        run = subprocess.run([sys.executable, __file__, case, str(applied), str(seen),
+                              str(windows)],
                              capture_output=True, text=True, timeout=120)
         path = os.path.join(case, "result.json")
         got[name] = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {"error": run.stderr[-800:]}
@@ -183,7 +185,15 @@ def parent():
         check("6 minimap: keys line fits its band at 200 %",
               new["overlay_linespace"]["minimap keys"] <= new["minimap_band"],
               f"{new['overlay_linespace']['minimap keys']} px in {new['minimap_band']} px")
-        for k in ("100", "150-old", "200"):
+        for k in ("win125", "win150", "win125-150"):
+            g = got[k]
+            check(f"9 {k}: overlay fonts as at 100 % (+-2: whole points at this scaling)",
+                  all(abs(a["overlay_linespace"][f] - v) <= 2 for f, v in g["overlay_linespace"].items()),
+                  g["overlay_linespace"])
+            check(f"9 {k}: no clipped text in RhinoData, or the window as wide as the screen",
+                  count[k] == 0 or g["window"][0] == g["screen"][0],
+                  f"window {g['window']} on {g['screen']}, {json.dumps(g['clipped'])}")
+        for k in ("100", "150-old", "200", "win125", "win150", "win125-150"):
             g = got[k]
             dropped = {side: 6 - n for side, n in g["minimap_keys"].items() if n != 6}
             ok = not g["minimap_overlaps"] and not g["minimap_outside"] and not dropped
@@ -208,7 +218,7 @@ def parent():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4:
-        child(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
+    if len(sys.argv) == 5:
+        child(sys.argv[1], *map(int, sys.argv[2:]))
     else:
         parent()

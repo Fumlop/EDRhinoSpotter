@@ -167,11 +167,11 @@ def _draw(fix):
     c.create_rectangle(0, top, SIZE + 2 * BORDER - 1, top + BAND + HINT - 1, fill=palette.PANEL,
                        outline=palette.RULE)
     c.create_text(middle, top + BAND / 2 + 1, text=("\u2713 " if _clear else "\u2715 ") + _text,
-                  font=uiscale.fixed(FONT, c), fill=palette.GOOD if _clear else palette.WARN,
+                  font=uiscale.fixed(FONT), fill=palette.GOOD if _clear else palette.WARN,
                   tags="line")
     if _button:
         c.create_text(middle, top + BAND + HINT / 2 - 2,
-                      text=hide_line(_button), font=uiscale.fixed(HINT_FONT, c),
+                      text=hide_line(_button), font=uiscale.fixed(HINT_FONT),
                       fill=palette.FG_SOFT, tags="hint")
     _place()
 

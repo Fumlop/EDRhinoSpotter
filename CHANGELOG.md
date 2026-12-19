@@ -18,6 +18,8 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 - Bookmarks on the map: a thin ring in the medal's colour from 4 rigs on. Depleted ones are grey, the letters too.
 - Letters on the map by price: of the materials with the same first letter the dearest has one letter, the next two, all others three (Periclase P, Platinum PL, Palladium PAL). Helium H and Helium-3 H3 stay.
 - Shortcuts under the minimap: two a row, 150 % of the old size, each key with its word, "Hold Ctrl + Alt, then press" once above them; RhinoData is now among them. The next useful key is gold: Set center until there is one, then Bookmark. A remapped key shows what it needs beyond Ctrl + Alt.
+- Minimap: the game shows through a third of the pixels of the ground outside; the driven area, letters and rings stay whole.
+- Windows display scaling: the text of the minimap, guide arrow and rig radar no longer grows out of its rows. RhinoData's columns and the panel grow with Windows' scaling as their text does. Was: cut text at 125 % and more.
 - Rig radar: a round scope, the game shows through it. Within 80 m of a placed rig it is half see-through teal, so drive out of the teal; red rim too close, green rim far enough, the metres at the line to the nearest rig. Text "Too close: drive 30 m on". Was: bands on a 10 m raster.
 - Buttons are shaded, with more room between them; a picked one is lit from inside. Amount, Density and Terrain are buttons in one click each, same order in the panel, the Bookmark and the Edit window.
 - RhinoData: the card starts with the way, tons left and rigs, then Guide me there and the other buttons, then the map. Rigs as bars in each row, guide arrow at its end.

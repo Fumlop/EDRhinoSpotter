@@ -575,7 +575,7 @@ def _line(cx, cy, text, colour, font):
     if not text:
         return
 
-    made = uiscale.fixed(font, _canvas)
+    made = uiscale.fixed(font)
     for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)):
         _canvas.create_text(cx + dx, cy + dy, text=text, fill=palette.BG, font=made, tags="edge")
     _canvas.create_text(cx, cy, text=text, fill=colour, font=made)

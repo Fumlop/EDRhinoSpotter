@@ -726,6 +726,8 @@ DEEP_SIGMA = 14             # mask px, 50 m each: how far in the rim's light goe
 SHADOW_SIGMA = 3            # mask px: the driven area's shadow on the ground outside
 BLUR_REACH = 46             # mask px a stamp changes outside its disc, by DEEP_SIGMA
 LIT_TOP = 178               # brightness of the 97 % brightest pixel of a lit texture
+SEE_THROUGH = 5             # of 16 px of the ground outside show the game, on the overlay
+BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))     # dither order, 4 x 4 px
 DARKEST = 4                 # of 255: arrow.KEY (1, 1, 1) is see-through on the overlays
 GRID_SHARE = 0.10           # of FG in a grid line on a texture
 DASH_M, DASH_GAP_M = 80.0, 250.0        # the circles to drive, on a texture
@@ -1308,6 +1310,7 @@ def _marker(heading, size):
 
 
 _glass = {}              # side -> L mask
+_holes = {}              # side -> L mask, SEE_THROUGH
 
 
 def _under_glass(image):
@@ -1321,8 +1324,22 @@ def _under_glass(image):
     image.paste(palette.rgb(palette.BG), mask=_glass[side])
 
 
+def _let_through(image, plain, painted, key):
+    """`key` in SEE_THROUGH of 16 px of the ground outside the `painted` area, evenly spread;
+    what was drawn on `plain` since stays whole."""
+    side = image.width
+    if side not in _holes:
+        _holes[side] = Image.new("L", (side, side))
+        _holes[side].putdata([255 * (BAYER[y % 4][x % 4] < SEE_THROUGH)
+                              for y in range(side) for x in range(side)])
+    red, green, blue = ImageChops.difference(image, plain).split()
+    drawn = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    whole = ImageChops.lighter(drawn, painted).point(lambda value: 0 if value else 255)
+    image.paste(key, mask=ImageChops.multiply(whole, _holes[side]))
+
+
 def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M, base=None,
-           ship=False, scan=False):
+           ship=False, scan=False, key=None):
     """The map, side x side, the SRV at (x, y) in the middle, north up.
 
     A crop of the kept layer with the bookmarks and the marker on top - the
@@ -1338,6 +1355,7 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
 
     `ship` draws a dashed SCAN_RADIUS_M ring around (x, y): where an SRV dropped here scans (#27).
     `scan` draws a dotted 1 px SCAN_RADIUS_M ring around (x, y): the Rhino's scanner reach (#42).
+    `key`: the window's see-through colour, for the game to show through the ground outside.
     """
     # The painted ground is never drawn finer than the full view needs: zoomed
     # in, a smaller crop of it is scaled up. Drawn at the zoomed scale, the
@@ -1354,6 +1372,7 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
         image = image.resize((side, side), Image.BILINEAR)
     if texture_name(coverage.ground):
         _under_glass(image)
+    plain = image.copy() if key else None
     scale = side / (2 * view)
     spots = [(side / 2 + (mx - x) * scale, side / 2 - (my - y) * scale, *rest)
              for mx, my, *rest in marks]
@@ -1371,4 +1390,14 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
         _scan_ring(image, side, SCAN_RADIUS_M * scale)
     marker = _marker(heading, size)
     image.paste(marker, ((side - size) // 2, (side - size) // 2), marker)
+    if key:
+        mask = coverage.mask
+        per_m = mask.width / (2 * REACH_M)
+        at_x, at_y = mask.width / 2 + x * per_m, mask.height / 2 - y * per_m
+        reach = view * per_m
+        painted = mask.transform((side, side), Image.AFFINE,
+                                 (2 * reach / side, 0, at_x - reach, 0, 2 * reach / side, at_y - reach),
+                                 Image.BILINEAR)
+        _let_through(image, plain, painted, key)
+
     return image

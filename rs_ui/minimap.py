@@ -1166,7 +1166,7 @@ def _preview():
     _canvas.create_rectangle(1, 1, width - 2, full - 2, outline=palette.ACCENT, width=2)
     _canvas.create_text(width / 2, full / 2, text="Minimap\n\ndrag it here\ndouble-click or Esc",
                         fill=palette.FG, justify="center",
-                        font=uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold"), _canvas))
+                        font=uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold")))
     _drawn = None                            # the SRV draws over it on its next tick
     _place(side, corner(), rect, base)
 
@@ -1319,9 +1319,9 @@ def _build(root):
             _window.overrideredirect(True)
             _window.attributes("-topmost", True)
             try:
-                # Nothing is drawn in the key colour. It is set because the
-                # click-through style needs a layered window to have been given
-                # attributes, and this is the call that gives them.
+                # coverage.SEE_THROUGH of the ground outside is drawn in KEY. It is set also because
+                # the click-through style needs a layered window to have been given attributes, and
+                # this is the call that gives them.
                 _window.attributes("-transparentcolor", KEY)
                 _window.attributes("-alpha", MAP_ALPHA)
             except tk.TclError:
@@ -1396,7 +1396,7 @@ def _shortcuts(top, width, pad, unit, notice, following):
     room, cap_h = width - 2 * pad, round(KEY_CAP * unit)
     for percent in range(100, 45, -5):
         family, points = KEY_FONT
-        font = uiscale.fixed((family, points * unit * percent / 100), _canvas)
+        font = uiscale.fixed((family, points * unit * percent / 100))
         face = tkfont.Font(root=_canvas, font=font)
         caps = {key_id: max(cap_h, face.measure(label) + round(6 * unit))
                 for key_id, label in labels.items()}
@@ -1421,7 +1421,7 @@ def _shortcuts(top, width, pad, unit, notice, following):
 def _fitting(text, font, unit, room):
     """`font` (points at a 240 px map) times `unit`, smaller where `text` is wider than `room`."""
     family, points = font
-    made = uiscale.fixed((family, points * unit), _canvas)
+    made = uiscale.fixed((family, points * unit))
     wide = tkfont.Font(root=_canvas, font=made).measure(text)
     if wide <= room:
         return made
@@ -1511,14 +1511,17 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
           view=coverage.VIEW_M, ship=False, scan=False):
     global _photo
     unit, pad, band, width, height = _layout(side, base)
-    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship, scan)
+    # Whole while it is dragged: a click on a see-through pixel goes to the game.
+    key = KEY if overlay.win32() and not (framed.on() or _placing) else None
+    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship, scan,
+                            key)
     data = io.BytesIO()
     image.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(data=base64.b64encode(data.getvalue()))
 
     # Pixel fonts: the bands are px from _layout, EDMC's UI scale must not grow the type (#41).
-    small = uiscale.fixed(("Consolas", max(8, round(9 * unit))), _canvas)
-    bold = uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold"), _canvas)
+    small = uiscale.fixed(("Consolas", max(8, round(9 * unit))))
+    bold = uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold"))
     top = pad + band
 
     _canvas.delete("all")

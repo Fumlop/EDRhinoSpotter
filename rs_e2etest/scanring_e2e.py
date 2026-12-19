@@ -253,6 +253,26 @@ try:
 
     # 9. standalone
     saved, minimap.config = minimap.config, None
+    from PIL import Image
+
+    image = pictures[-1][2]
+    cover = minimap._coverage
+    key = Image.new("RGB", image.size, minimap.KEY).getpixel((0, 0))
+    side, per_m = image.width, pictures[-1][0][4] / (2 * pictures[-1][0][7])
+    x, y = pictures[-1][0][1:3]
+    in_teal, outside = [], []
+    for px in range(side):
+        for py in range(side):
+            at = ((x + (px - side / 2) / per_m) / coverage.MASK_M_PER_PX + coverage.MASK_PX / 2,
+                  coverage.MASK_PX / 2 - (y - (py - side / 2) / per_m) / coverage.MASK_M_PER_PX)
+            inside = [cover.mask.getpixel((int(at[0]) + dx, int(at[1]) + dy))
+                      for dx in (-2, 0, 2) for dy in (-2, 0, 2)]
+            if all(inside) or not any(inside):
+                (in_teal if all(inside) else outside).append(image.getpixel((px, py)) == key)
+    check("10 the game shows through 25-32 % of the ground outside, nowhere in the driven area",
+          0.25 <= sum(outside) / len(outside) <= 0.32 and in_teal and not any(in_teal),
+          f"{sum(outside)} of {len(outside)}, {sum(in_teal)} of {len(in_teal)}")
+
     check("9 config None: scan_ring() False", minimap.scan_ring() is False)
     minimap.config = saved
 except Exception:
