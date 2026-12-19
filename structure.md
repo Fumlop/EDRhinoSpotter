@@ -133,6 +133,8 @@ No tkinter anywhere in here.
   mining sheet is not in it: a release carries the current one, which is why
   it moved from `ground_rules.json` to `mining_sheet.json` in 4.1.4 - older
   updaters kept the old name.
+- **[trail.py](rs_core/trail.py)** - the last 5 km driven in the Rhino as a line on the
+  minimap: orange since the last bookmark, white before it, fading out. In memory only.
 - **[coverage.py](rs_core/coverage.py)** - the minimap's painting. Every
   Status.json fix in the SRV stamps a 2 km disc onto a 400 x 400 mask, 50 m
   a pixel, anchored at the first droppoint and reaching 10 km either way.

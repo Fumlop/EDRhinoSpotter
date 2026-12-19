@@ -25,7 +25,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
-from rs_core import arrow, guide, measure, medal, palette, spotcard, spotmark
+from rs_core import arrow, guide, measure, medal, palette, spotcard, spotmark, trail
 from rs_core.logging import logger
 
 # Status.json Flags bit for "in the SRV", as EDMC's edmc_data names it.
@@ -1261,6 +1261,11 @@ def _marker_size(side):
     return max(12, int(round(side * 0.09)))
 
 
+def _trail_width(base, side):
+    """Trail line px: 2 on a 1080p game's map (238 px), a quarter more once it is zoomed."""
+    return max(2.0, base / 119) * (1.25 if side > base else 1.0)
+
+
 def _marker(heading, size):
     """The SRV: a chevron turned to the heading, or a dot without one.
     Drawn at four times the size, once per arrow.STEP degrees, and kept."""
@@ -1290,7 +1295,7 @@ def _marker(heading, size):
 
 
 def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M, base=None,
-           ship=False, scan=False):
+           ship=False, scan=False, way=()):
     """The map, side x side, the SRV at (x, y) in the middle, north up.
 
     A crop of the kept layer with the bookmarks and the marker on top - the
@@ -1306,6 +1311,7 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
 
     `ship` draws a dashed SCAN_RADIUS_M ring around (x, y): where an SRV dropped here scans (#27).
     `scan` draws a dotted 1 px SCAN_RADIUS_M ring around (x, y): the Rhino's scanner reach (#42).
+    `way` is the driving trail, trail.Trail.on, under the lines and bookmarks.
     """
     # The painted ground is never drawn finer than the full view needs: zoomed
     # in, a smaller crop of it is scaled up. Drawn at the zoomed scale, the
@@ -1326,6 +1332,9 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
     # The centre is the map's origin, so it is where (0, 0) metres lands.
     centre = (side / 2 - x * scale, side / 2 + y * scale) if coverage.centered else None
     size = _marker_size(base or side)
+    if way:
+        trail.draw(image, [(side / 2 + (wx - x) * scale, side / 2 - (wy - y) * scale, *rest)
+                           for wx, wy, *rest in way], _trail_width(base or side, side))
     if distances:
         _distances(image, spots, side, centre, 1.0 / scale, size)
     _bookmarks(image, spots, side)

@@ -30,7 +30,7 @@ import webbrowser
 from tkinter import font as tkfont, messagebox
 
 from rs_core import (arrow, cards, coverage, coverstore, database, grounds, guide, migrate,
-                     palette, rigplan, shade, spansh, spotmark, store)
+                     palette, rigplan, shade, spansh, spotmark, store, trail)
 from rs_core.logging import logger
 from rs_ui import framed, hotkey, overlay, pages, rigradar, uiscale
 
@@ -121,6 +121,7 @@ _coverage = None
 _unmapped = None
 _saved = None            # (map, version, centered, border, location) last handed to _writes
 _here = None             # (lat, lon) of the last SRV fix, for the hotkeys
+_trail = trail.Trail()   # the last 5 km driven, not saved
 _notice = None           # (text, until monotonic) on the hint line, e.g. "set center first"
 _writes = store.Debounced(write=coverstore.save)     # one pending save per (body, name)
 _in_srv = False
@@ -509,9 +510,10 @@ def update(root, status, system=None, ids=None, ground=None):
         if not _in_srv:
             _closed = False
         _in_srv = True
-        body, lat, lon, _, heading = fix
+        body, lat, lon, radius, heading = fix
         _here = (lat, lon)
         in_reach = _coverage.add(lat, lon)
+        _trail.add(body, lat, lon, radius)
         index = spotmark.location_index(status)
         if index is not None:
             _coverage.location = index
@@ -626,7 +628,7 @@ def _show_map(root, status, system, lat, lon, heading, in_reach, body, ship=Fals
              _coverage.border_m, _hint(), marks, ship, _is_unmapped())
     if state != _drawn:
         _draw(side, x, y, heading, in_reach, header, marks, _distances_shown(), base, view, ship,
-              not ship and scan_ring())
+              not ship and scan_ring(), () if ship else _trail.on(_coverage, x, y))
         _drawn = state
     _place(side, where, rect, base)
 
@@ -748,6 +750,7 @@ def bookmarked(spot):
     _fresh.append((spot.get("system"), spot.get("planet_name"), lat, lon,
                    _code(spot.get("commodity")), _value(spot.get("commodity")),
                    spot.get("rigs"), time.monotonic()))
+    _trail.bookmark()
     _drawn = None
 
 
@@ -925,6 +928,7 @@ def stop():
     _shown = _in_srv = _failed = _placing = False
     _why = _held = None
     _fresh.clear()
+    _trail.clear()
 
 
 # ---------------------------------------------------------------- settings
@@ -1511,10 +1515,11 @@ def _header(status, body, system):
 
 
 def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base=None,
-          view=coverage.VIEW_M, ship=False, scan=False):
+          view=coverage.VIEW_M, ship=False, scan=False, way=()):
     global _photo
     unit, pad, band, width, height = _layout(side, base)
-    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship, scan)
+    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base,
+                            ship, scan, way)
     data = io.BytesIO()
     image.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(data=base64.b64encode(data.getvalue()))
