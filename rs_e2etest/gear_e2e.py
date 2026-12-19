@@ -162,9 +162,9 @@ def run():
     print("tooltip")
     tips = lambda: [w for w in gear.winfo_children() if isinstance(w, tk.Toplevel)]
     gear.event_generate("<Enter>")
-    pump(root, 300)
-    check("no tooltip at 300 ms", not tips())
-    pump(root, 400)
+    pump(root, 100)
+    check("no tooltip at 100 ms", not tips())
+    pump(root, 600)
     shown = tips()
     text = shown[0].winfo_children()[0].cget("text") if shown else None
     check("tooltip at 700 ms", text == "Setting available materials", repr(text))

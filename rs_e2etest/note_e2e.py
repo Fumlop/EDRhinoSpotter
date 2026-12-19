@@ -251,8 +251,9 @@ def body():
         type_text(NOTE)
         click_at(dialog_button(dialog("Note"), "Save"))
         record = fresh()
-        on_tk(lambda: scan._save_edit(tk.Toplevel(root), record, record.get("commodity"), "3", scan.NOT_SET,
-                                      scan.NOT_SET, str(record.get("location_index"))))
+        on_tk(lambda: scan._save_edit(tk.Toplevel(root), record, record.get("commodity"), "3", "", "",
+                                      str(record.get("location_index")), record.get("terrain"),
+                                      record.get("note")))
         after = fresh()
         check("7 Edit save keeps terrain and note", (after.get("terrain"), after.get("note"), after.get("rigs"))
               == ("flat", NOTE, 3), repr((after.get("terrain"), after.get("note"), after.get("rigs"))))

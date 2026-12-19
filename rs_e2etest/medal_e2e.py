@@ -41,7 +41,7 @@ import tkinter as tk                                     # noqa: E402
 
 from PIL import Image                                    # noqa: E402
 
-from rs_core import cards, coverage, database, medal, palette   # noqa: E402
+from rs_core import cards, coverage, database, deposit, medal, palette   # noqa: E402
 from rs_ui import main, scan                             # noqa: E402
 
 assert database.PATH.startswith(DATA), database.PATH
@@ -95,8 +95,8 @@ try:
     root.update()
     def save(record, rigs):
         box = tk.Toplevel(root)
-        scan._save_edit(box, record, record.get("commodity"), str(rigs), scan.NOT_SET, scan.NOT_SET,
-                        str(record.get("location_index")))
+        scan._save_edit(box, record, record.get("commodity"), str(rigs), "", "",
+                        str(record.get("location_index")), record.get("terrain"), record.get("note"))
         root.update()
 
     def of(body):
@@ -106,7 +106,7 @@ try:
     for pos, rigs in EDITS[BODY].items():
         save(mine[pos], rigs)
     target = of(BODY)[DEPLETE_POS]
-    assert target.get("rigs") == 7, target.get("rigs")
+    assert target.get("rigs") == deposit.MAX_RIGS, target.get("rigs")     # 7 is stored as 6
     cards.set_depleted(target, True)
     save(of("Aramo AB 3 a")[0], 4)
     for record in of("Aramo AB 1 a"):
@@ -184,7 +184,7 @@ try:
                  f"{rows_by_medal[False]} without; distance x {sorted(xs)}")
     check("rail rows with and without medal seen", all(rows_by_medal.values()), str(rows_by_medal))
     check("rail distance column aligned", len(xs) == 1, f"x {sorted(xs)}")
-    check("rail shows bronze 4, silver 5, gold 7", {4, 5, 7} <= tiers, f"tiers {sorted(t for t in tiers if t)}")
+    check("rail shows bronze 4, silver 5, gold 6", {4, 5, 6} <= tiers, f"tiers {sorted(t for t in tiers if t)}")
 
     # 2. location headers of BODY
     groups = {}
@@ -192,7 +192,7 @@ try:
         groups.setdefault(r.get("location_index"), []).append(r)
     for index, group in sorted(groups.items(), key=lambda g: (g[0] is None, g[0] or 0)):
         loc = scan._loc(index)
-        frame = next((f for f in walk(scan._window)
+        frame = next((f for f in walk(scan._panes["middle"])
                       if any(isinstance(w, tk.Label) and str(w.cget("text")) == loc
                              for w in f.winfo_children())), None)
         want = expected_best(group)
@@ -208,7 +208,9 @@ try:
         if frame is None:
             continue
         labels = [w for w in frame.winfo_children() if isinstance(w, tk.Label)]
-        rigs_label = labels[1]
+        # The count sits in the row's one box beside its bars.
+        rigs_label = next(w for box in frame.winfo_children() if type(box) is tk.Frame
+                          for w in box.winfo_children() if isinstance(w, tk.Label))
         dead = bool(r.get("depleted_at"))
         want = scan.DIM if dead else colour_want.get(r.get("rigs"), scan.ACCENT)
         got = str(rigs_label.cget("fg"))

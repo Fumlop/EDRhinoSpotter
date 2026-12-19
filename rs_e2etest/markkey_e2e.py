@@ -227,7 +227,7 @@ try:
     main._material.set(main.NO_MATERIAL)
     box.event_generate("<Return>")
     pump(0.5)
-    popup_status = find(box, tk.Label, text="\u2715 pick a material")
+    popup_status = find(box, tk.Label, text=main.SIGNS["bad"][0] + "pick a material")
     check("10 Enter, no material: nothing saved", len(rows()) == 0, f"{len(rows())} rows")
     check("10 popup still open, says why", box.winfo_exists() and popup_status is not None
           and bool(popup_status.grid_info()))

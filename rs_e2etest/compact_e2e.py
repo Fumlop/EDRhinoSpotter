@@ -167,7 +167,7 @@ try:
 
     # 3. hint only
     main._refresh_hint()
-    hint = f"{main.NEXT}{main._hint}" if main._hint else ""
+    hint = main.SIGNS["next"][0] + main._hint if main._hint else ""
     check("3 hint only: hint label shows it, status off", hint and line() == (None, hint), repr(line()))
     full_hint = height("fields on, hint line")
 
@@ -179,6 +179,19 @@ try:
     check("4 status over upload", line() == ("no scan window: E2E", None), repr(line()))
     main._set_status("")
     check("4 status cleared: upload", line() == ("\u2713 1 bookmarks uploaded", None), repr(line()))
+    said, failed = "2 team bookmarks received", "Upload failed - details in the EDMC log"
+    main.UPLOAD_NOTE_S = 0.2
+    for text, stays in ((said, False), (failed, True)):
+        main._set_upload_status(text)
+        shown = line()[0]
+        pump(0.4)
+        main._set_upload_status(text)
+        check(f"4 '{text}' {'stays' if stays else 'gone'} after UPLOAD_NOTE_S, as polled every second",
+              shown and text in shown and (line()[0] == shown if stays else line() == (None, hint)),
+              f"{shown} -> {line()}")
+    main._set_upload_status(" ".join(said.split()))
+    check("4 the same words from the next download: shown again", line()[0] and said in line()[0], repr(line()))
+    main.UPLOAD_NOTE_S = 60.0
     main._set_upload_status("Upload server unreachable - check the URL in Settings")
     check("4 an upload that failed: crossed, in ALERT",
           line()[0].startswith("\u2715 Upload server") and str(main._status.cget("fg")) == main.palette.ALERT,

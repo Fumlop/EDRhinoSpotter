@@ -5,6 +5,7 @@ Run from the plugin folder:  python rs_e2etest/diamond_e2e.py
 Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
 """
 
+import functools
 import os
 import e2eout
 import sqlite3
@@ -20,7 +21,7 @@ def child():
     sys.path.insert(0, PLUGIN)
     import tkinter as tk
     from rs_core import cards, coverage, coverstore, database, grounds, palette
-    from rs_ui import scan
+    from rs_ui import scan, widgets
     assert database.PATH.startswith(os.environ["LOCALAPPDATA"]), database.PATH
     fails = []
 
@@ -32,8 +33,21 @@ def child():
     with database.connect() as conn:
         systems = [s for (s,) in conn.execute("SELECT DISTINCT system FROM bookmarks")]
     records = [r for s in systems for r in cards.for_system(s)]
+    maps_of = functools.lru_cache(None)(coverstore.maps)
+
+    def mapped(record):
+        spot = record.get("latitude"), record.get("longitude")
+        return None not in spot and coverage.map_at(maps_of(record["planet_name"]),
+                                                    record["planet_name"], *spot) is not None
+
+    # Two locations at least: the last check picks a row of a folded one.
+    locations = {}
+    for r in records:
+        locations.setdefault(r.get("planet_name"), set()).add(r.get("location_index"))
     (body_name, _), _ = Counter((r.get("planet_name"), r.get("location_index"))
-                                for r in records).most_common(1)[0]
+                                for r in records
+                                if len(locations[r.get("planet_name")]) > 1
+                                and mapped(r)).most_common(1)[0]
     body = {"name": body_name, "marks": [r for r in records if r.get("planet_name") == body_name]}
     maps = coverstore.maps(body_name)
     sheet = grounds.Sheet()
@@ -57,6 +71,9 @@ def child():
     picks = [r for r in body["marks"]
              if coverage.map_at(maps, body_name, r["latitude"], r["longitude"]) == on_map][:4]
     print(f"{body_name} {on_map}: {len(picks)} picks")
+    scan._window = tk.Toplevel(root)            # _location_map fits the map to its height
+    scan._window.geometry("1200x900+-4000+-4000")
+    root.update()
     photo = centres = None
     for n, record in enumerate(picks, 1):
         frame = tk.Frame(root)
@@ -89,6 +106,9 @@ def child():
     nowhere = dict(picks[0], latitude=-picks[0]["latitude"], longitude=picks[0]["longitude"] + 90)
     scan._location_map(frame, sheet, body, nowhere, maps)
     check("no saved map: no canvas", not frame.winfo_children())
+
+    scan._window.destroy()
+    scan._window = None
 
     # A pick in the list: two rows relit, the card rebuilt, nothing else.
     import time
@@ -126,7 +146,7 @@ def child():
         check("pick: rows and rail are the same widgets",
               scan._rows == rows_before and bool(rail.winfo_exists()))
         lit = (scan._rows[old].cget("bg"), scan._rows[key].cget("bg"))
-        check("pick: old row unlit, new row lit", lit == (scan.BG, scan.PANEL), lit)
+        check("pick: old row unlit, new row lit", lit == (scan.BG, widgets.LIT), lit)
         canvas = next((w for w in scan._panes["card"].winfo_children()
                        if isinstance(w, tk.Canvas)), None)
         item = canvas.find_withtag("picked") if canvas is not None else ()

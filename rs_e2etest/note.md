@@ -43,7 +43,7 @@ note it already has is cleared in the copy first. Writes `report.txt`, `rows.png
 
 ## Not covered
 
-- Tooltip text: not read (Toplevel shown after 500 ms of hover; the harness does not hover).
+- Tooltip text: not read (Toplevel shown after 250 ms of hover; the harness does not hover).
 - UI scale 150/200 %: `rs_uicheck/run.py` and `lab/measure_row.py` cover the row width there.
 - Minimum window width: Est. left is hidden there, as on main before this change.
 - Importing a shared code into a second db (`share.take`): decode only.

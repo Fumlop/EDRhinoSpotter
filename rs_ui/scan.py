@@ -15,8 +15,9 @@ from tkinter import messagebox
 
 from PIL import Image
 
-from rs_core import (arrow, bodies, cards, coverage, coverstore, database, deposit, grounds, guide, icons,
-                     measure, medal, palette, share, spotcard, spotmark, team, store, thumb, yields)
+from rs_core import (arrow, bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
+                     icons, measure, medal, palette, share, spotcard, spotmark, team, store, thumb,
+                     yields)
 from rs_core.logging import logger
 from rs_ui import clipboard, minimap, overlay, rhino, uiscale, widgets
 
@@ -79,7 +80,7 @@ MAP_SHARE = 0.36         # of the window's height, at most
 # Half the picked bookmark's diamond on that map, px: over a dot (~4 px at 240).
 DIAMOND_PX = 6
 # ms a resize has to settle before the card pane is redrawn at its new width.
-RESIZE_MS = 150
+RESIZE_MS = 350
 
 # Material names that do not fit a MATERIAL_W column or a one-line sentence.
 SHORT_NAMES = {
@@ -100,7 +101,8 @@ _docking = None          # plugin: main._dock_panel, called with the window befo
 _scan = None             # (register, sheet, focus, variable, materials)
 _on_select = None        # main._pick_materials(parent), the gear beside MATERIAL FILTER; None: disabled
 _status_label = None     # the middle pane's status line, rebuilt by _draw() and _redraw_middle()
-_base_width = None       # the window width _size() set, px: the card grows past it
+_base_width = _base_height = None      # px, as _size() set the window: the card grows past the width
+_sizing = False           # True from _size() to the first settle() of _on_resize
 _resize_job = None       # the pending after() of _on_resize
 _canvases = {}           # the scrolling canvases of the draw on screen
 _scroll = {}             # how far each of them had been scrolled, by name
@@ -135,7 +137,6 @@ _rows = {}
 _panes = {}
 # cards.spot_marks(), read once a draw: the location lines and their order.
 _spots = {}
-# thumb.image() PhotoImages by (colour, down), see _thumb().
 # medal.image() PhotoImages by (rigs, background), see _medal().
 _medals = {}
 # icons.image() PhotoImages by (name, colour, background, px), see _icon().
@@ -368,21 +369,30 @@ def _mark_here():
 
 def _size(window):
     """SCREEN_SHARE of the screen both ways times uiscale.factor(), at least MIN_WIDTH x MIN_HEIGHT,
-    at most the screen; sets _base_width."""
+    at most the screen; sets _base_width and _base_height."""
     screen_w, screen_h = window.winfo_screenwidth(), window.winfo_screenheight()
     fraction = SCREEN_SHARE * uiscale.factor()
     width = min(screen_w, max(MIN_WIDTH, int(screen_w * fraction)))
     height = min(screen_h, max(MIN_HEIGHT, int(screen_h * fraction)))
     logger.debug(f"scan: {width}x{height}, {SCREEN_SHARE:.0%} of the screen")
-    global _base_width
+    global _base_width, _base_height, _sizing
     window.geometry(f"{width}x{height}")
     window.minsize(min(screen_w, MIN_WIDTH), min(screen_h, MIN_HEIGHT))
-    _base_width = width
+    _base_width, _base_height, _sizing = width, height, True
+
+
+def _window_size():
+    """(width, height) px of the window; what _size() set until its first <Configure>s are through:
+    Tk shows it at 200 x 200 first. No update_idletasks() for it: that runs a waiting open_scan(),
+    which draws the window anew in the middle of a draw."""
+    if _sizing:
+        return _base_width, _base_height
+    return _window.winfo_width(), _window.winfo_height()
 
 
 def _grown(px):
     """`px` scaled by how far the window is wider than _size() made it; never below `px`."""
-    width = _window.winfo_width() if _window is not None and _window.winfo_exists() else 0
+    width = _window_size()[0] if _window is not None and _window.winfo_exists() else 0
     return round(px * max(1.0, width / _base_width)) if _base_width else px
 
 
@@ -396,8 +406,8 @@ def _on_resize(event):
         _window.after_cancel(_resize_job)
 
     def settle():
-        global _resize_job
-        _resize_job = None
+        global _resize_job, _sizing
+        _resize_job, _sizing = None, False
         if (_panes.get("card_px") != _grown(CARD_WIDTH)
                 or _panes.get("table") not in (None, _table(_window))):
             _draw()
@@ -487,7 +497,7 @@ def _draw():
 
     _import_strip(middle)
 
-    _card(card, register, sheet, body, picked, maps)
+    _card(card, sheet, body, picked, maps)
     _panes.update(card=card, middle=middle, register=register, sheet=sheet, body=body, maps=maps,
                   card_px=_grown(CARD_WIDTH), picked=_card_key(picked))
 
@@ -531,7 +541,7 @@ def _redraw_middle():
         for child in card.winfo_children():
             child.destroy()
         _card_tons.clear()
-        _card(card, register, sheet, body, picked, _panes["maps"])
+        _card(card, sheet, body, picked, _panes["maps"])
         _panes["picked"] = _card_key(picked)
 
 
@@ -1156,8 +1166,7 @@ def _bookmark_list(parent, body, groups, maps):
 def _table(parent):
     """(font, full) of the bookmark table: Consolas 11, else 10, where every column fits the pane;
     `full` False: Brg, Dist and Mined left out, so Left is never cut."""
-    _window.update_idletasks()
-    room = _window.winfo_width() - RAIL_WIDTH - _grown(CARD_WIDTH) - ROW_PX
+    room = _window_size()[0] - RAIL_WIDTH - _grown(CARD_WIDTH) - ROW_PX
     chars = len(INDENT) + MATERIAL_W + 1 + RIGS_W + BEARING_W + 1 + FROM_W + MINED_W + 1 + LEFT_W
     for size in (11, 10):
         if tkfont.Font(root=parent, family="Consolas", size=size).measure("0") * chars <= room:
@@ -1266,8 +1275,9 @@ def _bookmark_row(parent, body, record, picked, maps, font, full):
 
 def _rigs_cell(row, rigs, colour, bg, font):
     """RIGS_W characters wide: the count, then a bar per rig."""
-    wide = tkfont.Font(root=row, font=font).measure("0") * RIGS_W
-    box = tk.Frame(row, bg=bg, width=wide, height=medal.SIZE)
+    face = tkfont.Font(root=row, font=font)
+    box = tk.Frame(row, bg=bg, width=face.measure("0") * RIGS_W,
+                   height=max(medal.SIZE, face.metrics("linespace") + 2))      # 2: Label's own rim
     box.pack(side="left")
     box.pack_propagate(False)
     tk.Label(box, text=str(rigs) if rigs is not None else "-", bg=bg, fg=colour, font=font,
@@ -1420,7 +1430,7 @@ def _empty(parent, register, focus):
 # ------------------------------------------------------------------- the card
 
 
-def _card(parent, register, sheet, body, picked, maps):
+def _card(parent, sheet, body, picked, maps):
     """The card of `picked`: a map row, empty, or a bookmark: its readout and buttons, the
     location map, the details. In that order: a low window cuts the details, not the buttons."""
     if picked is not None and body is not None and _state["view"] == "bookmarks":
@@ -1463,11 +1473,12 @@ def _readout(box, body, record):
     way = _gauge(row, "AWAY", guide.metres(metres) if metres is not None else "-", FG)
     if metres is not None and bearing is not None:
         tk.Label(way, text=f" {guide.compass(bearing)}",
-                 image=_drawn(row, arrow.icon, bearing, ACCENT, 18),
+                 image=_drawn(row, arrow.icon, arrow.bucket(bearing) * arrow.STEP, ACCENT, 18),
                  compound="left", bg=PANEL, fg=ACCENT, font=("Consolas", 10), bd=0).pack(anchor="w")
     else:
+        # Wrapped: "supercruise or docked" in one line pushes Rigs off the card.
         tk.Label(way, text=_away_text(record), bg=PANEL, fg=DIM, font=("Segoe UI", 9),
-                 bd=0).pack(anchor="w")
+                 bd=0, justify="left", wraplength=uiscale.px(90)).pack(anchor="w")
     known = left != "-"
     tons = _gauge(row, "LEFT", "0 t" if dead else left, ALERT if dead else WARN if known else DIM)
     tk.Label(tons, text="depleted" if dead else "estimate" if known else "set rigs in Edit",
@@ -1482,8 +1493,9 @@ def _readout(box, body, record):
 
 def _gauge(row, name, value, colour):
     """A small name over a large figure; returns the frame for the line under it."""
+    gap = uiscale.px(12) if row.winfo_children() else 0
     box = tk.Frame(row, bg=PANEL)
-    box.pack(side="left", padx=(0, uiscale.px(16)), anchor="n")
+    box.pack(side="left", padx=(gap, 0), anchor="n")
     tk.Label(box, text=name, bg=PANEL, fg=DIM, font=("Segoe UI", 8), bd=0).pack(anchor="w")
     tk.Label(box, text=value, bg=PANEL, fg=colour, font=("Consolas", 13, "bold"), bd=0,
              padx=0).pack(anchor="w")
@@ -1679,7 +1691,7 @@ def _location_map(parent, sheet, body, record, maps):
         return
     if not name:
         return
-    px = min(_grown(MAP_PX), int(_window.winfo_height() * MAP_SHARE))
+    px = min(_grown(MAP_PX), int(_window_size()[1] * MAP_SHARE))
     data = dict(maps)[name]
     key = (body["name"], name, _marks_key(body), coverage.golden_m, px)
     if _map_picture is None or _map_picture[0] != key:
@@ -1837,7 +1849,7 @@ def _pick_record(record):
     _light(_rows[key], True)
     for child in card.winfo_children():
         child.destroy()
-    _card(card, _panes["register"], _panes["sheet"], _panes["body"], record, _panes["maps"])
+    _card(card, _panes["sheet"], _panes["body"], record, _panes["maps"])
     _panes["picked"] = _card_key(record)
 
 
@@ -2001,7 +2013,7 @@ def _edit_bookmark(record):
 
     widgets.button(buttons, "Cancel", box.destroy).pack(side="right")
     saving = widgets.button(buttons, "Save", save)
-    main._main_button(saving)
+    widgets.main_button(saving)
     saving.pack(side="left", fill="x", expand=True, padx=(0, BUTTON_GAP))
     box.bind("<Return>", save)
     box.bind("<Escape>", lambda event: box.destroy())
@@ -2012,7 +2024,8 @@ def _edit_bookmark(record):
 
 
 def _save_edit(box, record, material, rigs, amount, density, location, terrain, note):
-    """Write the dialog back, then _draw. An unparsable Rigs or Location keeps the old value."""
+    """Write what was changed in the dialog, then _draw: a field left alone keeps what came to the
+    row meanwhile. An unparsable Rigs or Location keeps the old value."""
     fields = {
         "commodity": material or record.get("commodity"),
         "rigs": _int_or(rigs, record.get("rigs")),
@@ -2022,15 +2035,17 @@ def _save_edit(box, record, material, rigs, amount, density, location, terrain, 
         "note": note,
         "location_index": _int_or(location, record.get("location_index")),
     }
+    fields = {name: value for name, value in fields.items() if value != record.get(name)}
     try:
-        spotcard.save(cards.edited(record, fields), id=record["id"])
+        saved = cards.edited(record, fields)
+        spotcard.save(saved, id=record["id"])
     except Exception as err:        # any raise: the dialog says Not saved, the row is unchanged
         logger.exception("scan: could not save the edit")
         messagebox.showwarning("Edit bookmark", f"Not saved: {err}", parent=box)
         return
     box.destroy()
-    _state["selected"] = _key(dict(record, **fields))
-    _state["status"] = f"{_loc(fields['location_index'])}, {fields['commodity']}, edited."
+    _state["selected"] = _key(saved)
+    _state["status"] = f"{_loc(saved.get('location_index'))}, {saved['commodity']}, edited."
     _draw()
 
 
@@ -2456,7 +2471,7 @@ def _edit_note(record, button):
     buttons.pack(fill="x", padx=14, pady=(10, 14))
     widgets.button(buttons, "Cancel", box.destroy).pack(side="right")
     saving = widgets.button(buttons, "Save", save)
-    saving.config(look="main", rim=ACCENT, fg="#ffffff")
+    widgets.main_button(saving, 4)
     saving.pack(side="right", padx=(0, BUTTON_GAP))
     box.bind("<Escape>", lambda event: box.destroy())
     widgets.centre_over(box, _window)

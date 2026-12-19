@@ -16,7 +16,6 @@ TEXTURE_PX = 1920           # the texture's own size
 PX_PER_M = 1.15             # texture px: 1.7 km of ground in all, the first rig in its middle
 SS = 2                      # drawn this much larger, then reduced
 BEZEL = 12                  # px from the window's edge to the ground, at 220 px
-GOOD, ALERT = palette.rgb(palette.GOOD), palette.rgb(palette.ALERT)
 
 _bezels = {}                # (side, clear) -> RGBA
 _shadows = {}               # side -> L mask
@@ -31,7 +30,7 @@ def picture(rigs, heading, spacing_m, side, ground=None, body=None, outside=pale
     nearest = min(range(len(rigs)), key=lambda index: math.hypot(*rigs[index]))
     metres = math.hypot(*rigs[nearest])
     clear = metres >= spacing_m
-    colour = GOOD if clear else ALERT
+    colour = palette.GOOD if clear else palette.ALERT
 
     lit, veiled = _ground(rigs[0], big, ground, body)
     taken = Image.new("L", (big, big), 0)
@@ -46,7 +45,7 @@ def picture(rigs, heading, spacing_m, side, ground=None, body=None, outside=pale
 
     draw = ImageDraw.Draw(lit)
     for spot in spots:
-        _dashes(draw, spot, reach - scale, unit, coverage._mix(palette.BG, _hex(colour), 0.6))
+        _dashes(draw, spot, reach - scale, unit, coverage._mix(palette.BG, colour, 0.6))
     draw.line([spots[nearest], (mid, mid)], fill=colour, width=round(2 * unit))
     for spot in spots:
         _rig(draw, *spot, 8 * unit)
@@ -56,10 +55,6 @@ def picture(rigs, heading, spacing_m, side, ground=None, body=None, outside=pale
         _say(draw, f"{metres:.0f} m", spots[nearest], mid, unit)
 
     return _framed(lit, side, clear, outside)
-
-
-def _hex(colour):
-    return "#%02x%02x%02x" % colour
 
 
 def _ground(first, big, ground, body):
@@ -139,7 +134,7 @@ def _bezel(big, clear):
 
     draw = ImageDraw.Draw(made)
     draw.ellipse([edge - unit, edge - unit, big - edge + unit, big - edge + unit],
-                 outline=GOOD if clear else ALERT, width=round(1.6 * unit))
+                 outline=palette.GOOD if clear else palette.ALERT, width=round(1.6 * unit))
     for k in range(36):
         quarter = k % 9 == 0
         inner, outer = mid - edge + 3 * unit, mid - edge + (9 if quarter else 6.5) * unit

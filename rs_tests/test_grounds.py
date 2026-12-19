@@ -108,7 +108,17 @@ class TestSheet:
         assert len(set(codes.values())) == len(codes)
         # Not the whole dict: UNSHEETED materials are priced whatever the sheet
         # holds, so every reading carries them too.
-        assert {name: codes[name] for name in ("thortveitite", "thorium", "titanium", "tritium")}             == {"thortveitite": "T", "thorium": "TH", "titanium": "TI", "tritium": "TR"}
+        assert {name: codes[name] for name in ("thortveitite", "thorium", "titanium", "tritium")} \
+            == {"thortveitite": "T", "thorium": "TH", "titanium": "TIT", "tritium": "TRI"}
+
+    def test_codes_get_longer_as_the_price_falls(self):
+        sheet = grounds.Sheet()
+        codes, price = sheet.codes(), sheet.values()
+        assert (codes["helium"], codes["helium-3"]) == ("H", "H3")
+        for first in {name[0] for name in price} - {"h"}:
+            group = sorted((name for name in price if name[0] == first),
+                           key=lambda name: (-price[name], name))
+            assert [len(codes[name]) for name in group] == [min(3, k + 1) for k in range(len(group))]
 
     def test_worth_drops_what_pays_under_the_line(self, sheet):
         """Olivine sits exactly on it and stays: the line is "worth the trip",

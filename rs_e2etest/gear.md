@@ -14,7 +14,7 @@ material dialog on screen for ~5 s; leave the mouse alone.
 - Gear right edge not flush with the filter box right edge, px.
 - Gear not on the label row: below or overlapping the filter box, or the
   label's vertical middle outside the gear's height.
-- Tooltip missing, wrong text, shown before 500 ms, or left on screen after
+- Tooltip missing, wrong text, shown before 250 ms, or left on screen after
   <Leave> / a click.
 - Click opens no dialog, or a dialog not owned by the RhinoData window.
 - Dialog ticks differ from what the lists offer now (`materials_shown`).

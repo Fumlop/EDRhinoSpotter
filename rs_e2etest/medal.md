@@ -5,12 +5,12 @@ seeded with a copy of the live db. Real RhinoData window (`scan.show`, withdrawn
 root), system Aramo. Through the Edit dialog's save (`scan._save_edit`):
 Aramo A 1 six bookmarks to 6, 7, 2, 4, 5, 7, the first 7 marked depleted
 (`cards.set_depleted`); Aramo AB 3 a one to 4; Aramo AB 1 a its 6 to 5, its 4s
-to 3. Rail then: gold 7, bronze 4, silver 5. Precondition: the live db holds
+to 3. Rail then: gold 6 (a saved 7 is stored as 6), bronze 4, silver 5. Precondition: the live db holds
 those three bodies with 6+, 1+ and a 6-rig bookmark. Writes `report.txt` and `medals.png` (4-7 at 8x).
 
 ## Ways it can fail, each checked
 
-- Rail tiers: bronze 4, silver 5 and a live gold 7 each on a rail row.
+- Rail tiers: bronze 4, silver 5 and a live gold 6 each on a rail row.
 - Rail medal on the wrong body, wrong count, or a depleted spot counted: every
   body row of all 7 grounds (each opened in turn) against the max rigs of its
   not-depleted bookmarks, computed in the harness, not by `scan._best_rigs`.

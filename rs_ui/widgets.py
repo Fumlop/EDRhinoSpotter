@@ -124,6 +124,12 @@ class Button(tk.Button):
         super().configure(image=self._face)
 
 
+def main_button(button, pady=6, **options):
+    """The one button of a form that saves: the bright face. `pady` px at UI scale 100 %."""
+    button.config(look="main", rim=ACCENT, fg="#ffffff", font=("Segoe UI", 9, "bold"),
+                  pady=uiscale.px(pady), **options)
+
+
 _photos = {}             # (picture function, its arguments) -> PhotoImage
 PHOTOS_MOST = 400
 
@@ -373,7 +379,8 @@ def restyle(widget):
     if "fg" in options and str(widget.cget("fg")).startswith("System"):
         widget.config(fg=FG)
     if isinstance(widget, tk.Button):
-        widget.config(bg=BG, activebackground=LIT, activeforeground=ACCENT, disabledforeground=DIM, pady=2)
+        widget.config(bg=BG, activebackground=LIT, activeforeground=ACCENT,
+                      disabledforeground=DIM, pady=2)
         edge(widget)
 
 

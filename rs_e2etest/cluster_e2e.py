@@ -6,6 +6,7 @@ Writes rs_e2etest/out/<harness>/report.txt and <tag>-before/after.png.
 Exit code 1 on a failure.
 """
 
+import functools
 import importlib.util
 import os
 import e2eout
@@ -39,8 +40,15 @@ def child():
     with database.connect() as conn:
         systems = [s for (s,) in conn.execute("SELECT DISTINCT system FROM bookmarks")]
     records = [r for s in systems for r in cards.for_system(s)]
+    maps_of = functools.lru_cache(None)(coverstore.maps)
+
+    def mapped(record):
+        spot = record.get("latitude"), record.get("longitude")
+        return None not in spot and coverage.map_at(maps_of(record["planet_name"]),
+                                                    record["planet_name"], *spot) is not None
+
     (body, loc), count = Counter((r.get("planet_name"), r.get("location_index"))
-                                 for r in records).most_common(1)[0]
+                                 for r in records if mapped(r)).most_common(1)[0]
     group = [r for r in records if r.get("planet_name") == body and r.get("location_index") == loc]
     system = group[0]["system"]
     print(f"{body} loc {loc}: {count} bookmarks")
@@ -121,9 +129,10 @@ def child():
         drawn = []
         real = coverage.picture
 
-        def catch(mask, marks=(), title=(), legend=(), border_m=None, golden=(), ground=None):
+        def catch(mask, marks=(), title=(), legend=(), border_m=None, golden=(), ground=None,
+                  body=None):
             drawn.append([tuple(round(v) for v in g[:3]) for g in golden])
-            return real(mask, marks, title, legend, border_m, golden, ground)
+            return real(mask, marks, title, legend, border_m, golden, ground, body)
 
         share = [tuple(round(v) for v in g[:3]) for g in golden]
         coverage.picture = catch

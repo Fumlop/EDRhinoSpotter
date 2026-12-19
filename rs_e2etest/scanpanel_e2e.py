@@ -70,10 +70,10 @@ class Notebook:
         return tk.OptionMenu(master, variable, default, *values)
 
 
-def status(flags):
+def status(flags, altitude=0):
     with open(os.path.join(JOURNALS, "Status.json"), "w", encoding="utf-8") as handle:
         json.dump({"Flags": flags, "BodyName": BODY, "Latitude": 10.0, "Longitude": 20.0,
-                   "Altitude": 0, "PlanetRadius": RADIUS, "Heading": 0}, handle)
+                   "Altitude": altitude, "PlanetRadius": RADIUS, "Heading": 0}, handle)
 
 
 def rows():
@@ -202,6 +202,7 @@ try:
 
     # 4. Bookmark state follows the ground
     card = copy()["card"]
+    status(0, altitude=5000)
     check("4 off the ground: copy's Bookmark disabled",
           pump_until(lambda: str(card.cget("state")) == "disabled", 2.5), str(card.cget("state")))
     status(ON_GROUND)

@@ -301,8 +301,8 @@ def select_materials(parent, worth, on_ok=None):
         tk.Button(top, text=text, padx=8,
                   command=lambda names=names: set_all(names)).pack(side="left", padx=(0, 8))
     _material_table(box, ticks, find)
-    done = tk.Button(box, text="OK", width=12, command=ok)
-    done.grid(row=2, column=0, sticky="e", padx=8, pady=8)
+    tk.Button(box, text="OK", width=12, command=ok).grid(
+        row=2, column=0, sticky="e", padx=8, pady=8)
     entry.focus_set()
     box.bind("<Escape>", lambda _: box.destroy())
     box.grab_set()
@@ -1363,7 +1363,7 @@ KEY_ROWS = (((hotkey.MARK, "Bookmark"), (hotkey.SCAN, "RhinoData")),
             ((hotkey.CENTER, "Set center"), (hotkey.BORDER, "Set border")),
             ((hotkey.SIZE, "Zoom"), (hotkey.TRACE, "Plan rigs")))
 KEY_HEAD, KEY_ROW, KEY_CAP = 21, 24, 20
-# Points, 150 % of the old rows.
+# Points at a 240 px map.
 KEY_FONT, KEY_HEAD_FONT = ("Segoe UI Semibold", 12), ("Segoe UI", 11)
 _caps = {}               # (width, height, border) -> PhotoImage of a key
 
@@ -1379,42 +1379,41 @@ def _cap(width, height, border):
 
 
 def _shortcuts(top, width, pad, unit, notice, following):
-    """KEY_ROWS from `top` down. The modifiers once, on the line above, when all keys share them;
+    """KEY_ROWS from `top` down. The modifiers most keys share once, on the line above;
     `notice` takes that line while there is one. `following`: the key to press next, in GOLD.
 
-    Longer combos (Settings) make the type smaller until each fits its half.
+    A key remapped in Settings shows what it needs beyond them; the type gets smaller until both
+    columns fit.
     """
     labels = {key_id: hotkey.label(key_id) for row in KEY_ROWS for key_id, _word in row}
-    shared = {label.rpartition("+")[0] for label in labels.values()}
-    if shared == {""}:              # no key grab here: hotkey.label() gives the chat commands
+    held = [label.rpartition("+")[0] for label in labels.values()]
+    most = max(held, key=held.count)
+    if most:
+        labels = {key_id: label.removeprefix(f"{most}+") for key_id, label in labels.items()}
+        head = f"Hold {most.replace('+', ' + ')}, then press"
+    else:                           # no key grab here: hotkey.label() gives the chat commands
         head = "Type in chat"
-    elif len(shared) == 1:
-        labels = {key_id: label.rpartition("+")[2] for key_id, label in labels.items()}
-        head = f"Hold {shared.pop().replace('+', ' + ')}, then press"
-    else:
-        head = "Shortcuts"
     _canvas.create_line(pad, top, width - pad, top, fill=palette.RULE)
     _canvas.create_text(pad, top + KEY_HEAD * unit / 2 + 1, text=notice or head, anchor="w",
                         tags="keys_head", fill=palette.WARN if notice else palette.MUTED,
                         font=_fitting(notice or head, KEY_HEAD_FONT, unit, width - 2 * pad))
 
-    half, cap_h = (width - 2 * pad) / 2, round(KEY_CAP * unit)
-    share = 1.0
-    while True:
+    room, cap_h = width - 2 * pad, round(KEY_CAP * unit)
+    for percent in range(100, 45, -5):
         family, points = KEY_FONT
-        font = uiscale.fixed((family, points * unit * share), _canvas)
+        font = uiscale.fixed((family, points * unit * percent / 100), _canvas)
         face = tkfont.Font(root=_canvas, font=font)
         caps = {key_id: max(cap_h, face.measure(label) + round(6 * unit))
                 for key_id, label in labels.items()}
-        widest = max(caps[key_id] + 5 * unit + face.measure(word)
-                     for row in KEY_ROWS for key_id, word in row)
-        if widest <= half or share <= 0.5:
+        left, right = (max(caps[key_id] + 5 * unit + face.measure(word) for key_id, word in column)
+                       for column in zip(*KEY_ROWS))
+        if left + 4 * unit + right <= room:
             break
-        share -= 0.05
+    second = min(max(room / 2, left + 4 * unit), room - right)
 
     for line, row in enumerate(KEY_ROWS):
         for column, (key_id, word) in enumerate(row):
-            x, y = pad + column * half, top + (KEY_HEAD + (line + 0.5) * KEY_ROW) * unit
+            x, y = pad + column * second, top + (KEY_HEAD + (line + 0.5) * KEY_ROW) * unit
             colour = palette.GOLD if key_id == following else palette.FG
             border = palette.GOLD if key_id == following else palette.EDGE
             _canvas.create_image(x, y, image=_cap(caps[key_id], cap_h, border), anchor="w")

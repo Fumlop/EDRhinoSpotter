@@ -139,7 +139,7 @@ def child():
         return [str(label(row, kind).cget("fg")).lower() for kind in kinds]
 
     gold, muted = palette.GOLD.lower(), palette.MUTED.lower()
-    plain = [palette.ACCENT.lower(), palette.FG.lower(), muted, palette.FG_SOFT.lower()]
+    plain = [palette.ACCENT.lower(), palette.FG.lower(), muted, palette.FG.lower()]
 
     def meta():
         with sqlite3.connect(database.PATH) as conn:
@@ -285,7 +285,7 @@ def child():
     lock.close()
     step("write blocked on 5")
     check("13: failed write on the status line", scan._status_label.cget("text"),
-          "The mark could not be written - see the EDMC log.")
+          scan.FAILED + "The mark could not be written - see the EDMC log.")
     check("13: failed write: order unchanged", order(), ["7", "4", "5", "-", "6"])
     check("13: failed write: loc 5 plain", colours(row_of(5), four), plain)
     root.destroy()
@@ -307,6 +307,7 @@ def main():
     report += f"\nresult: {'PASS' if run.returncode == 0 else 'FAIL'}\n"
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8") as handle:
         handle.write(report)
+    sys.stdout.reconfigure(encoding="utf-8")
     print(report)
     print(out)
     return run.returncode

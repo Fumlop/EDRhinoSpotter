@@ -207,22 +207,18 @@ try:
     check("G5", "the rig radar got the rig too", len(rigradar._rigs) >= 1, rigradar._rigs)
     rigradar.close()
 
-    # R: rig radar rings stop at the map square (Tk canvas does not clip)
+    # R: a rig's dark ground reaches past the scope: nothing of it on the text under it
     write(*ll(x, y))
-    rigradar.placed(root, BODY, *ll(x, y - 60), R)       # ring reaches 138 m south: past the square
+    rigradar.placed(root, BODY, *ll(x, y - 60), R)       # its 80 m end 138 m south, 125 m are shown
     pump(0.5)
     c = rigradar._canvas
-    side, edge = rigradar.SIZE, rigradar.BORDER
-    below = (edge, edge + side + 1, edge + side, edge + side + rigradar.BAND + rigradar.HINT)
-    stack = list(c.find_overlapping(*below)) if c is not None else []
-    rings = [i for i in stack if "ring" in c.gettags(i)]
-    masks = [i for i in stack if "mask" in c.gettags(i)]
-    check("R1", "a ring crosses the strip under the map (premise)", rings, len(rings))
-    check("R2", "every ring there is under a BG mask",
-          rings and masks and max(stack.index(i) for i in rings) < min(stack.index(i) for i in masks),
-          f"{len(rings)} rings, {len(masks)} masks")
-    if c is not None:
-        c.postscript(file=os.path.join(OUT, "rigradar.ps"))
+    top = 2 * rigradar.BORDER + rigradar.SIZE
+    scope = c.bbox("scope") if c is not None else None
+    check("R1", "the scope ends above the text under it", scope and scope[3] <= top, (scope, top))
+    texts = [c.bbox(i) for tag in ("line", "hint") for i in c.find_withtag(tag)] if c is not None else []
+    check("R2", "the text under it whole, inside the window",
+          texts and all(b[1] >= top and b[0] >= 0 and b[2] <= c.winfo_width()
+                        and b[3] <= c.winfo_height() for b in texts), texts)
     rigradar.close()
 
     tracelog.placed()
@@ -280,7 +276,8 @@ try:
     crossed = [(texts[i], texts[j]) for i, a in enumerate(boxes) for j, b in enumerate(boxes[:i])
                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] - 2 and b[1] < a[3] - 2]
     check("M5", "720 px window, bookmark remapped to Ctrl+Alt+Shift+F10: all 6 whole, none overlapping or cut",
-          "Ctrl+Alt+Shift+F10" in texts and "Ctrl+Alt+M" in texts and len(parts) == 12 and not crossed
+          "Shift+F10" in texts and "M" in texts and len(parts) == 12
+          and canvas.itemcget("keys_head", "text") == "Hold Ctrl + Alt, then press" and not crossed
           and max(b[2] for b in boxes) <= canvas.winfo_width(), (texts, crossed))
     hotkey.config = saved_config
     minimap.hide() if hasattr(minimap, "hide") else None

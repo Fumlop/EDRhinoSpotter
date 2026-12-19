@@ -44,7 +44,7 @@ def child(out, applied, seen):
     from rs_ui import main, minimap, overlay, rigradar, scan, uiscale
     assert database.PATH.startswith(data), database.PATH
     if seen and seen != applied:
-        uiscale.fixed = lambda font, widget: tuple(font)      # the code before #41: point fonts
+        uiscale.fixed = lambda font, widget: (font[0], round(font[1]), *font[2:])      # the code before #41: point fonts
 
     coverage.clear_old_textures = lambda: None
     scan.spotmark.read_status = lambda: {}

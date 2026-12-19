@@ -217,12 +217,15 @@ def plugin_window():
 
     def edit(box):
         beam = uipress.rays(box)
+        while not beam.winfo_ismapped():        # Tk drops a press on a window not shown yet
+            root.update()
+        blank = beam.cget("image")
         uipress.rig(beam, 5)
         lit = beam.cget("image")
         mark(second, terrain="hills")
         root.update()
         check("7 Edit dialog still open after a redraw, entry kept",
-              bool(box.winfo_exists()) and beam.cget("image") == lit)
+              bool(box.winfo_exists()) and beam.cget("image") == lit != blank)
         if box.winfo_exists():
             press(box, "Save")
         now = stored(second)

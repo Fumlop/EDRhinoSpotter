@@ -15,8 +15,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from datetime import datetime, timezone
 
-from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons, instance, medal, migrate,
-                     palette, spansh, spotcard, spotmark, store, system, update, yields)
+from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons, instance, medal,
+                     migrate, palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
 from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, tracelog, uiscale, widgets
@@ -333,8 +333,7 @@ def _panel(parent, docked=False, wide=False):
         row.columnconfigure(0, weight=1)
     # grid, not pack: _show_fields takes Bookmark out and puts it back left of RhinoData.
     card = widgets.button(row, CARD_TEXT, make_card)
-    card.config(look="main", rim=palette.ACCENT, font=("Segoe UI", 9, "bold"), fg="#ffffff",
-                pady=uiscale.px(3 if wide else 6), least=uiscale.px(84 if wide else 110))
+    widgets.main_button(card, 3 if wide else 6, least=uiscale.px(84 if wide else 110))
     card.grid(row=0, column=0, sticky="we")
     rhino = None
     if not docked:
@@ -477,7 +476,7 @@ FIELD_KEYS = ("bg", "fg", "relief", "borderwidth", "highlightthickness", "font",
 
 
 def _theme_fields():
-    """EDMC theme dark/transparent: Location and Rigs in widgets.style_field colours; default: Tk's.
+    """EDMC theme dark/transparent: Location in widgets.style_field colours; default: Tk's.
 
     EDMC's theme.register compares a tk.Spinbox to Label defaults: on Linux it recolours
     fg and keeps the white bg (issue #28). Explicit colours make it skip both."""
@@ -519,12 +518,6 @@ def _dock_panel(window):
     _docked["card"].config(**{option: _card_button.cget(option) for option in options})
     widgets.restyle(_docked["frame"])
     return _docked["frame"]
-
-
-def _main_button(button):
-    """The one button of a form that saves: the bright face."""
-    button.config(look="main", rim=palette.ACCENT, fg="#ffffff", font=("Segoe UI", 9, "bold"),
-                  pady=uiscale.px(6))
 
 
 def _mirror(name, primary, **options):
@@ -992,7 +985,7 @@ def mark_key():
         if _card_token != token:
             close()
         else:
-            fields["status"].config(text=_status_text)
+            fields["status"].config(text=SIGNS["bad"][0] + _status_text, fg=SIGNS["bad"][1])
             fields["status"].grid()
 
     def close(*_):
@@ -1337,11 +1330,10 @@ def _check_hotkeys():
                                                          parent=_frame.winfo_toplevel()))
 
 
-# What a message is: the sign before its first word, its colour. None: the hint's colour, readable on
-# both themes.
+# What a message is: the sign before its first word, its colour. None: the hint's colour,
+# readable on both themes.
 SIGNS = {"plain": ("", None), "good": ("\u2713 ", None), "bad": ("\u2715 ", palette.ALERT),
          "next": ("\u203a ", palette.WARN)}
-NEXT = "\u203a "
 _status_kind = _upload_kind = "plain"
 
 
@@ -1352,7 +1344,7 @@ def _show_line():
     sign, colour = SIGNS[kind]
     said = sign + text if text else ""
     hinted = _hint or _hotkey_text
-    hinted = NEXT + hinted if hinted else ""
+    hinted = SIGNS["next"][0] + hinted if hinted else ""
     for status, hint in ((_status, _hint_label), (_docked.get("status"), _docked.get("hint"))):
         if status is None or not status.winfo_exists():
             continue
@@ -1369,16 +1361,31 @@ def _set_status(text, kind="plain"):
     _show_line()
 
 
+# How long "uploaded" and "received" stay on the line, s. Failed ones stay: they say what to do.
+UPLOAD_NOTE_S = 60.0
+_upload_said = None      # the text last given to _set_upload_status
+_upload_since = 0.0      # time.monotonic() when it was new
+
+
 def _set_upload_status(text):
-    """`text` on the line while uploads are on; the bar while _upload_core.progress."""
-    global _upload_text, _upload_kind
+    """`text` on the line while uploads are on; the bar while _upload_core.progress. Called with
+    UploadCore.status_msg on every poll."""
+    global _upload_text, _upload_kind, _upload_said, _upload_since
     if not _status:
         return
+
+    # `is`: the next upload of as many bookmarks says the same in a new string, shown again.
+    if text is not _upload_said:
+        _upload_said, _upload_since = text, time.monotonic()
+    # UploadCore's texts: the two ends of a good one, all others say what went wrong.
+    good = text.endswith(("uploaded", "received"))
+    if good and time.monotonic() - _upload_since >= UPLOAD_NOTE_S:
+        text = ""
     _upload_text = text if _upload_core and _upload_core.enabled and text else ""
     progress = getattr(_upload_core, "progress", None)
-    # UploadCore's texts: the two ends of a good one, all others say what went wrong.
-    good = _upload_text.endswith(("uploaded", "received"))
-    _upload_kind = "plain" if progress else "good" if good else "bad"
+    # "Uploading" stays without progress while the team's bookmarks are fetched.
+    under_way = progress or text.startswith("Uploading")
+    _upload_kind = "plain" if under_way else "good" if good else "bad"
     _show_line()
     if _upload_bar and progress:
         _upload_bar.config(maximum=progress[1], value=progress[0])

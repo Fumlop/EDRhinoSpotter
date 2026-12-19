@@ -14,20 +14,29 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 
 **Changed**
 
-- Minimap, card map and Share map on a body with a known ground: the ground you have not driven is dark, driving uncovers it in full light with a blue glow round it. Without a known ground as before.
-- Bookmarks on the map are coins in their medal's colour, a depleted one a crossed-out ring. The location centre is a blue sight.
-- Shortcuts under the minimap: two a row, 150 % of the old size, each key with its word, "Hold Ctrl + Alt, then press" once above them; RhinoData is now among them. The next useful key is gold: Set center until there is one, then Bookmark. Remapped keys show their whole combo.
+- Minimap, card map and Share map on a body with a known ground: the ground outside is brighter, the driven area is teal, light at its edge, with the craters faintly in it. Without a known ground as before.
+- Bookmarks on the map: a thin ring in the medal's colour from 4 rigs on. Depleted ones are grey, the letters too.
+- Letters on the map by price: of the materials with the same first letter the dearest has one letter, the next two, all others three (Periclase P, Platinum PL, Palladium PAL). Helium H and Helium-3 H3 stay.
+- Shortcuts under the minimap: two a row, 150 % of the old size, each key with its word, "Hold Ctrl + Alt, then press" once above them; RhinoData is now among them. The next useful key is gold: Set center until there is one, then Bookmark. A remapped key shows what it needs beyond Ctrl + Alt.
 - Rig radar: a round scope over the ground. Within 80 m of a placed rig it is dark, elsewhere lit, so drive to the light; red rim too close, green rim far enough, the metres at the line to the nearest rig. Text "Too close: drive 30 m on". Was: bands on a 10 m raster.
 - Buttons are shaded, with more room between them; a picked one is lit from inside. Amount, Density and Terrain are buttons in one click each, same order in the panel, the Bookmark and the Edit window.
 - RhinoData: the card starts with the way, tons left and rigs, then Guide me there and the other buttons, then the map. Rigs as bars in each row, guide arrow at its end.
 - Panel above the bookmark list: in a narrow window the fields move below each other. Was: cut off.
 - Messages start with a sign: done, failed, or what to do next. Failed ones are red.
+- "bookmarks uploaded" and "team bookmarks received" leave the panel after 1 minute. Failed ones stay until the next try.
 - Guide arrow: dark edge round its text; HERE says how many rigs to put down.
 - Settings: headings (Minimap, VR, Rig radar, RhinoData, Hotkeys, Your team).
+- Tooltips after 250 ms (was 500). RhinoData redraws 350 ms after a resize (was 150): one draw per drag, was up to 3.
+
+**Fixed**
+
+- Edit window: Save writes only what was changed in it. A material, rig count, amount or density that came to the bookmark while the window was open is kept.
 
 **Tests**
 
 - `framed_e2e.py` 33/33 (premise `framed.md`). By hand: Desktop+ 3.7 on SteamVR's null headset lists all three windows, turns, resizes and toggles the map alone, and brings map and arrow back after they were closed. Not tested in a headset.
+- pytest 513/513. End to end on the final code: 52 of 54 windowless harnesses exit 0. `upload_key_e2e.py` needs an upload_data.json of 8.1.x, `data_e2e.py` ends on a missing file; both fail on the code before the new look too. New: `beam_e2e.py` (premise `beam.md`).
+- Not run, they need the screen or Linux: hotkey, installer, layer, letters, linux, location, note, rigbutton, rigradar, share, standalone_update, team, terrain, x11. `terrain_e2e.py` still reads the old terrain label.
 - `layer_e2e.py`: stand-in for the texture call takes the body argument. Was: `TypeError`.
 
 ## 8.2.6
