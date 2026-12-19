@@ -153,10 +153,12 @@ def scope():
         c, photo = rigradar._canvas, rigradar._photo
         if c is None or not c.find_withtag("scope"):
             return 0, None, None
-        side, ground = rigradar.SIZE, rigscope.BEZEL + 8
+        side = rigradar._side()
+        bezel = round(rigscope.BEZEL * side / 220)
+        ground = bezel + 8
         at = lambda x, y: tuple(int(v) for v in (photo.get(x, y) if isinstance(photo.get(x, y), tuple)
                                                  else photo.get(x, y).split()))
-        rim = at(side // 2, rigscope.BEZEL)
+        rim = at(side // 2, bezel)
         name = min(("GOOD", "ALERT"), key=lambda n: math.dist(rim, palette.rgb(getattr(palette, n))))
         inside = [at(x, y) for x in range(ground, side - ground) for y in range(ground, side - ground)
                   if math.hypot(x - side / 2, y - side / 2) < side / 2 - ground]
@@ -167,7 +169,7 @@ def scope():
 def seen_through():
     """Share of the scope's pixels in the see-through key."""
     def read():
-        photo, side = rigradar._photo, rigradar.SIZE
+        photo, side = rigradar._photo, rigradar._side()
         at = [photo.get(x, y) for x in range(side) for y in range(side)
               if math.hypot(x - side / 2, y - side / 2) < side / 2 - rigscope.BEZEL]
         return sum(tuple(p) == palette.rgb(overlay.KEY) for p in at) / len(at)
@@ -345,7 +347,8 @@ def body():
         left, top, right, bottom = overlay._game_rect()
         want_x = left + (right - left - rigradar._window.winfo_width()) // 2
         want_y = top + max(4, min(max(24, int((bottom - top) * 0.04)),
-                                  int((bottom - top) * rigradar.COMPASS) - rigradar._window.winfo_height()))
+                                  (int((bottom - top) * rigradar.COMPASS)
+                                   - rigradar._window.winfo_height()) // 2))
         got = (rigradar._window.winfo_rootx(), rigradar._window.winfo_rooty())
         check("4 top middle, over the compass", abs(got[0] - want_x) <= 2 and abs(got[1] - want_y) <= 2,
               f"at {got}, want {(want_x, want_y)}")

@@ -31,6 +31,8 @@ from rs_core import coverage, database, guide, paths, rigplan       # noqa: E402
 from rs_core.logging import DEBUG                                   # noqa: E402
 from rs_ui import hotkey, minimap, overlay, press, rigradar, tracelog  # noqa: E402
 
+REAL_RECT = overlay._game_rect       # before it is replaced below
+
 assert database.PATH.startswith(OUT), database.PATH
 
 STEP_S = 0.05
@@ -212,7 +214,7 @@ try:
     rigradar.placed(root, BODY, *ll(x, y - 60), R)       # its 80 m end 138 m south, 125 m are shown
     pump(0.5)
     c = rigradar._canvas
-    top = 2 * rigradar.BORDER + rigradar.SIZE
+    top = 2 * rigradar.BORDER + rigradar._side()
     scope = c.bbox("scope") if c is not None else None
     check("R1", "the scope ends above the text under it", scope and scope[3] <= top, (scope, top))
     texts = [c.bbox(i) for tag in ("line", "hint") for i in c.find_withtag(tag)] if c is not None else []
@@ -220,8 +222,8 @@ try:
           texts and all(b[1] >= top and b[0] >= 0 and b[2] <= c.winfo_width()
                         and b[3] <= c.winfo_height() for b in texts), texts)
     def place_of(window):
-        return (window.winfo_rootx(), window.winfo_rooty(),
-                window.winfo_rootx() + window.winfo_width(), window.winfo_rooty() + window.winfo_height())
+        x, y = window.winfo_rootx(), window.winfo_rooty()
+        return x, y, x + window.winfo_width(), y + window.winfo_height()
 
     arrow, radar = place_of(overlay._window), place_of(rigradar._window)
     check("R3", "guide arrow up: the radar beside it, its top level with it",
@@ -241,16 +243,30 @@ try:
     rig_press(x, y)
     check("F19", "key or rig press with no plan does nothing",
           not tracelog._plan and not overlay.guiding())
-    for height in (1440, 1080):
+    for height in (1440, 1080, 900):
         kept, overlay._game_rect = overlay._game_rect, lambda h=height: (0, 0, h * 16 // 9, h)
         rigradar.close()
         rigradar.placed(root, BODY, *ll(x, y), R)
         pump(0.5)
         got, overlay._game_rect = place_of(rigradar._window), kept
-        check("R4", f"no arrow, {height} px game: top middle, its scope over the compass at 24 %",
+        check("R4", f"no arrow, {height} px game: top middle, all of it over the compass at 24 %",
               abs((got[0] + got[2]) / 2 - height * 8 / 9) <= 1 and got[1] >= 0
-              and got[1] + rigradar.SIZE + 2 * rigradar.BORDER <= 0.24 * height, got)
+              and got[3] <= 0.24 * height, got)
     rigradar.close()
+
+    # W: the game in window mode, its stand-in a window of that title with a title bar
+    game = tk.Toplevel(root)
+    game.title(overlay.GAME_TITLE)
+    game.geometry("960x600+60+80")
+    pump(0.5)
+    inside = (game.winfo_rootx(), game.winfo_rooty(),
+              game.winfo_rootx() + 960, game.winfo_rooty() + 600)
+    check("W1", "window mode: the game's place is without its title bar",
+          REAL_RECT() == inside and game.winfo_rooty() > game.winfo_y(), (REAL_RECT(), inside))
+    game.iconify()
+    pump(0.5)
+    check("W2", "game minimised: still found, not None", REAL_RECT() is not None, REAL_RECT())
+    game.destroy()
 
     # M: the minimap names the keys under the map in pairs; no pair overlaps
     for height in (1080, 720):

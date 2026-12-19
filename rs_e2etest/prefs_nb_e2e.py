@@ -80,7 +80,8 @@ def walk(widget):
 
 
 def find(widget, text):
-    return next((w for w in walk(widget) if 'text' in w.keys() and str(w.cget('text')) == text), None)
+    return next((w for w in walk(widget)
+                 if 'text' in w.keys() and str(w.cget('text')) == text), None)
 
 
 def opened():
@@ -95,6 +96,11 @@ def opened():
             if w.winfo_class() in ('Label', 'TLabel') and 'bold' in str(w.cget('font'))}
 
     return tab, tree, [bold[name] for name in SECTIONS if name in bold]
+
+
+def count_line():
+    return [str(w.cget('text')) for w in walk(tab)
+            if 'text' in w.keys() and 'shown' in str(w.cget('text'))]
 
 
 def up(page):
@@ -177,7 +183,8 @@ try:
     minimap._spot.set(minimap.DRAGGED)
     minimap.prefs_changed()
     got = config[minimap.FREE_KEY], config[minimap.CORNER_KEY]
-    check('8 where I dragged it, OK: free move on, the corner kept', got == (True, 'top right'), got)
+    check('8 where I dragged it, OK: free move on, the corner kept',
+          got == (True, 'top right'), got)
 
     stored = dict(config)
     for mods, letter in minimap._hotkeys.values():
@@ -188,14 +195,14 @@ try:
     check('9 Back to the defaults: all seven', combos == [row[2] for row in hotkey.ACTIONS], combos)
     check('9 nothing stored before OK', dict(config) == stored)
 
-    before = [str(w.cget('text')) for w in walk(tab) if 'text' in w.keys() and 'shown' in str(w.cget('text'))]
+    before = count_line()
     find(tab, 'Choose...').invoke()
     root.update()
     box = next(w for w in walk(root) if isinstance(w, tk.Toplevel))
     find(box, 'All').invoke()
     find(box, 'OK').invoke()
     root.update()
-    after = [str(w.cget('text')) for w in walk(tab) if 'text' in w.keys() and 'shown' in str(w.cget('text'))]
+    after = count_line()
     total = len(spotmark.MATERIALS)
     check('10 materials: the count follows Choose...', before == [f'1 of {total} shown']
           and after == [f'{total} of {total} shown'], (before, after))

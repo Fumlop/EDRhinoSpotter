@@ -62,6 +62,9 @@ class Config:
 
     get_str = get_int = get_bool
 
+    def get_list(self, key, default=None):
+        return list(self.values.get(key, default or []))
+
     def set(self, key, value):
         self.values[key] = value
 
@@ -447,9 +450,8 @@ try:
     key_id, _, default, config_key = hotkey.ACTIONS[0]
     mods = default.rsplit("+", 1)[0]
     key_var = minimap._hotkeys[key_id][1]
-    menus = [w for box in button.master.winfo_children() if isinstance(box, tk.Frame)
-             for w in box.winfo_children()
-             if isinstance(w, tk.OptionMenu) and w.cget("textvariable") == str(key_var)]
+    menus = [w for w in walk(dialog)
+             if isinstance(w, tk.OptionMenu) and str(w.cget("textvariable")) == str(key_var)]
     if menus:
         menus[0]["menu"].invoke("Q")
     pump()

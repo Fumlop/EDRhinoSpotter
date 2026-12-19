@@ -1342,7 +1342,7 @@ def _check_hotkeys():
     else:
         config.delete(HOTKEY_WARNED_KEY, suppress=True)
     if new and _frame is not None:
-        text = "\n".join(new) + "\n\nPick another key: File > Settings > RhinoSpotter > Hotkeys."
+        text = "\n".join(new) + "\n\nPick another key: File > Settings > RhinoSpotter > Keys."
         _frame.after_idle(lambda: messagebox.showwarning("RhinoSpotter hotkeys", text,
                                                          parent=_frame.winfo_toplevel()))
 

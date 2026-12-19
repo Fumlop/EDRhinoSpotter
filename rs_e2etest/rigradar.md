@@ -29,7 +29,7 @@ are the shipped code. Moves the mouse for about 60 s (estimate: 40 s before 6.4.
 | 2 | scope drawn, rim ALERT; teal (green over blue, twice the red) on the 80 m round the rig, not on the rest | taken area missing or everywhere |
 | 2 | over a third of the scope in the see-through key | a ground picture or a dark plate covers the game |
 | 3 | SRV 50 m north -> `drive 30 m on`; 90 m -> `OK here`, rim GOOD, less teal | projection or poll broken |
-| 4 | x centred on the game rect, y = top + max(24, 4%), its bottom at 24 % of the height or above (beside the guide arrow: `rigtrace_e2e.py`) | radar over the compass |
+| 4 | x centred on the game rect, y = top + max(24, 4%) or half the room over the compass, the smaller; its bottom at 24 % of the height or above, from 900 px game height (beside the guide arrow: `rigtrace_e2e.py`) | radar over the compass |
 | 5 | second long press -> two rigs, more teal than with one, text from the nearest | rig replaced, not added |
 | 6 | 2.3 s left press after right was learned -> row button left, rig 0 | a long hold on the scan button places a rig |
 | 7 | Elite not in front -> radar hidden; back in front -> shown | radar over the desktop |

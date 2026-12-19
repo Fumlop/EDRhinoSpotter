@@ -297,8 +297,9 @@ Everything in here imports tkinter.
   `SCAN_PRESS_S` (0.5 s) on it within `DOUBLE_S` (0.4 s) call `rigradar.close()`;
   0.5 to 2.0 s is neither.
 - **[rigradar.py](rs_ui/rigradar.py)** - 250 m across, north up, the SRV in the
-  middle, a band from `measure.RIG_SPACING` (76 m) to `rigplan.SPACING_M` (80 m) per rig
-  placed on the body, ALERT or GOOD mixed 55% into BG; "Next rig: OK here" once clear of every band. Centred under the guide arrow,
+  middle (picture: `rs_core/rigscope.py`), the `rigplan.SPACING_M` (80 m) round each rig placed on the
+  body in teal, the rim ALERT or GOOD; "Next rig: OK here" once clear of every rig. At the top middle
+  over the compass, beside the guide arrow while that is up, smaller in a small game window,
   click-through, hidden while Elite is not in front; closes and forgets the
   rigs when the SRV fix ends or the body changes. `placed()` is the one way in,
   for a journal event as well.

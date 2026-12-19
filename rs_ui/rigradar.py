@@ -19,7 +19,8 @@ from rs_core import coverage, measure, palette, rigplan, rigscope, spotmark
 from rs_core.logging import logger
 from rs_ui import framed, overlay, uiscale
 
-SIZE = 220               # the scope, px: 250 m of ground
+SIZE, SMALLEST = 220, 150        # the scope, px: 250 m of ground
+SHARE = 0.153            # of the game's height is the scope, between them: 220 px at 1440
 BAND = 30                # text line under it, px
 HINT = 20                # hide line under BAND, px
 BORDER = 4               # px
@@ -98,7 +99,7 @@ def _open(root):
         except tk.TclError:      # not Windows: the scope on a dark square
             pass
     _window.configure(bg=_outside)
-    _canvas = tk.Canvas(_window, width=SIZE + 2 * BORDER, height=SIZE + BAND + HINT + 2 * BORDER,
+    _canvas = tk.Canvas(_window, width=SIZE + 2 * BORDER, height=_height(SIZE),
                         bg=_outside, highlightthickness=0)
     _canvas.pack()
     _window.update_idletasks()
@@ -158,14 +159,16 @@ def _draw(fix):
     _text = "Next rig: OK here" if _clear else \
         f"Too close: drive {math.ceil(rigplan.SPACING_M - nearest)} m on"
 
-    picture = rigscope.picture(points, heading, rigplan.SPACING_M, SIZE, _outside)
+    side = _side()
+    picture = rigscope.picture(points, heading, rigplan.SPACING_M, side, _outside)
     data = io.BytesIO()
     picture.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(master=_canvas, data=base64.b64encode(data.getvalue()))
     c = _canvas
     c.delete("all")
-    c.create_image(BORDER, BORDER, image=_photo, anchor="nw", tags="scope")
-    top, middle = 2 * BORDER + SIZE, BORDER + SIZE / 2
+    c.config(height=_height(side))
+    top, middle = 2 * BORDER + side, BORDER + SIZE / 2
+    c.create_image(middle, BORDER, image=_photo, anchor="n", tags="scope")
     c.create_rectangle(0, top, SIZE + 2 * BORDER - 1, top + BAND + HINT - 1, fill=palette.PANEL,
                        outline=palette.RULE)
     c.create_text(middle, top + BAND / 2 + 1, text=("\u2713 " if _clear else "\u2715 ") + _text,
@@ -178,6 +181,11 @@ def _draw(fix):
     _place()
 
 
+def _height(side):
+    """The window's height for a scope of `side` px; its width is the text's, always."""
+    return side + BAND + HINT + 2 * BORDER
+
+
 def hide_line(button):
     """'To hide: double click left mouse' for a mouse button, 'To hide: double tap Space' for a key."""
     if button in MOUSE:
@@ -185,11 +193,20 @@ def hide_line(button):
     return f"To hide: double tap {'Space' if button == 'space' else button}"
 
 
+def _side():
+    """The scope's side, px: smaller in a small game window, to stay over the compass."""
+    rect = None if framed.on() else overlay._game_rect()
+    if not rect:
+        return SIZE
+
+    return max(SMALLEST, min(SIZE, int((rect[3] - rect[1]) * SHARE)))
+
+
 def _spot(left, top, right, bottom, width, height, arrow):
     """(x, y) of the window: top middle, over the Rhino's compass, where the guide arrow goes;
-    with the `arrow` up right beside it."""
+    with the `arrow` up right beside it. As much room over it as between it and the compass."""
     tall = bottom - top
-    y = min(max(24, int(tall * 0.04)), int(tall * COMPASS) - height)
+    y = min(max(24, int(tall * 0.04)), (int(tall * COMPASS) - height) // 2)
     middle = (left + right) // 2
     x = middle + overlay.WIDTH // 2 + GAP if arrow else middle - width // 2
 
@@ -200,7 +217,7 @@ def _place():
     if framed.on():
         framed.remember(_window, WINDOW_KEY)
         return
-    width, height = SIZE + 2 * BORDER, SIZE + BAND + HINT + 2 * BORDER
+    width, height = SIZE + 2 * BORDER, _height(_side())
     rect = overlay._game_rect()
     if rect:
         left, top, right, bottom = rect

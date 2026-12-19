@@ -1062,8 +1062,12 @@ def _lists_page(page, worth, panel):
 
     def choose():
         box = select_materials(page.frame.winfo_toplevel(), worth)
-        box.bind("<Destroy>", lambda _: count.winfo_exists() and count.config(text=amount()),
-                 add="+")
+
+        def closed(event):
+            if event.widget is box and count.winfo_exists():       # not for each checkbox in it
+                count.config(text=amount())
+
+        box.bind("<Destroy>", closed, add="+")
 
     count, _ = page.row("Materials", lambda f: nb.Label(f, text=amount()),
                         lambda f: nb.Button(f, text="Choose...", command=choose))

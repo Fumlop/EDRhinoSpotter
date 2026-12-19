@@ -10,6 +10,7 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 - Rigs is a beam of six numbered bars in the medal's colour, the count and the medal in words beside it: click, drag, arrow keys or 1 to 6; the same bar again clears. In the panel, the Bookmark and the Edit window.
 - Edit window: the note. Enter in it starts a new line, Enter anywhere else saves.
 - Material list: a box that finds a material by name, and the median Cr/t beside each.
+- README: section Rig radar; every picture new.
 - README: section VR, RhinoSpotter in the headset with Desktop+: add the window itself, Use Strict Window Matching, hotkey by tag.
 
 **Changed**
@@ -29,7 +30,8 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 - "bookmarks uploaded" and "team bookmarks received" leave the panel after 1 minute. Failed ones stay until the next try.
 - Guide arrow: dark edge round its text; HERE says how many rigs to put down.
 - Settings: a list at the left (Map, Rig radar, Keys, RhinoData, Team, VR) and one short page each, 290 px high. Was: one list, 980 px. Position is one choice, the Access Key shows as dots, Keys has Back to the defaults, "Delete migrated JSON" is there only while old files are.
-- Rig radar: at the top of the game over the compass, beside the guide arrow while that is up. Was: under the arrow, over the compass.
+- Rig radar: at the top of the game over the compass, beside the guide arrow while that is up. Was: under the arrow, over the compass. Smaller in a game under 1440 px high.
+- Elite in window mode: map, guide arrow and rig radar start below its title bar. Was: on the title bar, about 37 px too high.
 - Tooltips after 250 ms (was 500). RhinoData redraws 350 ms after a resize (was 150): one draw per drag, was up to 3.
 
 **Fixed**

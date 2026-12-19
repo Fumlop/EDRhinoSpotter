@@ -434,7 +434,8 @@ def set_topmost(handle, x, y, width, height, force=False):
 
 
 def _game_rect():
-    """Where Elite is on screen, as (left, top, right, bottom), or None."""
+    """Where Elite's picture is on screen, as (left, top, right, bottom), or None: without the
+    title bar and frame in window mode."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -445,6 +446,12 @@ def _game_rect():
     if not hwnd:
         return None
     rect = wintypes.RECT()
+    corner = wintypes.POINT()
+    if (user32.GetClientRect(hwnd, ctypes.byref(rect)) and rect.right > 0 and rect.bottom > 0
+            and user32.ClientToScreen(hwnd, ctypes.byref(corner))):
+        return corner.x, corner.y, corner.x + rect.right, corner.y + rect.bottom
+
+    # Minimised: no client area, the window's own place instead, None would mean no game.
     if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         return None
     if rect.right <= rect.left or rect.bottom <= rect.top:
