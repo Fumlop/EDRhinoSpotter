@@ -197,7 +197,7 @@ desktop windows in SteamVR: [Steam](https://store.steampowered.com/app/1494460/)
 
 1. **RhinoData** and the EDMC panel are normal windows: add them in Desktop+ as they are.
 2. **Map, guide arrow and rig radar** are see-through overlays that Desktop+ does not find. In the RhinoSpotter settings
-   tick **Map, guide arrow and rig radar as normal windows** (8.3.0-beta.1 and newer).
+   tick **Map, guide arrow and rig radar as normal windows** (8.5.0 and newer).
 3. Open the one you want: the map in the SRV, the arrow with **Guide me there**, the rig radar with the first rig.
    Desktop+ lists a window only while it is open.
 4. In Desktop+ press **[+]** and pick the window itself, for example **RhinoSpotter minimap**, not the desktop. Only then

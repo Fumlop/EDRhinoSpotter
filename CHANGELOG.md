@@ -1,8 +1,8 @@
 # Changelog
 
-## 8.3.0-beta.1
+## 8.5.0
 
-Pre-release for testing in VR. The Update button does not offer it; the final version is offered to it.
+Contains the pre-release 8.3.0-beta.1, which is offered this version.
 
 **Added**
 

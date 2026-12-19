@@ -295,10 +295,9 @@ def run():
     rigradar.close()
     minimap.stop()
 
-    running = update.VERSION
-    final = running.split("-")[0]
-    check("9 the pre-release is offered its final version, not an older one",
-          update.is_newer(f"v{final}", running) and not update.is_newer("v8.2.6", running), f"{running} -> {final}")
+    beta, final = "8.3.0-beta.1", update.VERSION
+    check("9 the pre-release is offered this version, not an older one",
+          update.is_newer(f"v{final}", beta) and not update.is_newer("v8.2.6", beta), f"{beta} -> {final}")
     check("9 the check asks for releases/latest, which leaves pre-releases out",
           update.RELEASES_PAGE.endswith("/releases/latest"))
 
