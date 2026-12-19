@@ -776,9 +776,8 @@ def prefs(parent):
         nb.Label(frame, text=refused()).grid(row=0, column=0, sticky="w", padx=10, pady=10)
         return frame
 
-    frame = minimap.prefs(parent, worth=_worth(), panel=not scan.hosted())
-    rs_ui.upload.prefs(frame, _upload_core)
-    return frame
+    return minimap.prefs(parent, worth=_worth(), panel=not scan.hosted(),
+                         team=lambda page: rs_ui.upload.prefs(page, _upload_core))
 
 
 def prefs_changed():

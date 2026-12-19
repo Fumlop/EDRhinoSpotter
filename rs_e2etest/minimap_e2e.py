@@ -171,6 +171,12 @@ def placed_log():
     return sum("minimap: placed" in line for line in log_lines)
 
 
+def walk(widget):
+    yield widget
+    for child in widget.winfo_children():
+        yield from walk(child)
+
+
 def settings_dialog():
     dialog = tk.Toplevel(root)
     dialog.title("E2E Settings")
@@ -179,8 +185,8 @@ def settings_dialog():
     dialog.wait_visibility()
     dialog.grab_set()                  # as EDMC prefs.py
     pump()
-    button = next(w for w in frame.winfo_children()
-                  if isinstance(w, tk.Button) and w.cget("text") == "Place the map")
+    button = next(w for w in walk(frame)
+                  if isinstance(w, tk.Button) and w.cget("text") == "Move it...")
     return dialog, button
 
 
@@ -221,7 +227,7 @@ try:
 
     # 1. Place from Settings, not in the SRV.
     dialog, button = settings_dialog()
-    frame = button.master
+    frame = button.master.master        # the Map page
     taken, clash = set(), []
     for widget in frame.winfo_children():
         info = widget.grid_info()
@@ -241,8 +247,8 @@ try:
             os.path.join(OUT, "0-settings.png"))
     except Exception:
         log_lines.append(f"screenshot 0-settings failed: {traceback.format_exc()}")
-    check("0 Free move unticked by default", minimap.FREE_KEY not in minimap.config.values
-          and minimap._free.get() is False, repr(minimap._free.get()))
+    check("0 Position is the corner by default", minimap.FREE_KEY not in minimap.config.values
+          and minimap._spot.get() == "top right", repr(minimap._spot.get()))
     check("settings holds the grab before place", str(root.grab_current()) == str(dialog))
     button.invoke()
     pump()

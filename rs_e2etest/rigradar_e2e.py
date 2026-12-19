@@ -341,12 +341,13 @@ def body():
         check("3 90 m north: rim GOOD, less teal", free[1] == "GOOD" and free[2] > close[2], repr(free))
         grabs.append(shot("radar-2-ok.png"))
 
-        # 4: position under the arrow
+        # 4: position at the top, beside the arrow while that is up
         left, top, right, bottom = overlay._game_rect()
         want_x = left + (right - left - rigradar._window.winfo_width()) // 2
-        want_y = top + max(24, int((bottom - top) * 0.04)) + overlay.HEIGHT + rigradar.GAP
+        want_y = top + max(4, min(max(24, int((bottom - top) * 0.04)),
+                                  int((bottom - top) * rigradar.COMPASS) - rigradar._window.winfo_height()))
         got = (rigradar._window.winfo_rootx(), rigradar._window.winfo_rooty())
-        check("4 centred under the guide arrow", abs(got[0] - want_x) <= 2 and abs(got[1] - want_y) <= 2,
+        check("4 top middle, over the compass", abs(got[0] - want_x) <= 2 and abs(got[1] - want_y) <= 2,
               f"at {got}, want {(want_x, want_y)}")
 
         # 5: second rig

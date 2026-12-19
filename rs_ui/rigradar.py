@@ -2,9 +2,10 @@
 
 Opened by `placed()` (press.released; a journal event can call it the same way).
 Drawn by rs_core/rigscope.py: the ground within rigplan.SPACING_M (80 m) of a rig in a teal mesh,
-the game behind it and everywhere else; edge and bezel ALERT while the SRV is inside, GOOD outside of all.
-Centred under the guide arrow (overlay._place: top + max(24 px, 4%), overlay.HEIGHT
-tall). Click-through, hidden while Elite is not in front; Status.json read every POLL_MS.
+the game behind it and everywhere else; edge and bezel ALERT while the SRV is inside, GOOD outside
+of all.
+At the top middle over the Rhino's compass, beside the guide arrow while that is up (_spot).
+Click-through, hidden while Elite is not in front; Status.json read every POLL_MS.
 Closes and forgets the rigs when the SRV fix ends (docked, on foot, ship) or
 the body changes.
 """
@@ -22,7 +23,8 @@ SIZE = 220               # the scope, px: 250 m of ground
 BAND = 30                # text line under it, px
 HINT = 20                # hide line under BAND, px
 BORDER = 4               # px
-GAP = 8                  # px under the arrow window
+GAP = 8                  # px beside the arrow window
+COMPASS = 0.24           # of the game's height: where the compass in the Rhino begins
 POLL_MS = 250
 ALPHA = 0.85             # as minimap.MAP_ALPHA
 WINDOW_KEY = "rhinospotter_rigradar_window_xy"   # position as a normal window (rs_ui.framed)
@@ -183,6 +185,17 @@ def hide_line(button):
     return f"To hide: double tap {'Space' if button == 'space' else button}"
 
 
+def _spot(left, top, right, bottom, width, height, arrow):
+    """(x, y) of the window: top middle, over the Rhino's compass, where the guide arrow goes;
+    with the `arrow` up right beside it."""
+    tall = bottom - top
+    y = min(max(24, int(tall * 0.04)), int(tall * COMPASS) - height)
+    middle = (left + right) // 2
+    x = middle + overlay.WIDTH // 2 + GAP if arrow else middle - width // 2
+
+    return x, top + max(4, y)
+
+
 def _place():
     if framed.on():
         framed.remember(_window, WINDOW_KEY)
@@ -193,8 +206,7 @@ def _place():
         left, top, right, bottom = rect
     else:
         left, top, right, bottom = 0, 0, _window.winfo_screenwidth(), _window.winfo_screenheight()
-    x = left + (right - left - width) // 2
-    y = top + max(24, int((bottom - top) * 0.04)) + overlay.HEIGHT + GAP
+    x, y = _spot(left, top, right, bottom, width, height, overlay.guiding())
     _window.geometry(f"{width}x{height}+{x}+{y}")
     if overlay.win32():
         try:

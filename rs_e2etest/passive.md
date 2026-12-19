@@ -20,7 +20,7 @@ copy of the live db and the real RhinoData window, its labels read. Exit 2 witho
 - A ton or a press on the spot goes to the passive one, or makes a third bookmark.
 - A download of the team deposit makes a second team bookmark or writes into the own one.
 - The server reports the passive one's deposit deleted or depleted: the team one, next to it, takes the
-  flag, the mark or the server id; "Remove bookmarks deleted on server" then deletes the team one.
+  flag, the mark or the server id; "Remove those deleted on the server" then deletes the team one.
 - A new deposit near the passive one but over 120 m from the team one merged into the passive one: not shown.
 - The own one no longer uploaded.
 - A press or a download at 110 m makes a second bookmark (100 m up to 8.2.4).

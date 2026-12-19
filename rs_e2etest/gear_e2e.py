@@ -220,15 +220,15 @@ def run():
     config.values[KEY] = list(want)
     tab = minimap.prefs(root, worth=main._worth())
     select = next((w for w in walk(tab) if isinstance(w, tk.Button)
-                   and w.cget("text") == "Select..."), None)
-    check("Settings tab has Select...", select is not None)
+                   and w.cget("text") == "Choose..."), None)
+    check("Settings tab has Choose...", select is not None)
     if select is None:
         return
     select.invoke()
     pump(root, 200)
     box = next((w for w in walk(root) if isinstance(w, tk.Toplevel)
                 and w.title() == "RhinoSpotter materials"), None)
-    check("Select... opens the dialog", box is not None)
+    check("Choose... opens the dialog", box is not None)
     if box is None:
         return
     press_ok(box, ["Osmium"])

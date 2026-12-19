@@ -28,7 +28,8 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 - Messages start with a sign: done, failed, or what to do next. Failed ones are red.
 - "bookmarks uploaded" and "team bookmarks received" leave the panel after 1 minute. Failed ones stay until the next try.
 - Guide arrow: dark edge round its text; HERE says how many rigs to put down.
-- Settings: headings (Minimap, VR, Rig radar, RhinoData, Hotkeys, Your team).
+- Settings: a list at the left (Map, Rig radar, Keys, RhinoData, Team, VR) and one short page each, 290 px high. Was: one list, 980 px. Position is one choice, the Access Key shows as dots, Keys has Back to the defaults, "Delete migrated JSON" is there only while old files are.
+- Rig radar: at the top of the game over the compass, beside the guide arrow while that is up. Was: under the arrow, over the compass.
 - Tooltips after 250 ms (was 500). RhinoData redraws 350 ms after a resize (was 150): one draw per drag, was up to 3.
 
 **Fixed**

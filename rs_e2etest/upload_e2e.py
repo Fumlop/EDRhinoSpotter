@@ -624,7 +624,8 @@ try:
     import importlib                                     # noqa: E402
     import rs_ui.upload as ui_upload                     # noqa: E402
     importlib.reload(ui_upload)
-    ui_upload.prefs(tk.Frame(root))
+    from rs_ui import pages                              # noqa: E402
+    ui_upload.prefs(pages.Page(tk.Frame(root), ui_upload.nb))
     shown = ui_upload._upload_include_cmdr_name.get()
     ui_upload.prefs_changed()
     stored = config.get_bool(upload.UPLOAD_INCLUDE_CMDR_NAME_KEY)

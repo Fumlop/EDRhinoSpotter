@@ -213,20 +213,23 @@ They stay up when Elite is not in front. Other tools that show desktop windows i
 ## Settings
 
 <p align="center">
-  <img src="docs/settings.png?v=8.2.3" width="480" alt="The RhinoSpotter settings tab">
+  <img src="docs/settings.png?v=8.5.0" width="480" alt="The RhinoSpotter settings tab">
 </p>
 
 Everything works without touching these.
 
-- Minimap on/off, keep it up when you alt-tab, which corner, or **Free move** (drag it anywhere, any monitor).
-- **Map, guide arrow and rig radar as normal windows** (off): for [VR](#vr) with Desktop+. Move them by the title bar.
-  Closing the map hides it until you launch or dock the SRV or press OK in Settings; it keeps painting.
-- **Golden circle radius:** 500-2500 m in 250 m steps, default 1250.
-- **Materials in the lists: Select...** pick which of the 38 materials the dropdowns offer.
+Pick a section in the list at the left:
+
+- **Map:** on or off, also in the ship, kept up when you alt-tab. **Position** is a corner or where you drag it
+  with **Move it...** (any monitor). **Golden circles:** 500-2500 m in 250 m steps, default 1250.
+- **Rig radar:** on or off, and which button places a rig.
+- **Keys:** modifier + key for each. **Back to the defaults** resets them all.
+- **RhinoData:** **Materials > Choose...** picks which of the 38 materials the dropdowns offer.
   At first: the 18 worth over 50,000 Cr/t, plus any you have a bookmark for.
-- **Hotkeys:** modifier + key for each.
-- **Upload bookmarks to a team server** (off): only if your team runs one; the admin gives you the
-  address and key. [docs/UPLOAD.md](docs/UPLOAD.md).
+- **Team:** **Share my bookmarks with my team's server** (off), only if your team runs one; the admin gives you
+  the address and key. [docs/UPLOAD.md](docs/UPLOAD.md).
+- **VR:** **Map, guide arrow and rig radar as normal windows** (off): for [VR](#vr) with Desktop+. Move them by the title bar.
+  Closing the map hides it until you launch or dock the SRV or press OK in Settings; it keeps painting.
 
 ## Something does not work
 

@@ -5,16 +5,16 @@ sees each other's deposits. RhinoSpotter does not run or provide a server.
 
 ## Turn it on
 
-EDMC > File > Settings > RhinoSpotter, under the separator:
+EDMC > File > Settings > RhinoSpotter, **Team** in the list at the left:
 
-1. Tick **Upload bookmarks to a team server** (checked every 30 min). A notice
+1. Tick **Share my bookmarks with my team's server** (checked every 30 min). A notice
    lists what is sent.
-2. **Server URL (https required)**: the address the server's admin gave you, in full.
+2. **Server URL (https)**: the address the server's admin gave you, in full.
    For the [team server](https://github.com/Fumlop/EDRhinoSpotterTeamServer) it ends in
    `/submit`: `https://deposits.example.org/submit`; a server on this PC:
    `http://127.0.0.1:9000/submit`. Without `/submit` the server answers 404.
    `http://` is refused except to localhost / 127.0.0.1 / ::1.
-3. **Access Key**: the key the admin gave you.
+3. **Access Key**: the key the admin gave you. It shows as dots; **Show** makes it readable.
 4. **Send my CMDR name**: on by default; off sends `commander` as `anonymous`.
 5. OK. The first upload starts at once; the panel shows an upload line and,
    while it runs, a progress bar.
@@ -113,12 +113,12 @@ bookmark is deleted or flagged `deleted_on_server`.
 
 Deleted on the server (8.1.0): a known bookmark gets `deleted_on_server`; it moves to the end of its
 location, dimmed, the location line says "N deleted on server", the card says so; Guide still works.
-Settings "Remove bookmarks deleted on server" asks with the count, then deletes the flagged team
+Settings "Remove those deleted on the server" asks with the count, then deletes the flagged team
 bookmarks. An unknown deleted deposit makes no bookmark; one near a bookmark with another `server_id`
 (a deleted duplicate) changes nothing (8.2.5).
 
 Hide list (8.1.0): deleting a bookmark that has a `server_id` keeps that id (db `meta` row `team_hidden`);
-its deposit is not downloaded again. Settings "Reload team bookmarks" empties the list and downloads
+its deposit is not downloaded again. Settings "Load team bookmarks again" empties the list and downloads
 from rev 0. After the update to 8.1.0 the plugin downloads from rev 0 once (`upload_data.json` version 2)
 to fill `server_id`, `terrain` and `depleted_by` on bookmarks it has. No `"rev"`: no download requests. With nothing to upload and no
 `"rev"` seen yet, the plugin sends one empty batch per EDMC start to ask.

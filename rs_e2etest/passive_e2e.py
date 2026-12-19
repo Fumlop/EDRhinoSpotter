@@ -173,7 +173,7 @@ def part1(root):
           f"new {new} flagged {now.get('deleted_on_server')} id {now['server_id']} {shown(12)}")
     flagged = both[7][2]
     team.remove_deleted()
-    check("7b Remove bookmarks deleted on server: the flagged one of check 2 goes, this team one stays",
+    check("7b Remove those deleted on the server: the flagged one of check 2 goes, this team one stays",
           raw(flagged) is None and raw(mate12) is not None)
     _, mate13 = plant(13, 0), plant(13, 50, mate=204)
     team.apply([deposit(13, 0, 205, deleted=True)])

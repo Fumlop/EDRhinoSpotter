@@ -21,7 +21,6 @@ import base64
 import io
 import math
 import os
-import itertools
 import pathlib
 import string
 import threading
@@ -33,7 +32,7 @@ from tkinter import font as tkfont, messagebox
 from rs_core import (arrow, cards, coverage, coverstore, database, grounds, guide, migrate,
                      palette, rigplan, shade, spansh, spotmark, store)
 from rs_core.logging import logger
-from rs_ui import framed, hotkey, overlay, rigradar, uiscale
+from rs_ui import framed, hotkey, overlay, pages, rigradar, uiscale
 
 try:
     import myNotebook as nb
@@ -87,6 +86,7 @@ RIG_BUTTONS = {"First long press": "", "Mouse 1 (left)": "left", "Mouse 2 (right
 # Only the Rhino has the mining scanner the painted area stands for.
 RHINO = "mev_rhino"
 CORNERS = ("top left", "top right", "bottom left", "bottom right")
+DRAGGED = "where I dragged it"      # beside CORNERS in Settings: FREE_KEY
 
 KEY = overlay.KEY
 
@@ -131,12 +131,11 @@ _why = None              # why the map is down, logged when it changes (debug on
 _codes = None            # (grounds.Sheet.codes, grounds.Sheet.values), read once
 _fresh = []              # [(system, body, lat, lon, code, when)] bookmarked, maybe not on disk yet
 _enabled = None          # tk.BooleanVar on the settings tab
-_corner = None           # tk.StringVar on the settings tab
+_spot = None             # tk.StringVar on the settings tab: one of CORNERS, or DRAGGED
 _keep = None             # tk.BooleanVar on the settings tab
 _ship = None             # tk.BooleanVar on the settings tab
 _scan_ring = None        # tk.BooleanVar on the settings tab
 _hotkeys = {}            # hotkey id -> (modifier StringVar, key StringVar) on the settings tab
-_free = None             # tk.BooleanVar on the settings tab
 _windowed = None         # tk.BooleanVar on the settings tab, framed.KEY
 _closed = False          # closed by the X of its normal window: down until the SRV is launched or docked
 _picked = None           # [material] from the Select dialog, saved on Settings OK; None: untouched
@@ -284,11 +283,11 @@ def select_materials(parent, worth, on_ok=None):
     def ok():
         global _picked
         picked = [name for name, var in ticks.items() if var.get()]
+        if on_ok is None:
+            _picked = picked            # before the box goes: its <Destroy> counts them
         box.destroy()
         if on_ok is not None:
             on_ok(picked)
-        else:
-            _picked = picked
 
     find = tk.StringVar()
     top = tk.Frame(box)
@@ -857,7 +856,7 @@ def _down(reason):
     """
     global _why
     if _placing:
-        return                   # Settings -> Place the map keeps it up, in the SRV or not
+        return                   # Settings -> Move it... keeps it up, in the SRV or not
     if reason != _why:
         logger.info(f"minimap: down, {reason}")
         _why = reason
@@ -930,72 +929,47 @@ def stop():
 
 # ---------------------------------------------------------------- settings
 
-def prefs(parent, worth=(), panel=True):
-    """The settings tab: the map on or off, whether it stays up through an
-    alt-tab, which corner it sits in, the saved maps, the materials picker and
-    the hotkeys. `worth`: the materials over grounds.HIGH_VALUE_MIN.
-    `panel`: show the PANEL_KEY row; False in standalone.py, where it is always docked.
-
-    Rows come from `place_at`, not from numbers written here: hand-numbered
-    rows put two widgets in row 9 the last time one was inserted.
+def prefs(parent, worth=(), panel=True, team=None):
+    """The settings tab, a pages.Pages: the map, the rig radar, the keys, RhinoData, the team
+    server and VR. `worth`: the materials over grounds.HIGH_VALUE_MIN. `panel`: show the PANEL_KEY
+    row; False in standalone.py, where it is always docked. `team(page)` fills the Team page;
+    None leaves it out.
     """
-    global _enabled, _corner, _keep, _ship, _free, _golden, _picked, _in_scan, _rig_radar, _rig_choice
-    global _scan_ring, _windowed
-    frame = nb.Frame(parent)
-    _golden = tk.StringVar(value=str(golden()))
+    global _picked
+    _picked = None
+    tab = pages.Pages(parent, nb)
+    _map_page(tab.add("Map"))
+    _radar_page(tab.add("Rig radar"))
+    _keys_page(tab.add("Keys"))
+    _lists_page(tab.add("RhinoData"), worth, panel)
+    if team is not None:
+        team(tab.add("Team"))
+    _vr_page(tab.add("VR"))
+    # Settings closed, by OK or the window's X, while placing: locked where it is.
+    tab.frame.bind("<Destroy>", lambda event: _lock(), add="+")
+
+    return tab.frame
+
+
+def _map_page(page):
+    global _enabled, _keep, _ship, _scan_ring, _spot, _golden
     _enabled = tk.BooleanVar(value=enabled())
-    _corner = tk.StringVar(value=corner())
     _keep = tk.BooleanVar(value=keep_up())
     _ship = tk.BooleanVar(value=ship_view())
     _scan_ring = tk.BooleanVar(value=scan_ring())
-    _free = tk.BooleanVar(value=free_move())
-    _windowed = tk.BooleanVar(value=framed.on())
-    _picked = None
-    _in_scan = tk.BooleanVar(value=panel_in_scan()) if panel else None
-    _rig_radar = tk.BooleanVar(value=rig_radar())
-    _rig_choice = tk.StringVar(value=next(k for k, v in RIG_BUTTONS.items() if v == (rig_button() or "")))
-    from rs_ui import press      # press imports minimap; late import keeps the cycle out
+    _spot = tk.StringVar(value=DRAGGED if free_move() else corner())
+    _golden = tk.StringVar(value=str(golden()))
 
-    rows = itertools.count()
+    page.tick("Show the map while I drive the Rhino", _enabled, "Off: nothing is recorded either.")
+    page.tick(f"Also in the ship, under {SHIP_CEILING_M / 1000:.0f} km near a saved map or bookmark",
+              _ship)
+    page.tick("Keep it up when I alt-tab out of the game", _keep)
+    page.tick(f"Ring at the scanner range, {coverage.SCAN_RADIUS_M / 1000:.0f} km", _scan_ring)
+    page.row("Position",
+             lambda f: nb.OptionMenu(f, _spot, _spot.get(), *CORNERS, DRAGGED),
+             lambda f: nb.Button(f, text="Move it...", command=lambda: place(f.nametowidget("."))))
+    page.note("Move it: drag it, any monitor, then double-click or Esc.")
 
-    def place_at(row, widget, column=0, span=1, pady=2):
-        widget.grid(row=row, column=column, columnspan=span, sticky="w", padx=10, pady=pady)
-        return widget
-
-    def line(left, right=None, pady=2):
-        """One row: `left` across both columns, or left and right side by side.
-        Each takes the frame and returns the widget."""
-        row = next(rows)
-        place_at(row, left(frame), span=1 if right else 2, pady=pady)
-        if right:
-            place_at(row, right(frame), column=1, pady=pady)
-        return row
-
-    def heading(words):
-        line(lambda f: nb.Label(f, text=words, font=("Segoe UI", 10, "bold")), pady=(10, 2))
-
-    heading("Minimap")
-    line(lambda f: nb.Checkbutton(
-        f, text="Minimap in the Rhino - off: not shown, nothing recorded",
-        variable=_enabled))
-    line(lambda f: nb.Checkbutton(
-        f, text="Keep it up when you alt-tab out of the game", variable=_keep))
-    line(lambda f: nb.Checkbutton(
-        f, text=f"Show it in the ship under {SHIP_CEILING_M / 1000:.0f} km near a saved map or a bookmark"
-                " - not painted",
-        variable=_ship))
-    line(lambda f: nb.Label(f, text="Corner"),
-         lambda f: nb.OptionMenu(f, _corner, _corner.get(), *CORNERS))
-    line(lambda f: nb.Checkbutton(
-        f, text="Free move - put it where you dragged it, not in a corner", variable=_free))
-    line(lambda f: nb.Button(f, text="Place the map",
-                             command=lambda: place(frame.nametowidget("."))),
-         lambda f: nb.Label(f, text="Drag it, any monitor, then double-click or Esc."))
-    line(lambda f: nb.Label(f, text="Painted means driven within "
-                                    f"{coverage.SCAN_RADIUS_M / 1000:.0f} km, not scanned."))
-    line(lambda f: nb.Checkbutton(
-        f, text=f"Scanner range ring, {coverage.SCAN_RADIUS_M / 1000:.0f} km, round the Rhino",
-        variable=_scan_ring))
     def steps(f):
         # Readonly: the arrows step through GOLDEN_STEPS, nothing typed in. Tk sets
         # the variable to the first value on creation, so it is set again after.
@@ -1004,77 +978,102 @@ def prefs(parent, worth=(), panel=True):
         _golden.set(str(golden()))
         return box
 
-    line(lambda f: nb.Label(f, text="Golden circle radius from the most-rigs spot, m"), steps)
-
+    page.row("Golden circles", steps,
+             lambda f: nb.Label(f, text="m round the spots with the most rigs"))
     count, size = coverstore.usage()
     amount = f"{size / 1048576:.1f} MB" if size >= 1048576 else f"{size / 1024:.0f} KB"
-    line(lambda f: nb.Label(f, text=f"Saved maps: {count} ({amount})"),
-         lambda f: nb.Button(f, text="Open folder", command=_open_folder), pady=(2, 10))
-    # The JSON files 4.1 wrote, once the database holds them.
-    result = nb.Label(frame, text="")
-    line(lambda f: nb.Button(f, text="Delete migrated JSON",
-                             command=lambda: _delete_migrated(frame, result)),
-         lambda f: result, pady=(2, 10))
+    page.row("Saved maps",
+             lambda f: nb.Label(f, text=f"{count} map{'' if count == 1 else 's'}, {amount}"),
+             lambda f: nb.Button(f, text="Open folder", command=_open_folder))
+    if _old_files():
+        _old_files_row(page)
 
-    heading("VR")
-    line(lambda f: nb.Checkbutton(
-        f, text="Map, guide arrow and rig radar as normal windows, for VR (Desktop+)"
-                " - move them by the title bar",
-        variable=_windowed))
-    heading("Rig radar")
-    line(lambda f: nb.Checkbutton(
-        f, text=f"Rig radar - rig button held {press.RIG_PRESS_S:g} s or longer in the Rhino "
-                f"places a rig, {rigplan.SPACING_M:.0f} m ring, double click closes",
-        variable=_rig_radar))
-    line(lambda f: nb.Label(f, text="Rig button"),
-         lambda f: nb.OptionMenu(f, _rig_choice, _rig_choice.get(), *RIG_BUTTONS))
-    heading("RhinoData")
-    if _in_scan is not None:
-        line(lambda f: nb.Checkbutton(
-            f, text="Show this panel above the RhinoData bookmark list", variable=_in_scan))
 
-    # What the Material dropdown and the picker in RhinoData offer. Off, the
-    # cheap half is left out of both and out of the rates line under a body -
-    # never out of a bookmark that already names one, nor out of a material
-    # being mined right now. See rs_ui/main._materials.
-    line(lambda f: nb.Label(f, text="Materials in the lists"),
-         lambda f: nb.Button(f, text="Select...",
-                             command=lambda: select_materials(frame.winfo_toplevel(), worth)),
-         pady=(6, 10))
+def _old_files():
+    """Whether JSON files 4.1 wrote are still there, the database holding them; True when that
+    cannot be read, the button then says so."""
+    try:
+        return bool(migrate.leftovers())
+    except Exception as err:            # OSError, sqlite3.Error
+        logger.warning(f"minimap: could not look for migrated JSON: {err}")
+        return True
 
-    # The hotkeys: a modifier set and a key each. Taken on OK and registered
-    # again at once; the rows under the map name them from the next frame.
+
+def _old_files_row(page):
+    button, result = page.row("Old files", lambda f: nb.Button(f, text="Delete migrated JSON"),
+                              lambda f: nb.Label(f, text=""))
+    button.config(command=lambda: _delete_migrated(page.frame, result))
+
+
+def _radar_page(page):
+    global _rig_radar, _rig_choice
+    from rs_ui import press      # press imports minimap; late import keeps the cycle out
+
+    _rig_radar = tk.BooleanVar(value=rig_radar())
+    chosen = rig_button() or ""
+    _rig_choice = tk.StringVar(value=next(k for k, v in RIG_BUTTONS.items() if v == chosen))
+    page.tick("Open the rig radar when I place a rig", _rig_radar)
+    page.row("Rig button", lambda f: nb.OptionMenu(f, _rig_choice, _rig_choice.get(), *RIG_BUTTONS))
+    page.note(f"Hold it {press.RIG_PRESS_S:g} s or longer in the Rhino where the rig goes down. "
+              f"Teal is the {rigplan.SPACING_M:.0f} m round it. A double click puts the radar away.")
+
+
+def _keys_page(page):
+    """A modifier set and a key each. Taken on OK and registered again at once; the rows under the
+    map name them from the next frame."""
     _hotkeys.clear()
     if not hotkey.available():
-        line(lambda f: nb.Label(f, text="Hotkeys: not working here (no X11 grab). Type in chat instead:"),
-             pady=(6, 2))
+        page.note("Hotkeys: not working here (no X11 grab). Type in chat instead:")
         for key_id, name, _, _ in hotkey.ACTIONS:
-            line(lambda f, name=name: nb.Label(f, text=name),
-                 lambda f, key_id=key_id: nb.Label(f, text=hotkey.chat_command(key_id)))
-    else:
-        heading("Hotkeys")
-    for key_id, name, _, _ in (hotkey.ACTIONS if hotkey.available() else ()):
+            page.row(name, lambda f, key_id=key_id: nb.Label(f, text=hotkey.chat_command(key_id)))
+        return
+
+    for key_id, name, _, _ in hotkey.ACTIONS:
         mods, key = hotkey.label(key_id).rsplit("+", 1)
         mod_var, key_var = tk.StringVar(value=mods), tk.StringVar(value=key)
         _hotkeys[key_id] = (mod_var, key_var)
+        page.row(name,
+                 lambda f, var=mod_var: nb.OptionMenu(f, var, var.get(), *hotkey.MODIFIER_SETS),
+                 lambda f, var=key_var: nb.OptionMenu(f, var, var.get(), *hotkey.KEY_NAMES))
+    page.buttons(lambda f: nb.Button(f, text="Back to the defaults", command=_default_keys))
+    if not overlay.win32():
+        page.note("Linux: keys work while Elite has the focus. Also in chat: "
+                  + ", ".join(hotkey.chat_command(k) for k in hotkey.CHAT))
 
-        def keys(f, mod_var=mod_var, key_var=key_var, mods=mods, key=key):
-            # Grid, not pack: EDMC's nb.Frame already grids a child of its own,
-            # and Tk refuses both managers in one frame - the whole tab went
-            # with it.
-            box = nb.Frame(f)
-            nb.OptionMenu(box, mod_var, mods, *hotkey.MODIFIER_SETS).grid(row=0, column=0)
-            nb.OptionMenu(box, key_var, key, *hotkey.KEY_NAMES).grid(row=0, column=1, padx=(4, 0))
-            return box
 
-        line(lambda f, name=name: nb.Label(f, text=name), keys)
-    if hotkey.available() and not overlay.win32():
-        line(lambda f: nb.Label(f, text="Linux: keys work while Elite has the focus. Also in chat: "
-                                        + ", ".join(hotkey.chat_command(k) for k in hotkey.CHAT)),
-             pady=(4, 2))
-    # Settings closed, by OK or the window's X, while placing: locked where it is.
-    frame.bind("<Destroy>", lambda event: _lock(), add="+")
-    return frame
+def _default_keys():
+    for key_id, _, default, _ in hotkey.ACTIONS:
+        for var, value in zip(_hotkeys[key_id], default.rsplit("+", 1)):
+            var.set(value)
+
+
+def _lists_page(page, worth, panel):
+    """What the Material dropdown and the picker in RhinoData offer. Off, a material is left out of
+    both and out of the rates line under a body - never out of a bookmark that already names one,
+    nor out of a material being mined right now. See rs_ui/main._materials."""
+    global _in_scan
+    _in_scan = tk.BooleanVar(value=panel_in_scan()) if panel else None
+    if _in_scan is not None:
+        page.tick("Bookmark fields above the list in RhinoData", _in_scan)
+
+    def amount():
+        shown = _picked if _picked is not None else materials_shown(worth)
+        return f"{len(shown)} of {len(spotmark.MATERIALS)} shown"
+
+    def choose():
+        box = select_materials(page.frame.winfo_toplevel(), worth)
+        box.bind("<Destroy>", lambda _: count.winfo_exists() and count.config(text=amount()),
+                 add="+")
+
+    count, _ = page.row("Materials", lambda f: nb.Label(f, text=amount()),
+                        lambda f: nb.Button(f, text="Choose...", command=choose))
+
+
+def _vr_page(page):
+    global _windowed
+    _windowed = tk.BooleanVar(value=framed.on())
+    page.tick("Map, guide arrow and rig radar as normal windows", _windowed,
+              "For VR tools such as Desktop+. Move them by the title bar.")
 
 
 def _delete_migrated(frame, result):
@@ -1194,8 +1193,8 @@ def _drop(event):
     if config is not None:
         config.set(POS_KEY, f"{_window.winfo_x()},{_window.winfo_y()}")
         config.set(FREE_KEY, True)
-    if _free is not None:
-        _free.set(True)
+    if _spot is not None:
+        _spot.set(DRAGGED)
     _placed = None                           # the next tick reads the new position
 
 
@@ -1258,16 +1257,16 @@ def prefs_changed():
             rigradar.reopen()
         if _enabled is not None:
             config.set(ENABLED_KEY, bool(_enabled.get()))
-        if _corner is not None:
-            config.set(CORNER_KEY, _corner.get())
+        if _spot is not None:
+            config.set(FREE_KEY, _spot.get() == DRAGGED)
+            if _spot.get() != DRAGGED:
+                config.set(CORNER_KEY, _spot.get())
         if _keep is not None:
             config.set(KEEP_KEY, bool(_keep.get()))
         if _ship is not None:
             config.set(SHIP_KEY, bool(_ship.get()))
         if _scan_ring is not None:
             config.set(SCAN_RING_KEY, bool(_scan_ring.get()))
-        if _free is not None:
-            config.set(FREE_KEY, bool(_free.get()))
         if _in_scan is not None:
             config.set(PANEL_KEY, bool(_in_scan.get()))
         if _rig_radar is not None:

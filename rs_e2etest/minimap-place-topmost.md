@@ -56,7 +56,7 @@ Added when the unit tests in `rs_tests/test_minimap.py` and
 
 0. Before any window: `place()` returns False, hint line says "no map
    window". Settings tab: every widget in a grid cell of its own, over 12
-   cells; Free move unticked on a config without `rhinospotter_minimap_free`.
+   cells; Position the corner on a config without `rhinospotter_minimap_free`.
 6. No LaunchSRV seen: taken as the Rhino, map shown.
 9. No re-send inside the interval: a tick under 5 s after the last send
    leaves the demoted map not topmost.

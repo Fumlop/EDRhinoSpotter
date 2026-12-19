@@ -184,8 +184,8 @@ try:
 
     # 2. Settings
     frame = minimap.prefs(tk.Frame(root))
-    texts = [t for t in widget_texts(frame) if "Scanner range ring" in str(t)]
-    check("2 Settings has the checkbox with the radius", texts == ["Scanner range ring, 2 km, round the Rhino"],
+    texts = [t for t in widget_texts(frame) if "scanner range" in str(t)]
+    check("2 Settings has the checkbox with the radius", texts == ["Ring at the scanner range, 2 km"],
           f"{texts}")
     minimap._scan_ring.set(True)
     minimap.prefs_changed()

@@ -25,5 +25,5 @@ again (team server 2.1.3 gave the 64 capped deposits new revs); `write_bookmark`
 ## Not covered
 
 - A plugin that already took the 64 capped revs with 8.2.3 (download_rev past them): its 9 stays
-  until "Reload team bookmarks" (full download). Accepted, no migration.
+  until "Load team bookmarks again" (full download). Accepted, no migration.
 - EDMC around it: the panel and RhinoData show what the db holds; spinboxes already stop at 6.

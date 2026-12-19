@@ -473,13 +473,13 @@ def part_a():
                 return hit
         return None
     import tkinter as tk
-    select = ui(lambda: find(app.settings, tk.Button, "Select..."))
+    select = ui(lambda: find(app.settings, tk.Button, "Choose..."))
     ok = ui(lambda: find(app.settings, tk.Button, "OK"))
     check("10 Settings window with the minimap tab", select is not None and ok is not None)
     if select is not None and ok is not None:
         from rs_core import spotmark
         picked = list(spotmark.MATERIALS[:2])
-        ui(lambda: setattr(minimap, "_picked", picked))      # what Select... leaves on OK
+        ui(lambda: setattr(minimap, "_picked", picked))      # what Choose... leaves on OK
         ui(ok.invoke)
         with open(os.path.join(ROOT_A, "standalone.json"), encoding="utf-8") as handle:
             stored_config = json.load(handle)

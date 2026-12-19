@@ -1583,7 +1583,7 @@ def _bookmark_card(box, sheet, body, record):
             if text != whole:
                 widgets.tooltip(line, whole)
     if record.get("deleted_on_server"):
-        tk.Label(box, text="deleted on the team server - remove it:\nSettings > RhinoSpotter > Remove bookmarks\ndeleted on server",
+        tk.Label(box, text="deleted on the team server - remove it:\nSettings > RhinoSpotter > Team >\nRemove those deleted on the server",
                  bg=PANEL, fg=WARN, anchor="w", justify="left", font=("Consolas", 8)).pack(fill="x", padx=13)
     # yields.regrow() takes the mark off at yields.days_to_lift() 0, on start and each jump.
     days = yields.days_since_depleted(record)
@@ -2074,7 +2074,7 @@ def _delete_bookmark(record):
     if overlay.guiding(record):
         overlay.stop()
     if record.get("team") and isinstance(record.get("server_id"), int):
-        team.hide(record["server_id"])          # not downloaded again; Settings: Reload team bookmarks
+        team.hide(record["server_id"])          # not downloaded again; Settings: Load team bookmarks again
     if not cards.delete(record):
         messagebox.showwarning(
             "Delete bookmark",

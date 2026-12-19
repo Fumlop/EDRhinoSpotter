@@ -278,6 +278,7 @@ Everything in here imports tkinter.
   Off Windows there is no game window to find: top middle of the screen, or
   where it was dragged (`rhinospotter_arrow_xy`, clamped to the screen),
   right-click resets.
+- **[pages.py](rs_ui/pages.py)** - the Settings tab's layout: the list at the left, a page of rows each
 - **[framed.py](rs_ui/framed.py)** - minimap, arrow and rig radar as normal windows
   (`rhinospotter_windowed`, default off, #69), for VR tools that do not list the overlays: title bar,
   opaque, not topmost, not click-through, shown with SW_SHOWNOACTIVATE, up with Elite not in front.
@@ -335,7 +336,7 @@ Everything in here imports tkinter.
   sized from the game window's height and parked in the corner picked under
   EDMC Settings (`rhinospotter_minimap_enabled`, `rhinospotter_minimap_keep`,
   `rhinospotter_minimap_corner`). The tab it draws is the whole plugin's, not
-  the map's: `rhinospotter_materials` and `materials_shown()` (the Select...
+  the map's: `rhinospotter_materials` and `materials_shown()` (the Choose...
   dialog; `rhinospotter_low_value` only seeds its default) are a materials
   setting that lives here because this is the file with the tab in it.
   RhinoData's gear opens the same dialog with `on_ok`: saved at once

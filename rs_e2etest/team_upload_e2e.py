@@ -113,7 +113,7 @@ check("1 marks of 41 d taken off (own 9, teammate's 1): only the own one sent", 
 
 loops = []
 for _ in range(3):
-    download(core, deposit(1, 41))                  # Reload team bookmarks: the server's old mark again
+    download(core, deposit(1, 41))                  # Load team bookmarks again: the server's old mark again
     again = bool(record(1).get("depleted_at"))
     loops.append((again, yields.regrow(), sent(core)))
 check("2 mark downloaded again and taken off again, 3 times: never sent", loops == [(True, 1, [])] * 3, f"{loops}")

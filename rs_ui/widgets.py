@@ -384,7 +384,7 @@ def restyle(widget):
         edge(widget)
 
 
-NO_MATERIALS = "No materials - pick them: File > Settings > RhinoSpotter > Select..."
+NO_MATERIALS = "No materials - pick them: File > Settings > RhinoSpotter > RhinoData"
 
 
 def no_materials_hint(option_menu):

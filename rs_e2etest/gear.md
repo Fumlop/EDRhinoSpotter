@@ -24,7 +24,7 @@ material dialog on screen for ~5 s; leave the mouse alone.
 - RhinoData redraw after OK loses the gear (dead after the first use).
 - OK with nothing ticked leaves an empty key instead of deleting it: lists
   must fall back to the over-50,000 Cr/t default.
-- Settings tab path broken by the shared dialog: the tab's Select... button
+- Settings tab path broken by the shared dialog: the tab's Choose... button
   (`minimap.prefs`) opens no dialog, or OK writes the key before Settings OK
   instead of keeping the ticks in `minimap._picked`.
 
