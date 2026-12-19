@@ -84,6 +84,12 @@ def same(name, top, redraw):
           f"{len(folded)} and {len(fresh)} widgets {odd[:2] or ''}")
 
 
+def anew():
+    """The window built from nothing: a _draw keeps its frames and the rail."""
+    scan._panes.clear()
+    scan._draw()
+
+
 def settle():
     for _ in range(3):
         root.update()
@@ -147,7 +153,7 @@ def folds():
     check("1 nothing else was built anew", middle_before <= outside(7),
           len(middle_before - outside(7)))
     check("6 one lit row, the card's", lit() == [scan._panes["picked"]], len(lit()))
-    same("2 unfolded: as a fresh draw", lambda: scan._window, scan._draw)
+    same("2 unfolded: as a fresh draw", lambda: scan._window, anew)
 
     everything, card_was, picked = outside(3), card(), scan._panes["picked"]
     click(line(3))
@@ -173,7 +179,7 @@ def folds():
     check("5 the card's location folded: card on the first open row",
           location_of[scan._panes["picked"]] == 9 and lit() == [scan._panes["picked"]]
           and rows() == [9] * 16, rows())
-    same("2 after these folds: as a fresh draw", lambda: scan._window, scan._draw)
+    same("2 after these folds: as a fresh draw", lambda: scan._window, anew)
     click(line(7))
     check("5 unfolded: the card is back on the picked one",
           scan._panes["picked"] == chosen and lit() == [chosen], len(lit()))
@@ -192,7 +198,7 @@ def all_at_once():
     check("7 Open all: every row", rows() == want, len(rows()))
     check("7 and the card back on the picked one, one lit row",
           scan._panes["picked"] == scan._key(records[7][5]) and lit() == [scan._panes["picked"]])
-    same("2 all open: as a fresh draw", lambda: scan._window, scan._draw)
+    same("2 all open: as a fresh draw", lambda: scan._window, anew)
 
 
 def presses():
@@ -341,7 +347,7 @@ def rail():
           sorted(arrows) == sorted("▼▶"), arrows)
     check("10 nothing else built anew, search box and list too",
           kept <= {str(w) for w in walk(scan._window)})
-    same("10 as a fresh draw of the rail", lambda: scan._panes["rail"], scan.refresh_rail)
+    same("10 as a fresh draw of the rail", lambda: scan._panes["rail"], anew)
     click(scan._grounds[other].arrow)
     check("10 clicked again: none open",
           not any(g.box.winfo_manager() for g in scan._grounds.values()))
@@ -355,14 +361,14 @@ def speed():
         return (time.perf_counter() - begun) * 1000
 
     scan._state["opened"] = {(BODY, 9)}             # what the unfold below ends in
-    draw = statistics.median(cost(scan._draw) for _ in range(5))
+    draw = statistics.median(cost(anew) for _ in range(5))
     scan._state["opened"].clear()
     scan._draw()
     root.update()
     first = cost(lambda: scan._fold(BODY, 9))
     again = statistics.median(cost(lambda: scan._fold(BODY, 9)) for _ in range(10))
-    check("11 fold and unfold of 17 rows under a third of a full draw", again < draw / 3,
-          f"{again:.0f} ms, full draw {draw:.0f} ms")
+    check("11 fold and unfold of 17 rows under a third of a window from nothing", again < draw / 3,
+          f"{again:.0f} ms, from nothing {draw:.0f} ms")
     check("11 the first unfold, its rows and the card built, under two thirds of it",
           first < draw * 2 / 3, f"{first:.0f} ms")
 

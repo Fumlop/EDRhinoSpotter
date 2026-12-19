@@ -318,8 +318,10 @@ Everything in here imports tkinter.
   bookmarks folded into their mining locations, or its maps
   (`coverage.mapped_locations`) under the Mapped tab; the card on the right is
   the picked bookmark and every button that acts on it. Nothing navigates away,
-  so there is no Back. One window, redrawn whole on every pick - the scroll
-  positions are carried across by name. Read-only apart from the card's
+  so there is no Back. A pick keeps the frames, the panel, the status line and
+  the import box (`_frames`), and the rail unless it would say something else
+  (`_rail_says`); heading, list and card are built anew (`_swap`), painted once
+  (`widgets.still`). The scroll positions are carried across by name. Read-only apart from the card's
   buttons: nothing is saved from the list, so pressing the button twice costs
   nothing. Given a material it lists only the ground that has ever carried it,
   and that material leads every group whatever its rate - the question has

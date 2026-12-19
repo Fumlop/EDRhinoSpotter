@@ -228,12 +228,14 @@ try:
     click(fold())
     real_toggle = scan._toggle_systems
     scan._toggle_systems = lambda: None
+    scan._panes.clear()             # from nothing: a redraw keeps a rail that says the same
     scan.refresh()
     root.update()
     click(fold())
     check("5 control: with _toggle_systems a no-op the click unfolds nothing",
           not unfolded() and rows() == [], repr(listed()))
     scan._toggle_systems = real_toggle
+    scan._panes.clear()
     scan.refresh()
     root.update()
 
