@@ -295,11 +295,13 @@ try:
     root.update()
     lat += STEP
     status(lat)
+    main._loc.set("")           # the poll may have filled it from a bookmark near
     root.winfo_containing = lambda x, y: main._docked["card"]
     seen = press(button="Cancel")
     del root.winfo_containing
     check("13 popup over RhinoData", seen.get("master") is window,
           f"master {seen.get('master')}, RhinoData {window}")
+    main._loc.set("")
     root.winfo_containing = lambda x, y: None
     seen = press(button="Cancel")
     del root.winfo_containing

@@ -247,8 +247,10 @@ def on_tk(function):
 
 
 def panel_line():
-    """(hint label text, hint label gridded) as main._show_line left them."""
-    return main._hint_label.cget("text"), bool(main._hint_label.grid_info())
+    """(hint label text without its sign, hint label gridded) as main._show_line left them."""
+    text = str(main._hint_label.cget("text")).removeprefix(main.SIGNS["next"][0])
+
+    return text, bool(main._hint_label.grid_info())
 
 
 def hold(combo):

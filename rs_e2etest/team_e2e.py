@@ -8,6 +8,7 @@ message boxes answered with a real click on their button. Tk runs on the main th
 """
 
 import ctypes
+import json
 import os
 import e2eout
 import sqlite3
@@ -254,14 +255,16 @@ def body():
         press(settings_button("Remove those deleted on the server"))
         asked = answer("Team bookmarks", NO)
         kept = ids["gone2"] in {r["id"] for r in cards.for_system(SYSTEM)}
-        check("5 Remove..., No: asks 'Remove 1 bookmark deleted on the team server?', nothing removed",
-              asked and "Remove 1 bookmark deleted on the team server?" in asked and kept, repr(asked))
+        n = flagged + 1
+        words = f"Remove {n} bookmark{'s' * (n > 1)} deleted on the team server?"
+        check(f"5 Remove..., No: asks '{words}', nothing removed",
+              asked and words in asked and kept, repr(asked))
         press(settings_button("Remove those deleted on the server"))
         asked = answer("Team bookmarks", YES)
         told = answer("Team bookmarks", OK)
         left = {r["id"] for r in cards.for_system(SYSTEM)}
-        check("5 Remove..., Yes: '1 removed.'; the flagged one gone, the teammate's and own stay",
-              told and "1 removed." in told and ids["gone2"] not in left and ids["mate"] in left
+        check(f"5 Remove..., Yes: '{n} removed.'; the flagged gone, the teammate's and own stay",
+              told and f"{n} removed." in told and ids["gone2"] not in left and ids["mate"] in left
               and ids["live"] in left and target["id"] in left,
               repr(told))
         press(settings_button("Remove those deleted on the server"))
@@ -291,6 +294,9 @@ target = next((r for r in cards.for_system(SYSTEM)
                if r.get("planet_name") == BODY and r.get("location_index") == LOC and r.get("latitude") is not None), None)
 if target is None:
     sys.exit(f"the live db has no bookmark with coordinates on {BODY} loc {LOC}")
+# The live db's own ones count with the two planted below, less the one deleted by hand in 3.
+flagged = sum(bool(json.loads(data).get("deleted_on_server"))
+              for data, in sqlite3.connect(database.PATH).execute("SELECT data FROM bookmarks"))
 ids = {"mate": plant("CMDR Mate", 0.0004, "2026-12-13T09:00:00+00:00", server_id=9101, depleted_at="2026-12-13T10:00:00+00:00",
                      depleted_by="CMDR Miner"),
        "live": plant("CMDR Mate", 0.0016, "2026-12-13T09:03:00+00:00", server_id=9104),

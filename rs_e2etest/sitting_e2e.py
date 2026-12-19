@@ -34,7 +34,7 @@ assert database.PATH.startswith(OUT), database.PATH
 SYSTEM, BODY, OTHER = "E2E Sitting", "E2E Sitting 1 a", "E2E Sitting 2 b"
 RADIUS = 600_000.0
 LAT, LON = 10.0, 20.0
-IN_SRV = 0x4000000 | 0x200000
+IN_SRV, LANDED = 0x4000000 | 0x200000, 0x1000000 | 0x200000 | 0x2
 POLL_MS = 100
 WAIT_S = 1.0             # ten polls
 
@@ -56,9 +56,9 @@ def write(data):
     os.replace(path + ".tmp", path)
 
 
-def stand(metres=0, altitude=0, body=BODY):
+def stand(metres=0, altitude=0, body=BODY, flags=IN_SRV):
     """Status.json: `metres` north of the place the bookmarks are measured from."""
-    write({"Flags": IN_SRV, "BodyName": body, "Latitude": north(metres), "Longitude": LON,
+    write({"Flags": flags, "BodyName": body, "Latitude": north(metres), "Longitude": LON,
            "Altitude": altitude, "PlanetRadius": RADIUS, "Heading": 0})
 
 
@@ -80,6 +80,12 @@ def journal(event, **entry):
     main.journal_entry("E2E", False, SYSTEM, None, {"event": event, **entry}, {})
 
 
+def started(metres=0, body=BODY, in_srv=True):
+    """The Location event as the game writes it at a start on the ground."""
+    journal("Location", Docked=False, InSRV=in_srv, Latitude=north(metres), Longitude=LON,
+            StarSystem=SYSTEM, SystemAddress=1234567, Body=body, BodyID=7, BodyType="Planet")
+
+
 def bookmark(metres, index, body):
     return {"system": SYSTEM, "planet_name": body, "commodity": "Monazite", "rigs": 3,
             "location_index": index, "latitude": north(metres), "longitude": LON,
@@ -91,17 +97,29 @@ def run():
     stand()
     pump()
     before = main._loc.get()
-    journal("Location", Body=BODY)
+    started()
     pump()
     check("3 Status.json first, then the Location event: 29",
           (before, main._loc.get()) == ("", "29"), (before, main._loc.get()))
 
     menu()
     stand()
-    journal("Location", Body=BODY)
+    started()
     pump()
     check("1 game started in the SRV, loc 29 is 2.1 km away: 29", main._loc.get() == "29",
           main._loc.get())
+
+    menu()
+    stand(flags=LANDED)
+    started(in_srv=False)
+    pump()
+    check("1 game started in the ship, landed: 29", main._loc.get() == "29", main._loc.get())
+
+    menu()
+    stand(2600)                         # loc 26 is 100 m away, loc 29 500 m
+    started(2600)
+    pump()
+    check("1 two locations near: the nearer one, 26", main._loc.get() == "26", main._loc.get())
 
     main._loc.set("")
     pump()
@@ -119,20 +137,36 @@ def run():
     check("4 a typed number stays", main._loc.get() == "7", main._loc.get())
 
     menu()
-    stand(-2000)                        # 4.1 km from loc 29
-    journal("Location", Body=BODY)
+    stand(-1000)                        # 3.1 km from loc 29
+    started(-1000)
     pump()
-    check("6 nearest bookmark 4.1 km away: empty", main._loc.get() == "", main._loc.get())
+    far = main._loc.get()
+    menu()
+    stand(-800)                         # 2.9 km
+    started(-800)
+    pump()
+    check("6 nearest bookmark 3.1 km away: empty; 2.9 km: 29", (far, main._loc.get()) == ("", "29"),
+          (far, main._loc.get()))
+
+    menu()
+    write({"Flags": IN_SRV, "BodyName": BODY})      # loading: the body, no place yet
+    started()
+    pump()
+    early = main._loc.get()
+    stand()
+    pump()
+    check("3 Status.json without a place at first: filled when it has one",
+          (early, main._loc.get()) == ("", "29"), (early, main._loc.get()))
 
     menu()
     stand(body=OTHER)
-    journal("Location", Body=OTHER)
+    started(body=OTHER)
     pump()
     check("9 the bookmark near has loc 0: empty", main._loc.get() == "", main._loc.get())
 
     menu()
     stand(altitude=900)
-    journal("Location", Body=BODY)
+    started()
     pump()
     flying = main._loc.get()
     stand()

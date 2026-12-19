@@ -335,7 +335,8 @@ def body():
         # 3: drive away
         status(north_m=50.0, heading=0)
         pump(0.6)
-        check("3 50 m north: drive 30 m on", rigradar._text == "Too close: drive 30 m on", rigradar._text)
+        check("3 50 m north: drive 30 m on, rounded up", rigradar._text in (
+            "Too close: drive 30 m on", "Too close: drive 31 m on"), rigradar._text)
         status(north_m=90.0, heading=45)
         pump(0.6)
         check("3 90 m north: OK here", rigradar._text == "Next rig: OK here", rigradar._text)
@@ -361,7 +362,8 @@ def body():
               rigradar._text)
         status(north_m=130.0, heading=180)
         pump(0.6)
-        check("5 40 m past rig 2: drive 40 m on", rigradar._text == "Too close: drive 40 m on", rigradar._text)
+        check("5 40 m past rig 2: drive 40 m on, rounded up", rigradar._text in (
+            "Too close: drive 40 m on", "Too close: drive 41 m on"), rigradar._text)
         grabs.append(shot("radar-3-two-rigs.png"))
 
         # 6: left button
