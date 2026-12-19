@@ -1,15 +1,19 @@
 # Changelog
 
-## 8.5.1
+## 8.5.2
+
+8.5.1 was a prerelease only; its changes are in here.
 
 **Fixed**
 
+- RhinoData: picking a body, a bookmark in another location, a tab, a map or a system replaces only what changes, painted once. The panel, the fields and the list at the left stay. With 18 bookmarks: another body 370 -> 100 ms, with its locations unfolded 730 -> 310 ms; a bookmark in another location 140 -> 60 ms; another system 400 -> 240 ms.
+- RhinoData: the list of another body starts at its top. Was: where the last one had been scrolled.
 - RhinoData: folding or unfolding a location, Fold all and the grounds at the left move only their own rows. Was: fields, tabs, every row and often the card drawn again, 150-360 ms a click with 18 bookmarks; now 35-130 ms, the first unfold of a location up to 270 ms. After a change of the bookmarks (tons mined, team download) the next fold draws all once, so nothing old is shown.
 - RhinoData: with nothing picked by hand, unfolding a location further up no longer changes the card.
 
 **Tests**
 
-- `fold_e2e.py` (premise `fold.md`): the window after folds equals a fresh draw, widget by widget.
+- `fold_e2e.py` (premise `fold.md`) and `switch_e2e.py` (premise `switch.md`): the window after a fold or a switch equals one built from nothing, widget by widget.
 
 ## 8.5.0
 

@@ -1,5 +1,6 @@
 """Tk widget helpers in the RhinoData colours, shared by scan.py and main.py."""
 
+import contextlib
 import io
 import tkinter as tk
 from tkinter import font as tkfont
@@ -455,6 +456,53 @@ def clickable(widget, command, skip_buttons=False):
         current.config(cursor="hand2")
         current.bind("<Button-1>", press)
         pending.extend(current.winfo_children())
+
+
+_held = None             # still(): the window handles hold() took out of painting; None outside
+
+
+@contextlib.contextmanager
+def still(window, then=None):
+    """Around replacing widgets in `window`: the panes given to hold() are laid out, then painted
+    once. Half the time, and no row seen on its own. `then()` runs between the two. A still()
+    inside another is part of it."""
+    global _held
+    if _held is not None:
+        yield
+        return
+
+    _held = []
+    try:
+        yield
+        # Also runs a waiting open_scan(): a whole draw inside this one, which is done by now.
+        window.update_idletasks()
+        if then is not None:
+            then()
+            window.update_idletasks()
+    finally:
+        handles, _held = _held, None
+        for handle in handles:
+            _painting(handle, True)
+
+
+def hold(pane):
+    """No painting of `pane` and what is in it until the still() around this ends. Windows only."""
+    if _held is None or not system.WINDOWS or not pane.winfo_viewable():
+        return
+
+    handle = pane.winfo_id()
+    if handle not in _held:
+        _held.append(handle)
+        _painting(handle, False)
+
+
+def _painting(handle, on):
+    import ctypes
+    from ctypes import wintypes
+    user32, window = ctypes.windll.user32, wintypes.HWND(handle)
+    user32.SendMessageW(window, 0x000B, int(on), 0)             # WM_SETREDRAW
+    if on:                      # RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN
+        user32.RedrawWindow(window, None, None, 0x0001 | 0x0004 | 0x0080)
 
 
 def centre_over(box, parent):

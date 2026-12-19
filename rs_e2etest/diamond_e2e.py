@@ -90,8 +90,8 @@ def child():
         xs = canvas.coords(item[0])
         x, y = sum(xs[0::2]) / 4, sum(xs[1::2]) / 4
         if photo is None:
-            photo = scan._map_picture[1]
-        check(f"pick {n}: picture not re-rendered", scan._map_picture[1] is photo)
+            photo = canvas.image
+        check(f"pick {n}: picture not re-rendered", canvas.image is photo)
         check(f"pick {n}: on its dot at {x:.0f},{y:.0f}", near_dot(photo, x, y),
               f"pixel {photo.get(int(x), int(y))}")
         check(f"pick {n}: blue, BG outline",

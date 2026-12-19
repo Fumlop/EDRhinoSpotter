@@ -66,7 +66,11 @@ def dialog(title):
 
 
 def panes():
-    return [str(w) for w in scan._window.winfo_children() if type(w) is tk.Frame and w is not scan._dock]
+    """The frames in the window, and those of the heading: every _draw builds the heading anew."""
+    tops = [w for w in scan._window.winfo_children()
+            if type(w) is tk.Frame and w is not scan._dock]
+    heading = scan._panes.get("head")           # none without a body: all is built anew then
+    return [str(w) for w in (*tops, *(heading.winfo_children()[:1] if heading else ()))]
 
 
 def press(box, text):
@@ -99,7 +103,7 @@ def redrawn(name, box, text, typed, trigger):
     root.update()
     new = panes()
     alive = bool(box.winfo_exists())
-    check(f"{name}: RhinoData redrawn, one pane frame", len(new) == 1 and new != old, f"{old} -> {new}")
+    check(f"{name}: RhinoData redrawn, one pane frame", len(new) == 1 + ("head" in scan._panes) and new != old, f"{old} -> {new}")
     check(f"{name}: window still open", alive)
     if not alive:
         return False
