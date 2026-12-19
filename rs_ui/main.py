@@ -106,6 +106,7 @@ _target = None           # (BodyName, index): the last mining location Status.js
 # Status.json Altitude under which a targeted location fills Loc, m: the 2 km radar range.
 PREFILL_M = 2000
 _filled = None           # the _target Loc was last filled from
+_seen_body = None        # BodyName _fill_sitting looked at; None in space and after a Location event
 _popup = None            # mark_key's window while it is open
 _landed_after = None     # the pending look at whether we are on the ground
 _poll_error = None       # the last failure the poll logged, so it logs each kind once
@@ -656,6 +657,7 @@ def _poll_landed():
             if low and _loc is not None and _filled != _target:
                 _filled = _target
                 _loc.set(str(index))
+        _fill_sitting(status)
         if str(_card_button.cget("text")) == CARD_TEXT:
             ready = spotmark.on_ground(status)
             _mirror("card", _card_button, state="normal" if ready else "disabled")
@@ -804,7 +806,7 @@ def _focus():
 
 
 def journal_entry(cmdr, is_beta, system, station, entry, state):
-    global _system, _cmdr, _target
+    global _system, _cmdr, _target, _seen_body
     if _refused is not None:
         return
 
@@ -826,6 +828,8 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
         _loc.set("")             # _filled kept: the still-set Destination does not refill it
     if entry.get("event") in ("Liftoff", "DockSRV"):
         _target = None           # an untargeted next spot on this body must not get this number
+    if entry.get("event") in ("Location", "StartUp"):
+        _seen_body = None        # the system is known only now: look again
 
     # 1 t into the bookmark of that material it was refined at, and the
     # material into the dropdown so the Bookmark made there is already filled.
@@ -969,6 +973,20 @@ def _fill_location(entry, system):
         index = _targeted(body)
     if index is not None:
         _loc.set(str(index))
+
+
+def _fill_sitting(status):
+    """Fill an empty Loc when the game or EDMC starts with the ship or Rhino already down: no
+    Touchdown, no LaunchSRV. Once per body, at its first reading; in flight that is above ground
+    and Touchdown fills Loc."""
+    global _seen_body
+    body = status.get("BodyName") if status.get("Latitude") is not None else None
+    if body == _seen_body or not _system:
+        return
+
+    _seen_body = body
+    if body and spotmark.on_ground(status) and _loc is not None and not _loc.get():
+        _fill_location({}, _system)
 
 
 def _targeted(body):
