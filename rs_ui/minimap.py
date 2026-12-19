@@ -1346,11 +1346,6 @@ def _build(root):
     return True
 
 
-def ground_of(body):
-    """The ground key of `body` while the map is on it, else None: the rig radar's picture."""
-    return _coverage.ground if _coverage is not None and _coverage.body == body else None
-
-
 def _hint():
     """The refusal to show on the hint line, while it lasts, else None."""
     if _notice and time.monotonic() < _notice[1]:

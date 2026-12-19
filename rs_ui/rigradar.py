@@ -1,8 +1,8 @@
 """Rig radar: the rigs placed on this body around the SRV, on a round scope.
 
 Opened by `placed()` (press.released; a journal event can call it the same way).
-Drawn by rs_core/rigscope.py: the ground within rigplan.SPACING_M (80 m) of a rig is teal,
-the rest the ground by day; edge and bezel ALERT while the SRV is inside, GOOD outside of all.
+Drawn by rs_core/rigscope.py: the ground within rigplan.SPACING_M (80 m) of a rig in a teal mesh,
+the game behind it and everywhere else; edge and bezel ALERT while the SRV is inside, GOOD outside of all.
 Centred under the guide arrow (overlay._place: top + max(24 px, 4%), overlay.HEIGHT
 tall). Click-through, hidden while Elite is not in front; Status.json read every POLL_MS.
 Closes and forgets the rigs when the SRV fix ends (docked, on foot, ship) or
@@ -34,9 +34,8 @@ _canvas = None
 _after = None
 _body = None
 _radius = None
-_ground = None           # the body's ground key, for the picture under the rigs
 _photo = None            # the scope on the canvas: Tk drops an unreferenced image
-_outside = palette.BG    # round the scope: overlay.KEY where the window can be see-through
+_outside = palette.BG    # where nothing is drawn: overlay.KEY where the window can be see-through
 _rigs = []               # [(lat, lon)] placed on _body, oldest first
 _shown = False
 _text = ""               # the line under the map, last drawn
@@ -46,13 +45,12 @@ MOUSE = {"left": "left mouse", "right": "right mouse", "middle": "middle mouse",
          "x1": "mouse 4", "x2": "mouse 5"}
 
 
-def placed(root, body, lat, lon, radius, button=None, ground=None):
-    """A rig down at lat, lon on body, radar opened. button: hide line, None for none.
-    ground: the body's ground key."""
-    global _body, _radius, _button, _ground
+def placed(root, body, lat, lon, radius, button=None):
+    """A rig down at lat, lon on body, radar opened. button: hide line, None for none."""
+    global _body, _radius, _button
     if body != _body:
         _rigs.clear()
-    _body, _radius, _button, _ground = body, radius, button, ground
+    _body, _radius, _button = body, radius, button
     _rigs.append((lat, lon))
     _open(root)
     if _after is not None:
@@ -158,7 +156,7 @@ def _draw(fix):
     _text = "Next rig: OK here" if _clear else \
         f"Too close: drive {math.ceil(rigplan.SPACING_M - nearest)} m on"
 
-    picture = rigscope.picture(points, heading, rigplan.SPACING_M, SIZE, _ground, _body, _outside)
+    picture = rigscope.picture(points, heading, rigplan.SPACING_M, SIZE, _outside)
     data = io.BytesIO()
     picture.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(master=_canvas, data=base64.b64encode(data.getvalue()))

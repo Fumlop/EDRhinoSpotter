@@ -26,7 +26,8 @@ are the shipped code. Moves the mouse for about 60 s (estimate: 40 s before 6.4.
 | 2 | 2.3 s right press -> rig 1, `ms` 2300 +-80, radar visible, right learned | threshold, thread, `_on_ui` or window broken |
 | 2 | text `Too close: drive 80 m on`, no border | distance from the wrong point |
 | 2 | hide line `To hide: double click right mouse` | the close gesture is not on screen |
-| 2 | scope drawn, rim ALERT; teal (green over blue, twice the red) on the 80 m round the rig, not on the rest | ground or taken area missing, or both look the same |
+| 2 | scope drawn, rim ALERT; teal (green over blue, twice the red) on the 80 m round the rig, not on the rest | taken area missing or everywhere |
+| 2 | over a third of the scope in the see-through key | a ground picture or a dark plate covers the game |
 | 3 | SRV 50 m north -> `drive 30 m on`; 90 m -> `OK here`, rim GOOD, less teal | projection or poll broken |
 | 4 | x centred on the game rect, y = top + max(24, 4%) + 190 + 8 | overlaps the guide arrow |
 | 5 | second long press -> two rigs, more teal than with one, text from the nearest | rig replaced, not added |

@@ -145,7 +145,7 @@ def visible():
 
 
 def scope():
-    """The scope as drawn now: (rigs on it, the rim's colour name, share of its ground not teal).
+    """The scope as drawn now: (rigs on it, the rim's colour name, share of it outside the teal mesh).
 
     Read from the picture on the canvas, at the rim's top and over the ground inside it.
     """
@@ -158,14 +158,24 @@ def scope():
                                                  else photo.get(x, y).split()))
         rim = at(side // 2, rigscope.BEZEL)
         name = min(("GOOD", "ALERT"), key=lambda n: math.dist(rim, palette.rgb(getattr(palette, n))))
-        inside = [at(x, y) for x in range(ground, side - ground, 4) for y in range(ground, side - ground, 4)
+        inside = [at(x, y) for x in range(ground, side - ground) for y in range(ground, side - ground)
                   if math.hypot(x - side / 2, y - side / 2) < side / 2 - ground]
-        return len(rigradar._rigs), name, 1 - sum(teal(p) for p in inside) / len(inside)
+        return len(rigradar._rigs), name, 1 - 2 * sum(teal(p) for p in inside) / len(inside)
+    return on_tk(read)
+
+
+def seen_through():
+    """Share of the scope's pixels in the see-through key."""
+    def read():
+        photo, side = rigradar._photo, rigradar.SIZE
+        at = [photo.get(x, y) for x in range(side) for y in range(side)
+              if math.hypot(x - side / 2, y - side / 2) < side / 2 - rigscope.BEZEL]
+        return sum(tuple(p) == palette.rgb(overlay.KEY) for p in at) / len(at)
     return on_tk(read)
 
 
 def teal(pixel):
-    """Taken ground (coverage.driven): green over blue, and twice the red. Ice is blue over green."""
+    """Taken ground (rigscope.TAKEN, every second pixel): green over blue, and twice the red."""
     red, green, blue = pixel
     return green >= blue and green > 2 * red
 
@@ -316,6 +326,8 @@ def body():
         check("2 the taken ground is teal: 80 m of the 111 m in view, the rest is not",
               0.25 <= close[2] <= 0.65, repr(close))
         check("2 round: the corner is the see-through key", on_tk(lambda: rigradar._outside) == overlay.KEY)
+        check("2 no ground picture: the game shows in over a third of the scope", seen_through() > 0.35,
+              f"{seen_through():.2f}")
         grabs.append(shot("radar-1-at-rig.png"))
 
         # 3: drive away

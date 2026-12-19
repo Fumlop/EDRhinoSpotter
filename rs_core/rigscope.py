@@ -1,31 +1,28 @@
-"""The rig radar's picture: a round scope over the ground, teal where a rig has taken it.
+"""The rig radar's picture: a round scope over the game, teal where a rig has taken the ground.
 
-VIEW_M across, north up, the SRV in the middle. Within the rig spacing of a placed rig the ground
-is drawn as the map draws the driven area (coverage.driven), everywhere else it is the ground
-outside: drive out of the teal for the next one. The line round it is ALERT inside, GOOD outside. A
-body without a known ground gets the plain map's colours. No tkinter.
+VIEW_M across, north up, the SRV in the middle. Within the rig spacing of a placed rig every second
+pixel is TAKEN, the others and everything else show the game: drive out of the teal for the next
+one. The line round it is ALERT inside, GOOD outside. No tkinter.
 """
 
 import math
 
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 from rs_core import coverage, palette, spotcard
 
 VIEW_M = 250.0              # ground shown across, m
-TEXTURE_PX = 1920           # the texture's own size
-PX_PER_M = 1.15             # texture px: 1.7 km of ground in all, the first rig in its middle
-DEEP_SIGMA = 12             # px at 220 px: how far in the light of the rim goes
+TAKEN = coverage._mix("#000000", coverage.DRIVEN, 0.8)
 SS = 2                      # drawn this much larger, then reduced
-BEZEL = 12                  # px from the window's edge to the ground, at 220 px
+BEZEL = 12                  # px from the window's edge to the scope, at 220 px
 
 _bezels = {}                # (side, clear) -> RGBA
-_shadows = {}               # side -> L mask
+_meshes = {}                # side -> L mask, every second pixel
 
 
-def picture(rigs, heading, spacing_m, side, ground=None, body=None, outside=palette.BG):
+def picture(rigs, heading, spacing_m, side, outside=palette.BG):
     """side x side RGB. `rigs`: (m east, m north) of each from the SRV, the first one placed first.
-    `outside`: the colour round the scope, exactly: the overlay's see-through key."""
+    `outside`: the colour where nothing is drawn, exactly: the overlay's see-through key."""
     big = side * SS
     scale, mid, unit = big / VIEW_M, big / 2, big / 220
     spots = [(mid + x * scale, mid - y * scale) for x, y in rigs]
@@ -33,49 +30,34 @@ def picture(rigs, heading, spacing_m, side, ground=None, body=None, outside=pale
     metres = math.hypot(*rigs[nearest])
     clear = metres >= spacing_m
     colour = palette.GOOD if clear else palette.ALERT
-
-    scene, relief = _ground(rigs[0], big, ground, body)
-    taken = Image.new("L", (big, big), 0)
-    draw = ImageDraw.Draw(taken)
     reach = spacing_m * scale
-    for x, y in spots:
-        draw.ellipse([x - reach, y - reach, x + reach, y + reach], fill=255)
-    shadow = taken.filter(ImageFilter.GaussianBlur(5 * unit)).point(coverage.SHADOW)
-    scene.paste(palette.rgb(palette.BG), mask=shadow)
-    if relief is None:
-        area = coverage.FILL
-    else:
-        deep = taken.filter(ImageFilter.GaussianBlur(DEEP_SIGMA * unit)).point(coverage.DEEP)
-        area = coverage.driven(relief, deep)
-    scene.paste(area, mask=taken)
 
-    draw = ImageDraw.Draw(scene)
+    drawn = Image.new("RGBA", (big, big))
+    draw = ImageDraw.Draw(drawn)
     for spot in spots:
-        _dashes(draw, spot, reach - scale, unit, coverage._mix(palette.BG, colour, 0.85))
-    draw.line([spots[nearest], (mid, mid)], fill=colour, width=round(2 * unit))
+        _dashes(draw, spot, reach - scale, unit, colour)
+    line = [spots[nearest], (mid, mid)]
+    draw.line(line, fill=palette.BG, width=round(4 * unit))
+    draw.line(line, fill=colour, width=round(2 * unit))
     for spot in spots:
         _rig(draw, *spot, 8 * unit)
     marker = coverage._marker(heading, round(26 * unit))
-    scene.paste(marker, (round(mid - marker.width / 2), round(mid - marker.height / 2)), marker)
+    at = (round(mid - marker.width / 2), round(mid - marker.height / 2))
+    drawn.alpha_composite(marker.convert("RGBA"), at)
     if metres > 25:
         _say(draw, f"{metres:.0f} m", spots[nearest], mid, unit)
 
-    return _framed(scene, side, clear, outside)
+    return _framed(drawn, _taken(spots, reach, big), side, clear, outside)
 
 
-def _ground(first, big, ground, body):
-    """(the ground by day, its relief in teal or None) round the SRV. The ground lies still under
-    the rigs: `first` is the texture's middle."""
-    pictures = coverage.area_pictures(ground, TEXTURE_PX, body)
-    if pictures is None:
-        return Image.new("RGB", (big, big), palette.rgb(palette.BG)), None
+def _taken(spots, reach, big):
+    """Mask of the ground within `reach` of a rig."""
+    taken = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(taken)
+    for x, y in spots:
+        draw.ellipse([x - reach, y - reach, x + reach, y + reach], fill=255)
 
-    half = VIEW_M / 2 * PX_PER_M
-    x, y = (min(TEXTURE_PX - half, max(half, TEXTURE_PX / 2 + off * PX_PER_M))
-            for off in (-first[0], first[1]))
-    box = (x - half, y - half, x + half, y + half)
-
-    return tuple(whole.resize((big, big), Image.BICUBIC, box=box) for whole in pictures)
+    return taken
 
 
 def _dashes(draw, centre, radius, unit, colour):
@@ -83,7 +65,8 @@ def _dashes(draw, centre, radius, unit, colour):
     for k in range(count):
         ends = [(centre[0] + math.cos(a) * radius, centre[1] + math.sin(a) * radius)
                 for a in (2 * math.pi * k / count, 2 * math.pi * (k + 0.5) / count)]
-        draw.line(ends, fill=colour, width=round(unit))
+        draw.line(ends, fill=palette.BG, width=round(3.5 * unit))
+        draw.line(ends, fill=colour, width=round(1.7 * unit))
 
 
 def _rig(draw, x, y, r):
@@ -106,24 +89,26 @@ def _say(draw, text, spot, mid, unit):
               fill=palette.FG, stroke_width=round(2 * unit), stroke_fill=palette.BG)
 
 
-def _framed(ground, side, clear, outside):
-    """The glass and the bezel over the ground; `outside` from the bezel on, no pixel in between."""
-    big = ground.width
-    if side not in _shadows:
-        fall = ImageOps.invert(Image.radial_gradient("L")).resize((big, big), Image.BILINEAR)
-        _shadows[side] = fall.point([round(150 * max(0.0, 1 - value / 150))
-                                     for value in range(256)])
-    ground.paste(palette.rgb(palette.BG), mask=_shadows[side])
+def _framed(drawn, taken, side, clear, outside):
+    """The mesh over the taken ground, then the drawn things and the bezel; `outside` elsewhere."""
+    big = drawn.width
+    if side not in _meshes:
+        _meshes[side] = Image.new("L", (side, side))
+        _meshes[side].putdata([255 * ((x + y) % 2) for y in range(side) for x in range(side)])
     if (side, clear) not in _bezels:
         _bezels[side, clear] = _bezel(big, clear)
-    bezel = _bezels[side, clear]
-    ground.paste(bezel, mask=bezel)
-    ground = ground.reduce(SS)
+    edge = BEZEL * big / 220
+    glass = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(glass).ellipse([edge, edge, big - edge, big - edge], fill=255)
+    taken = ImageChops.multiply(taken, glass)
+    drawn.putalpha(ImageChops.multiply(drawn.getchannel("A"), glass))
+    drawn.alpha_composite(_bezels[side, clear])
+    drawn = drawn.reduce(SS)
 
-    shape = Image.new("1", (side, side), 0)
-    ImageDraw.Draw(shape).ellipse([1, 1, side - 2, side - 2], fill=1)
     made = Image.new("RGB", (side, side), palette.rgb(outside))
-    made.paste(ground, mask=shape)
+    whole = taken.reduce(SS).point(lambda value: 255 if value > 127 else 0)
+    made.paste(TAKEN, mask=ImageChops.multiply(whole, _meshes[side]))
+    made.paste(drawn, mask=drawn)
 
     return made
 
@@ -133,9 +118,11 @@ def _bezel(big, clear):
     unit, mid, edge = big / 220, big / 2, BEZEL * big / 220
     metal = ImageOps.colorize(Image.linear_gradient("L"), "#6a8199", "#0c1218", mid="#22303d")
     made = metal.resize((big, big)).convert("RGBA")
-    hole = Image.new("L", (big, big), 255)
-    ImageDraw.Draw(hole).ellipse([edge, edge, big - edge, big - edge], fill=0)
-    made.putalpha(hole)
+    ring = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(ring)
+    draw.ellipse([unit, unit, big - unit, big - unit], fill=255)
+    draw.ellipse([edge, edge, big - edge, big - edge], fill=0)
+    made.putalpha(ring)
 
     draw = ImageDraw.Draw(made)
     draw.ellipse([edge - unit, edge - unit, big - edge + unit, big - edge + unit],
