@@ -4,7 +4,7 @@
 
 **Fixed**
 
-- RhinoData: folding or unfolding a location, Fold all and the grounds at the left move only their own rows. Was: fields, tabs, every row and often the card drawn again, 150-360 ms a click with 18 bookmarks; now 35-130 ms, the first unfold of a location up to 270 ms.
+- RhinoData: folding or unfolding a location, Fold all and the grounds at the left move only their own rows. Was: fields, tabs, every row and often the card drawn again, 150-360 ms a click with 18 bookmarks; now 35-130 ms, the first unfold of a location up to 270 ms. After a change of the bookmarks (tons mined, team download) the next fold draws all once, so nothing old is shown.
 - RhinoData: with nothing picked by hand, unfolding a location further up no longer changes the card.
 
 **Tests**

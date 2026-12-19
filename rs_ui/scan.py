@@ -470,6 +470,7 @@ def _draw():
     _spent_labels.clear()
     _rows.clear()
     _panes.clear()
+    _panes["revision"] = database.revision()        # before the reads: _refold compares it
     _spots.clear()
     _spots.update(cards.spot_marks())
 
@@ -1918,15 +1919,17 @@ def _fold_all(body, groups, fold):
 
 def _refold(body):
     """The list after a fold, in place: rows shown or hidden, the distances as of now. The card is
-    rebuilt only when its bookmark was folded away, or is back. _draw when the list is not there."""
+    rebuilt only when its bookmark was folded away, or is back. _draw when the list is not there,
+    or a bookmark was written since it was drawn (tons, team download)."""
+    # Nothing picked by hand: the card stays on what it shows, not on the first open row.
+    _state["selected"] = _state["selected"] or _panes.get("picked")
     boxes = [section.box for section in _sections.values()]
     shown = _panes.get("body")
-    if not boxes or not boxes[0].winfo_exists() or shown is None or shown["name"] != body:
+    if (not boxes or not boxes[0].winfo_exists() or shown is None or shown["name"] != body
+            or _panes["revision"] != database.revision()):
         _draw()
         return
 
-    # Nothing picked by hand: the card stays on what it shows, not on the first open row.
-    _state["selected"] = _state["selected"] or _panes.get("picked")
     status = spotmark.read_status()
     for section in _sections.values():
         section.away.config(text=_nearest(section.rows, status))
@@ -2456,6 +2459,7 @@ def _save_fields(record, fields, done, button, show):
         _say(f"{FAILED}Not saved: {err}")
         return
     record.update(saved)        # with what changed on the row since `record` was read
+    _panes["revision"] += 1     # this write is in `record` already: no _draw for it on a fold
     status = f"{_loc(record.get('location_index'))}, {done}."
     if not button.winfo_exists():
         _state["selected"] = _key(record)

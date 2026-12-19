@@ -20,7 +20,7 @@ sys.path.insert(0, PLUGIN)
 
 import tkinter as tk                                                # noqa: E402
 
-from rs_core import coverage, database                              # noqa: E402
+from rs_core import coverage, database, yields                      # noqa: E402
 from rs_ui import main, scan, widgets                               # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
@@ -154,10 +154,14 @@ def folds():
     check("4 unfold loc 3 above: nothing anew, the card stays",
           everything <= outside(3) and card() == card_was and scan._panes["picked"] == picked)
     check("3 rows in the order of the lines", rows() == [3] * 4 + [7] * 12, rows())
+    everything, top = outside(3), line(7).winfo_rooty()
     click(line(3))
-    check("3 folded again: its rows gone, the line below back up",
+    check("3 folded again: its rows gone, its materials on the line",
           rows() == [7] * 12 and "Monazite" in scan._sections[3].line.cget("text"),
           scan._sections[3].line.cget("text"))
+    check("3 the line below back up", top - line(7).winfo_rooty() > 4 * 18,
+          top - line(7).winfo_rooty())
+    check("1 folding builds nothing anew", everything <= outside(3))
     check("4 and the card stays", card() == card_was and lit() == [picked])
 
     chosen = scan._key(records[7][5])
@@ -186,7 +190,26 @@ def all_at_once():
     settle()
     want = [location for location, count in COUNTS.items() for _ in range(count)]
     check("7 Open all: every row", rows() == want, len(rows()))
+    check("7 and the card back on the picked one, one lit row",
+          scan._panes["picked"] == scan._key(records[7][5]) and lit() == [scan._panes["picked"]])
     same("2 all open: as a fresh draw", lambda: scan._window, scan._draw)
+
+
+def presses():
+    """What of a location line folds it, and what not."""
+    section = scan._sections[9]
+    buttons = [w for w in section.arrow.master.winfo_children() if isinstance(w, tk.Button)]
+    was = rows()
+    for widget in buttons:
+        widget.event_generate("<Button-1>")
+        widget.event_generate("<Leave>")            # no release on it: its command stays out
+    settle()
+    check("14 Share map and the thumbs do not fold", rows() == was and len(buttons) == 3,
+          len(buttons))
+    click(section.arrow)
+    gone = 9 not in rows()
+    click(section.line)
+    check("14 the arrow folds, the summary unfolds", gone and rows() == was)
 
 
 def keys_walk():
@@ -209,6 +232,12 @@ def keys_walk():
           sorted(set(walked)))
     check("8 every row walked to is in sight", hidden == 0, f"{hidden} of {len(walked)} not")
     check("8 the list had to scroll for it", canvas.yview()[0] > 0, canvas.yview())
+    for _ in range(30):
+        scan._step(-1)
+        settle()
+    top = scan._rows[scan._panes["picked"]].winfo_rooty() - canvas.winfo_rooty()
+    check("8 Up, back to the first row, in sight",
+          scan._panes["picked"] == scan._key(scan._order[0]) and top >= -2, top)
     canvas.yview_moveto(0)
     click(line(7))
 
@@ -238,9 +267,64 @@ def meanwhile():
     status.update(Flags=0x200000, BodyName=BODY, Latitude=19.5, Longitude=20.0,
                   PlanetRadius=RADIUS)
     click(line(3))
+    # 0.2855 degrees to the northernmost of loc 9
     check("13 the ship moved: the distances follow on the next fold",
-          at.cget("text") != far and at.winfo_exists(), f"{far!r} -> {at.cget('text')!r}")
+          at.cget("text") == "6.0 km", f"{far!r} -> {at.cget('text')!r}")
     status.clear()
+
+
+def ton(record):
+    """One ton refined on the spot of `record`, as main counts and writes it."""
+    here = {"BodyName": BODY, "Latitude": record["latitude"], "Longitude": record["longitude"],
+            "PlanetRadius": RADIUS, "Altitude": 0, "Flags": coverage.IN_SRV | 1 << 21, "Flags2": 0}
+    if yields.TALLY.refined(here, SYSTEM, "Monazite") is None:
+        raise RuntimeError("ton not counted")
+    main._burst_over()
+
+
+def written():
+    """Bookmarks written while the window is up, with no redraw by anyone."""
+    scan._state["opened"].clear()
+    scan._draw()
+    settle()
+    ton(records[12][1])
+    click(line(12))
+    key = scan._key(records[12][1])
+    check("9 a ton mined on a location never unfolded: there on unfold",
+          "1 t" in scan._mined[key].cget("text"), scan._mined[key].cget("text"))
+    new = plant(9, 40, "Olivine")
+    location_of[scan._key(new)] = 9
+    click(line(9))
+    check("12 a bookmark written by a download: there on the next unfold",
+          scan._key(new) in scan._rows and rows().count(9) == 17, rows().count(9))
+
+    draws, draw = [], scan._draw
+    scan._draw = lambda: (draws.append(1), draw())
+    row = scan._rows[scan._panes["picked"]]
+    icons = sorted((w for w in row.winfo_children() if isinstance(w, tk.Button)),
+                   key=lambda w: w.winfo_rootx())
+    icons[0].invoke()                               # terrain: saved, the row kept
+    settle()
+    terrain = next(r for r in scan._order if scan._key(r) == scan._panes["picked"])["terrain"]
+    click(line(9))
+    click(line(9))
+    check("12 terrain pressed, then folded twice: no full draw", terrain and not draws,
+          f"{terrain}, {len(draws)} draws")
+    plant(3, 41)
+    click(line(9))
+    check("12 control: after a write the next fold draws all", len(draws) == 1, len(draws))
+    scan._draw = draw
+
+
+def bare_body():
+    scan._pick_body(f"{SYSTEM} 2")
+    settle()
+    check("15 a body without bookmarks: no row, no error",
+          rows() == [] and not errors and any("no bookmarks" in str(w.cget("text"))
+                                              for w in walk(scan._panes["middle"])
+                                              if isinstance(w, tk.Label)))
+    scan._pick_body(BODY)
+    settle()
 
 
 def rail():
@@ -270,10 +354,17 @@ def speed():
         root.update()
         return (time.perf_counter() - begun) * 1000
 
-    fold = statistics.median(cost(lambda: scan._fold(BODY, 9)) for _ in range(10))
+    scan._state["opened"] = {(BODY, 9)}             # what the unfold below ends in
     draw = statistics.median(cost(scan._draw) for _ in range(5))
-    check("11 a fold of 16 rows takes under a third of a full draw", fold < draw / 3,
-          f"{fold:.0f} ms, full draw {draw:.0f} ms")
+    scan._state["opened"].clear()
+    scan._draw()
+    root.update()
+    first = cost(lambda: scan._fold(BODY, 9))
+    again = statistics.median(cost(lambda: scan._fold(BODY, 9)) for _ in range(10))
+    check("11 fold and unfold of 17 rows under a third of a full draw", again < draw / 3,
+          f"{again:.0f} ms, full draw {draw:.0f} ms")
+    check("11 the first unfold, its rows and the card built, under two thirds of it",
+          first < draw * 2 / 3, f"{first:.0f} ms")
 
 
 def open_window():
@@ -308,7 +399,8 @@ host = tk.Toplevel(root)
 main.build(host).pack()
 host.withdraw()
 try:
-    for part in (folds, all_at_once, keys_walk, meanwhile, rail, speed):
+    for part in (folds, all_at_once, presses, keys_walk, meanwhile, written, rail, bare_body,
+                 speed):
         part()
 except Exception:
     check("harness ran without an exception", False, traceback.format_exc())

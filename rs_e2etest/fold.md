@@ -17,11 +17,15 @@ Measured before: 150-360 ms a fold with 18 bookmarks, the fields, tabs and all r
 6. No lit row, two lit rows, or the lit row is not the card's.
 7. "Fold all" / "Open all" says or does the wrong one.
 8. Up and Down stop on folded rows, or do not scroll the row into sight.
-9. A redraw (bookmark saved) loses the folds; a ton mined while folded shows the old tons on unfold.
+9. A redraw (bookmark saved) loses the folds; a ton mined while folded shows the old tons on unfold,
+   on a location unfolded before or never.
 10. The same in the rail: a ground's click rebuilds the search box or the list, two grounds open.
 11. Still slow: a fold near the time of a full draw.
-12. A bookmark saved between two folds is missing.
+12. A bookmark written between two folds without a redraw (team download) is missing. Or every fold
+    draws all because of the terrain button pressed before.
 13. The distances stay those of the last full draw.
+14. A press on Share map or a thumb folds the location; one on the arrow or the summary does not.
+15. A body without bookmarks raises.
 
 ## Not covered
 
