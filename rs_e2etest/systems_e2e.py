@@ -168,7 +168,7 @@ try:
         materials = [row[0] for row in conn.execute(
             "SELECT DISTINCT commodity FROM bookmarks "
             "WHERE system IS NOT NULL AND commodity IS NOT NULL ORDER BY commodity")]
-    # home: its body pane is drawn (a fold then rebuilds the rail only) and its rail has body rows.
+    # home: its body pane is drawn (a fold then rebuilds nothing) and its rail has body rows.
     home = None
     for system, _ in want:
         jump(system)

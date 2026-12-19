@@ -61,11 +61,14 @@ def texts(widget):
 
 
 def rail_rows():
-    """[(kind, texts, frame)] of the rail listing in pack order; kind 'ground' or 'body'."""
+    """[(kind, texts, frame)] of the rail listing in pack order; kind 'ground' or 'body'.
+    A folded ground's bodies are there, but not packed: left out."""
     rail = scan._panes["rail"]
     stack, rows = [rail], []
     while stack:
         widget = stack.pop(0)
+        if not widget.winfo_manager():
+            continue
         children = widget.winfo_children()
         found = texts(widget)
         if found and found[0] in ARROWS:
@@ -209,6 +212,7 @@ try:
     target = next(label.rsplit(" (", 1)[0] for arrow, label, _ in headers() if arrow == "▶")
     outer = scan._window.winfo_children()[0]
     middle_card = [w for w in outer.winfo_children() if w is not scan._panes.get("rail")]
+    rail_parts = scan._panes["rail"].winfo_children()
     draws, real_draw = [], scan._draw
     scan._draw = lambda: (draws.append(1), real_draw())
     before = len(body_names())
@@ -217,8 +221,9 @@ try:
     check("5 click unfolds it and folds the one open before",
           open_grounds() == [target] and len(body_names()) != before,
           f"{before} -> {len(body_names())} bodies, open={open_grounds()}")
-    check("5 only the rail rebuilt: no _draw, middle and card the same widgets",
-          not draws and all(w.winfo_exists() for w in middle_card), f"{len(draws)} draws")
+    check("5 nothing rebuilt: no _draw, middle, card and search box the same widgets",
+          not draws and all(w.winfo_exists() for w in (*middle_card, *rail_parts)),
+          f"{len(draws)} draws")
     scan._draw = real_draw
 
     # 7: survives a full redraw

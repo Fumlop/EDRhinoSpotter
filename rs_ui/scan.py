@@ -12,6 +12,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import font as tkfont
 from tkinter import messagebox
+from types import SimpleNamespace
 
 from PIL import Image
 
@@ -100,7 +101,7 @@ _dock = None             # the panel frame, a child of the window, kept across d
 _docking = None          # plugin: main._dock_panel, called with the window before each draw
 _scan = None             # (register, sheet, focus, variable, materials)
 _on_select = None        # main._pick_materials(parent), the gear beside MATERIAL FILTER; None: disabled
-_status_label = None     # the middle pane's status line, rebuilt by _draw() and _redraw_middle()
+_status_label = None     # the middle pane's status line, rebuilt by _draw()
 _base_width = _base_height = None      # px, as _size() set the window: the card grows past the width
 _sizing = False           # True from _size() to the first settle() of _on_resize
 _resize_job = None       # the pending after() of _on_resize
@@ -135,6 +136,10 @@ _spent_labels = []
 # _pick_record() relights two rows and rebuilds the card only.
 _rows = {}
 _panes = {}
+# What folds without a redraw: the locations of the list by index (_location_header), the grounds
+# of the rail by key (_rail_ground). Rows are drawn on the first unfold and only hidden after.
+_sections = {}
+_grounds = {}
 # cards.spot_marks(), read once a draw: the location lines and their order.
 _spots = {}
 # medal.image() PhotoImages by (rigs, background), see _medal().
@@ -267,7 +272,8 @@ def _step(by):
     canvas, row = _canvases.get("list"), _rows.get(keys[at])
     if canvas is None or row is None:
         return
-    total, top = max(1, row.master.winfo_height()), row.winfo_y()
+    inner = canvas.winfo_children()[0]
+    total, top = max(1, inner.winfo_height()), row.winfo_rooty() - inner.winfo_rooty()
     first, last = (share * total for share in canvas.yview())
     if top < first:
         canvas.yview_moveto(top / total)
@@ -464,6 +470,7 @@ def _draw():
     _spent_labels.clear()
     _rows.clear()
     _panes.clear()
+    _panes["revision"] = database.revision()        # before the reads: _refold compares it
     _spots.clear()
     _spots.update(cards.spot_marks())
 
@@ -507,42 +514,6 @@ def _card_key(picked):
     if picked is None:
         return None
     return picked["key"] if "key" in picked else _key(picked)
-
-
-def _redraw_middle():
-    """Rebuild the middle pane, and the card only when _card_key(picked) changed.
-    _draw when the middle pane, the body or the Bookmarks tab is not the one drawn."""
-    middle, shown = _panes.get("middle"), _panes.get("body")
-    if (_scan is None or middle is None or not middle.winfo_exists() or shown is None
-            or _state["view"] != "bookmarks"):
-        _draw()
-        return
-    live, sheet, focus, _variable, materials = _scan
-    register = _shown_register(live)
-    body = _current(_bodies(register, sheet, focus))
-    if body is None or body["name"] != shown["name"]:
-        _draw()
-        return
-    records = list(body["shown"])
-    groups = _by_location(records, body["name"])
-    _remember_scroll(("list",))
-    if _dock is not None:
-        _dock.pack_forget()         # packed in middle; _pack_dock puts it back above the list
-    for child in middle.winfo_children():
-        child.destroy()
-    _mined.clear()
-    _spent_labels[:] = [entry for entry in _spent_labels if entry[1].winfo_exists()]   # the card's
-    _rows.clear()
-    _panes.update(register=register, sheet=sheet, body=body)
-    picked = _middle(middle, register, sheet, focus, body, records, groups, _panes["maps"], materials)
-    _import_strip(middle)
-    if _card_key(picked) != _panes.get("picked"):
-        card = _panes["card"]
-        for child in card.winfo_children():
-            child.destroy()
-        _card_tons.clear()
-        _card(card, sheet, body, picked, _panes["maps"])
-        _panes["picked"] = _card_key(picked)
 
 
 def _bodies(register, sheet, focus):
@@ -631,6 +602,7 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
 
     With the systems list unfolded: the search box, the picker, a row per system.
     """
+    _grounds.clear()
     head = tk.Frame(parent, bg=PANEL)
     head.pack(fill="x", padx=13, pady=(14, 0))
     _search_box(head)
@@ -672,14 +644,11 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
     if body is not None and _state["grounds_for"] != body["name"]:
         _state["grounds_for"] = body["name"]
         _state["ground"] = body["ground"]
-    ground = None
-    for entry in listed:
-        if entry["ground"] != ground:
-            ground = entry["ground"]
-            _rail_ground(listing, sheet, focus, ground,
-                         [e for e in listed if e["ground"] == ground])
-        if ground == _state["ground"]:
-            _rail_body(listing, entry, body is not None and entry["name"] == body["name"])
+    for ground in dict.fromkeys(entry["ground"] for entry in listed):
+        _grounds[ground] = _rail_ground(listing, sheet, focus, ground,
+                                        [e for e in listed if e["ground"] == ground],
+                                        body["name"] if body is not None else None)
+    _show_grounds()
     if not listed:
         tk.Label(listing, text="nothing listed here yet", bg=PANEL, fg=DIM, anchor="w",
                  font=("Segoe UI", 9)).pack(fill="x", padx=13, pady=(8, 0))
@@ -888,14 +857,16 @@ def _rail_footer(parent, sheet):
         side="bottom", fill="x", padx=13, pady=(6, 8))
 
 
-def _rail_ground(parent, sheet, focus, ground, entries):
+def _rail_ground(parent, sheet, focus, ground, entries, chosen):
     """A ground header in the rail: fold arrow, label, body count; with `focus`
-    its sheet rate; bookmark sum. The whole row folds it."""
-    row = tk.Frame(parent, bg=PANEL)
+    its sheet rate; bookmark sum. The whole row folds it. Returns what _show_grounds sets:
+    the arrow, the box of its bodies, what goes in it; `chosen`: the picked body's name."""
+    place = tk.Frame(parent, bg=PANEL)
+    place.pack(fill="x")
+    row = tk.Frame(place, bg=PANEL)
     row.pack(fill="x", pady=(8, 2))
-    unfolded = ground == _state["ground"]
-    tk.Label(row, text="▼" if unfolded else "▶", bg=PANEL, fg=ACCENT, width=3,
-             font=("Segoe UI", 8)).pack(side="left", padx=(8, 0))
+    arrow_label = tk.Label(row, bg=PANEL, fg=ACCENT, width=3, font=("Segoe UI", 8))
+    arrow_label.pack(side="left", padx=(8, 0))
     tk.Label(row, text=f"{grounds.label(ground)} ({len(entries)})", bg=PANEL, fg=ACCENT,
              anchor="w", font=("Segoe UI", 9, "bold")).pack(side="left")
     marks = sum(len(e["shown"]) for e in entries)
@@ -906,11 +877,29 @@ def _rail_ground(parent, sheet, focus, ground, entries):
              font=("Consolas", 9)).pack(side="right", padx=(0, 13))
     widgets.clickable(row, lambda: _toggle_ground(ground))
 
+    return SimpleNamespace(arrow=arrow_label, box=tk.Frame(place, bg=PANEL), entries=entries,
+                           chosen=chosen)
+
 
 def _toggle_ground(ground):
-    """Unfold one ground and fold the rest, or fold it if open; rebuilds the rail only."""
+    """Unfold one ground and fold the rest, or fold it if open; nothing is rebuilt."""
     _state["ground"] = None if ground == _state["ground"] else ground
-    refresh_rail()
+    _show_grounds()
+
+
+def _show_grounds():
+    """The ground in _state["ground"] open, the rest folded."""
+    for ground, section in _grounds.items():
+        open_here = ground == _state["ground"]
+        section.arrow.config(text="▼" if open_here else "▶")
+        if not open_here:
+            section.box.pack_forget()
+            continue
+
+        if not section.box.winfo_children():
+            for entry in section.entries:
+                _rail_body(section.box, entry, entry["name"] == section.chosen)
+        section.box.pack(fill="x")
 
 
 def _rail_body(parent, entry, chosen):
@@ -1118,13 +1107,14 @@ def _bookmark_list(parent, body, groups, maps):
     open, else the first open row, else None.
     """
     _order.clear()
+    _sections.clear()
     font, full = _panes["table"] = _table(parent)
     header = tk.Frame(parent, bg=BG)
     header.pack(fill="x", padx=16, pady=(12, 0))
     if groups:
-        folded = all(not _unfolded(body["name"], index) for index, _group in groups)
-        widgets.button(header, "Open all" if folded else "Fold all",
-                       lambda: _fold_all(body["name"], groups, not folded)).pack(side="right")
+        _panes["fold_all"] = widgets.button(
+            header, "Fold all", lambda: _fold_all(body["name"], groups, bool(_order)))
+        _panes["fold_all"].pack(side="right")
     # 4 px: the accent strip each row starts with.
     tk.Frame(header, bg=BG, width=4).pack(side="left", fill="y")
     _cell(header, f"{INDENT}{'Material':<{MATERIAL_W}} ", DIM, BG, font)
@@ -1144,22 +1134,36 @@ def _bookmark_list(parent, body, groups, maps):
     # One Status.json read for the table; the distances are as of this draw.
     status = spotmark.read_status()
     # Deleted on the team server: last in their location, dimmed.
-    ordered = [(index, sorted(cards.ordered(group), key=lambda r: bool(r.get("deleted_on_server"))),
-                _unfolded(body["name"], index))
-               for index, group in groups]
+    for index, group in groups:
+        rows = sorted(cards.ordered(group), key=lambda r: bool(r.get("deleted_on_server")))
+        _sections[index] = _location_header(listing, body["name"], index, rows, maps, status)
+
+    return _show_folds(body["name"], maps, font, full)
+
+
+def _show_folds(body, maps, font, full):
+    """Every location open or folded as _state["opened"] has it; returns what the card shows: the
+    selected bookmark if its location is open, else the first open row, else None."""
+    _order[:] = [record for index, section in _sections.items() if _unfolded(body, index)
+                 for record in section.rows]
     # Picked before the rows are drawn: it is the lit one.
-    open_rows = [record for _index, rows, open_here in ordered if open_here
-                 for record in rows]
-    picked = next((record for record in open_rows
-                   if _key(record) == _state["selected"]),
-                  open_rows[0] if open_rows else None)
-    for index, rows, open_here in ordered:
-        _location_header(listing, body["name"], index, rows, maps, status, open_here)
+    picked = next((record for record in _order if _key(record) == _state["selected"]),
+                  _order[0] if _order else None)
+    for index, section in _sections.items():
+        open_here = _unfolded(body, index)
+        section.arrow.config(text="▼" if open_here else "▶")
+        section.line.config(text=section.summary[open_here])
         if not open_here:
+            section.box.pack_forget()
             continue
-        for record in rows:
-            _order.append(record)
-            _bookmark_row(listing, body["name"], record, picked, maps, font, full)
+
+        if not section.box.winfo_children():
+            for record in section.rows:
+                _bookmark_row(section.box, body, record, picked, maps, font, full)
+        section.box.pack(fill="x")
+
+    _panes["fold_all"].config(text="Fold all" if _order else "Open all")
+
     return picked
 
 
@@ -1181,8 +1185,10 @@ def _cell(row, text, colour, bg, font):
     return label
 
 
-def _location_header(parent, body, index, group, maps, status, open_here):
+def _location_header(parent, body, index, group, maps, status):
     """'loc 2', summary, nearest distance, Share map, thumb up, thumb down; a click on the line folds it.
+    Returns what _show_folds and _refold set: arrow, line, away (Labels), summary (folded, open),
+    rows and their box.
 
     Buttons and distance packed first, from the right: pack gives out width in call order.
     Thumbs at the right edge: the distance text varies in width, they stay in place.
@@ -1190,11 +1196,13 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     """
     mark = _spot_mark(body, index)
     good, bad = mark == cards.GOOD_SPOT, mark == cards.BAD_SPOT
-    row = tk.Frame(parent, bg=BG)
+    place = tk.Frame(parent, bg=BG)
+    place.pack(fill="x")
+    row = tk.Frame(place, bg=BG)
     row.pack(fill="x", pady=(8, 0))
-    tk.Label(row, text="▼" if open_here else "▶", bg=BG,
-             fg=GOLD if good else DIM if bad else ACCENT, width=3,
-             font=("Segoe UI", 8)).pack(side="left")
+    arrow_label = tk.Label(row, bg=BG, fg=GOLD if good else DIM if bad else ACCENT, width=3,
+                           font=("Segoe UI", 8))
+    arrow_label.pack(side="left")
     tk.Label(row, text=_loc(index), bg=BG, fg=GOLD if good else DIM if bad else FG,
              anchor="w", width=8, font=("Segoe UI", 10, "bold")).pack(side="left")
     best = _best_rigs(group)
@@ -1208,8 +1216,9 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     _spot_button(row, body, index, cards.GOOD_SPOT, good).pack(side="right", fill="y",
                                                                padx=(BUTTON_GAP, 0))
     share.pack(side="right", fill="y", padx=(BUTTON_GAP, 0))
-    tk.Label(row, text=_nearest(group, status), bg=BG, fg=DIM if bad else FG, anchor="e",
-             font=("Consolas", 10)).pack(side="right")
+    away = tk.Label(row, text=_nearest(group, status), bg=BG, fg=DIM if bad else FG, anchor="e",
+                    font=("Consolas", 10))
+    away.pack(side="right")
 
     # Each material once, HEADER_MATERIALS of them, most Cr/t first (Sheet.values()).
     # Unpriced (0, or mining_sheet.json missing) keep the row order: most rigs first.
@@ -1223,15 +1232,19 @@ def _location_header(parent, body, index, group, maps, status, open_here):
     gone = sum(1 for record in group if record.get("deleted_on_server"))
     # Deleted count before the names: the line is cut at SUMMARY_W 54 characters.
     # Open: the rows below name the materials.
-    summary = (f"{len(group)} deposit{'' if len(group) == 1 else 's'}"
-               + (f"  ·  {gone} deleted on server" if gone else "")
-               + (f"  ·  {names}" if not open_here else "")
-               + (f"  ·  {worked} worked out" if worked else ""))
-    tk.Label(row, text=summary[:SUMMARY_W], bg=BG, fg=GOLD if good else DIM, anchor="w",
-             font=("Consolas", 9)).pack(side="left")
+    summary = [(f"{len(group)} deposit{'' if len(group) == 1 else 's'}"
+                + (f"  ·  {gone} deleted on server" if gone else "")
+                + named
+                + (f"  ·  {worked} worked out" if worked else ""))[:SUMMARY_W]
+               for named in (f"  ·  {names}", "")]
+    line = tk.Label(row, bg=BG, fg=GOLD if good else DIM, anchor="w", font=("Consolas", 9))
+    line.pack(side="left")
 
     widgets.clickable(row, lambda: _fold(body, index), skip_buttons=True)
-    tk.Frame(parent, bg=PANEL, height=1).pack(fill="x", padx=(0, 16), pady=(4, 0))
+    tk.Frame(place, bg=PANEL, height=1).pack(fill="x", padx=(0, 16), pady=(4, 0))
+
+    return SimpleNamespace(arrow=arrow_label, line=line, away=away, summary=summary, rows=group,
+                           box=tk.Frame(place, bg=BG))
 
 
 def _bookmark_row(parent, body, record, picked, maps, font, full):
@@ -1835,8 +1848,7 @@ def _pick_record(record):
     """The card on this bookmark: two rows relit and the card pane rebuilt, not
     the window (a _draw rebuilds every widget and flickers). _draw when the row
     or the card pane is not there."""
-    key, old = _key(record), _state["selected"]
-    card = _panes.get("card")
+    key, card = _key(record), _panes.get("card")
     if key not in _rows or card is None or not card.winfo_exists():
         _state["selected"] = key
         _state["status"] = ""
@@ -1844,13 +1856,22 @@ def _pick_record(record):
         return
     _state["selected"] = key
     _say("")
-    if old in _rows and old != key:
-        _light(_rows[old], False)
-    _light(_rows[key], True)
+    _show_card(record)
+
+
+def _show_card(record):
+    """The row of `record` lit instead of the last one, the card pane rebuilt; None: empty card."""
+    old, key, card = _panes.get("picked"), _card_key(record), _panes["card"]
+    for row, lit in ((_rows.get(old), False), (_rows.get(key), True)):
+        if row is not None:
+            _light(row, lit)
+
     for child in card.winfo_children():
         child.destroy()
+    _card_tons.clear()
+    _spent_labels[:] = [entry for entry in _spent_labels if entry[1].winfo_exists()]
     _card(card, _panes["sheet"], _panes["body"], record, _panes["maps"])
-    _panes["picked"] = _card_key(record)
+    _panes["picked"] = key
 
 
 def _light(row, lit):
@@ -1884,7 +1905,7 @@ def _unfolded(body, index):
 
 def _fold(body, index):
     _state["opened"] ^= {(body, index)}
-    _redraw_middle()
+    _refold(body)
 
 
 def _fold_all(body, groups, fold):
@@ -1893,7 +1914,28 @@ def _fold_all(body, groups, fold):
             _state["opened"].discard((body, index))
         else:
             _state["opened"].add((body, index))
-    _redraw_middle()
+    _refold(body)
+
+
+def _refold(body):
+    """The list after a fold, in place: rows shown or hidden, the distances as of now. The card is
+    rebuilt only when its bookmark was folded away, or is back. _draw when the list is not there,
+    or a bookmark was written since it was drawn (tons, team download)."""
+    # Nothing picked by hand: the card stays on what it shows, not on the first open row.
+    _state["selected"] = _state["selected"] or _panes.get("picked")
+    boxes = [section.box for section in _sections.values()]
+    shown = _panes.get("body")
+    if (not boxes or not boxes[0].winfo_exists() or shown is None or shown["name"] != body
+            or _panes["revision"] != database.revision()):
+        _draw()
+        return
+
+    status = spotmark.read_status()
+    for section in _sections.values():
+        section.away.config(text=_nearest(section.rows, status))
+    picked = _show_folds(body, _panes["maps"], *_panes["table"])
+    if _card_key(picked) != _panes.get("picked"):
+        _show_card(picked)
 
 
 def _toggle_depleted(record):
@@ -2417,6 +2459,7 @@ def _save_fields(record, fields, done, button, show):
         _say(f"{FAILED}Not saved: {err}")
         return
     record.update(saved)        # with what changed on the row since `record` was read
+    _panes["revision"] += 1     # this write is in `record` already: no _draw for it on a fold
     status = f"{_loc(record.get('location_index'))}, {done}."
     if not button.winfo_exists():
         _state["selected"] = _key(record)

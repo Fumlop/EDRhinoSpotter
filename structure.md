@@ -324,7 +324,8 @@ Everything in here imports tkinter.
   nothing. Given a material it lists only the ground that has ever carried it,
   and that material leads every group whatever its rate - the question has
   changed from "what is here" to "where is the jadeite", and a ground that
-  answers at 4% still answers. The rail's grounds fold, one open at a
+  answers at 4% still answers. A fold, of a location or a ground, shows and
+  hides rows in place (`_sections`, `_grounds`). The rail's grounds fold, one open at a
   time (`_state["ground"]`): on open the ground of the picked body; with a material, grounds sorted
   by its sheet rate, highest first, no row last.
 - **[minimap.py](rs_ui/minimap.py)** - the minimap window and its settings
