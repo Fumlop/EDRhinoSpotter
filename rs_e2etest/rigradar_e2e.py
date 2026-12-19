@@ -145,7 +145,7 @@ def visible():
 
 
 def scope():
-    """The scope as drawn now: (rigs on it, the rim's colour name, share of its ground in daylight).
+    """The scope as drawn now: (rigs on it, the rim's colour name, share of its ground not teal).
 
     Read from the picture on the canvas, at the rim's top and over the ground inside it.
     """
@@ -160,8 +160,14 @@ def scope():
         name = min(("GOOD", "ALERT"), key=lambda n: math.dist(rim, palette.rgb(getattr(palette, n))))
         inside = [at(x, y) for x in range(ground, side - ground, 4) for y in range(ground, side - ground, 4)
                   if math.hypot(x - side / 2, y - side / 2) < side / 2 - ground]
-        return len(rigradar._rigs), name, sum(sum(p) > 3 * 45 for p in inside) / len(inside)
+        return len(rigradar._rigs), name, 1 - sum(teal(p) for p in inside) / len(inside)
     return on_tk(read)
+
+
+def teal(pixel):
+    """Taken ground (coverage.driven): green over blue, and twice the red. Ice is blue over green."""
+    red, green, blue = pixel
+    return green >= blue and green > 2 * red
 
 
 def hint():
@@ -307,7 +313,7 @@ def body():
         check("2 hide line names the rig button", hint() == "To hide: double click right mouse", repr(hint()))
         close = scope()
         check("2 too close: one rig, rim ALERT", close[:2] == (1, "ALERT"), repr(close))
-        check("2 the taken ground is dark: 80 m of the 111 m in view, the rest in daylight",
+        check("2 the taken ground is teal: 80 m of the 111 m in view, the rest is not",
               0.25 <= close[2] <= 0.65, repr(close))
         check("2 round: the corner is the see-through key", on_tk(lambda: rigradar._outside) == overlay.KEY)
         grabs.append(shot("radar-1-at-rig.png"))
@@ -320,7 +326,7 @@ def body():
         pump(0.6)
         check("3 90 m north: OK here", rigradar._text == "Next rig: OK here", rigradar._text)
         free = scope()
-        check("3 90 m north: rim GOOD, more ground in daylight", free[1] == "GOOD" and free[2] > close[2], repr(free))
+        check("3 90 m north: rim GOOD, less teal", free[1] == "GOOD" and free[2] > close[2], repr(free))
         grabs.append(shot("radar-2-ok.png"))
 
         # 4: position under the arrow
@@ -334,7 +340,7 @@ def body():
         # 5: second rig
         hold("right", 2.3)
         two = scope()
-        check("5 two rigs, less ground in daylight than with one", two[0] == 2 and two[2] < free[2], repr(two))
+        check("5 two rigs, more teal than with one", two[0] == 2 and two[2] < free[2], repr(two))
         check("5 text from the nearest (new) rig", rigradar._text == f"Too close: drive {rigplan.SPACING_M:.0f} m on",
               rigradar._text)
         status(north_m=130.0, heading=180)

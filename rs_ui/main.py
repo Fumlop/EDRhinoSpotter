@@ -276,18 +276,22 @@ def _panel(parent, docked=False, wide=False):
 
     count = toggle = None
     if not docked:
-        tk.Label(frame, text=f"RhinoSpotter {update.RUNNING}", anchor="w").grid(
+        # A line of its own: in the fields' first column the title pushed every field to the right.
+        head = tk.Frame(frame)
+        head.grid(row=0, column=0, columnspan=4, sticky="we")
+        head.columnconfigure(1, weight=1)
+        tk.Label(head, text=f"RhinoSpotter {update.RUNNING}", anchor="w").grid(
             row=0, column=0, sticky="w", padx=2, pady=(4, 2))
 
         # Up here with the system-level things, not down beside the button. How
         # many bodies are in this system is true before anyone presses anything,
         # and it was the only line in the panel that moved on its own.
-        count = tk.Label(frame, text="", anchor="w", fg=palette.MUTED)
-        count.grid(row=0, column=1, columnspan=2, sticky="w", padx=(8, 2), pady=(4, 2))
+        count = tk.Label(head, text="", anchor="w", fg=palette.MUTED)
+        count.grid(row=0, column=1, sticky="w", padx=(8, 2), pady=(4, 2))
         # Text set by _show_fields: "Hide" while the fields show, "Show" while hidden.
-        toggle = widgets.button(frame, "Hide", _toggle_fields)
+        toggle = widgets.button(head, "Hide", _toggle_fields)
         toggle.config(pady=uiscale.px(2))
-        toggle.grid(row=0, column=3, sticky="e", padx=2, pady=(4, 4))
+        toggle.grid(row=0, column=2, sticky="e", padx=2, pady=(4, 4))
 
     # Location, Material, then what the HUD says about the deposit, top to bottom; the same order in
     # the Bookmark and the Edit window. Neither Amount nor Density is in the journal: with the rigs
@@ -321,11 +325,11 @@ def _panel(parent, docked=False, wide=False):
     rows = ((loc_label, loc_box), (material_label, menu), (rigs_label, rigs_box),
             (amount_label, amount_row), (density_label, density_row), (terrain_label, terrain_row))
     if wide:
-        menu.config(width=12)       # "Quartz Pyroxenite" is cut, the chips are not
+        _cut_to_fit(menu, _material)
         _place_wide(frame, rows, row)
     else:
         for line, (label, field) in enumerate(rows, 1):
-            label.grid(row=line, column=0, sticky="w", padx=2)
+            label.grid(row=line, column=0, sticky="w", padx=(2, uiscale.px(8)))
             field.grid(row=line, column=1, columnspan=3, sticky="we" if field is menu else "w",
                        padx=2, pady=uiscale.px(4))
         row.grid(row=7, column=0, columnspan=4, sticky="we", padx=2,
@@ -372,7 +376,8 @@ def _panel(parent, docked=False, wide=False):
 # too narrow for that.
 WIDE = (((1, 0, 1), (2, 0, 1), (3, 0, 1), (1, 2, 2), (3, 2, 1), (2, 2, 2)), (3, 4))
 NARROW = (((1, 0, 1), (2, 0, 4), (1, 2, 2), (3, 0, 4), (4, 0, 3), (5, 0, 4)), (4, 4))
-WIDE_PX = uiscale.px(512)
+WIDE_PX = uiscale.px(550)
+MATERIAL_CHARS = 17         # of the Material box there: "Quartz Pyroxenite"
 
 
 def _place_wide(frame, rows, buttons):
@@ -457,6 +462,7 @@ def _show_fields():
             widget.grid() if on else widget.grid_remove()
     if _rhino is not None and _rhino.winfo_exists():
         _rhino.grid_configure(padx=(RHINO_GAP, 0) if card else 0)
+        _rhino.master.columnconfigure(0, weight=1 if card else 0)       # 0: RhinoData at the left
     # No button while the RhinoData copy is off: panel_fields() is then always on.
     if _toggle is not None and _toggle.winfo_exists():
         _toggle.config(text="Hide" if shown else "Show")
@@ -546,6 +552,19 @@ def _style_menu(menu):
     menu.config(relief="solid", borderwidth=1, highlightthickness=0,
                 anchor="w", padx=6, pady=1, indicatoron=True)
     menu["menu"].config(borderwidth=1, activeborderwidth=0, tearoff=False)
+
+
+def _cut_to_fit(menu, variable):
+    """MATERIAL_CHARS wide, a longer name ends in an ellipsis: Tk draws the indicator over it."""
+    menu.config(width=MATERIAL_CHARS, textvariable="")
+
+    def show(*_):
+        text = str(variable.get())
+        if len(text) > MATERIAL_CHARS:
+            text = text[:MATERIAL_CHARS - 1].rstrip() + "\u2026"
+        menu.config(text=text)
+
+    widgets.follow(menu, variable, show)
 
 
 def _on_ui(function, *args):

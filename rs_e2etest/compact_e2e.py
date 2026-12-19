@@ -226,6 +226,7 @@ try:
           f"{sum(gridded(w) for w in main._hidden)} still gridded")
     check("7 RhinoData, version, count still gridded",
           gridded(rhino) and gridded(find(main._frame, tk.Label, text=version)) and gridded(main._scan_count))
+    check("7 RhinoData at the left edge", rhino.winfo_x() == 0, f"x {rhino.winfo_x()}")
     check("7 RhinoData padx 0", str(rhino.grid_info().get("padx")) == "0", str(rhino.grid_info().get("padx")))
     compact = height("fields off, hint line")
     check("7 panel shorter than with fields", compact < full_hint, f"{compact} < {full_hint}")

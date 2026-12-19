@@ -1,8 +1,9 @@
-"""The rig radar's picture: a round scope over the ground, dark where a rig has taken it.
+"""The rig radar's picture: a round scope over the ground, teal where a rig has taken it.
 
 VIEW_M across, north up, the SRV in the middle. Within the rig spacing of a placed rig the ground
-is veiled, everywhere else it lies in daylight: drive to the light for the next one. Ground and veil
-are coverage.ground_pictures(); a body without a known ground gets plain colours. No tkinter.
+is drawn as the map draws the driven area (coverage.driven), everywhere else it is the ground
+outside: drive out of the teal for the next one. The line round it is ALERT inside, GOOD outside. A
+body without a known ground gets the plain map's colours. No tkinter.
 """
 
 import math
@@ -14,6 +15,7 @@ from rs_core import coverage, palette, spotcard
 VIEW_M = 250.0              # ground shown across, m
 TEXTURE_PX = 1920           # the texture's own size
 PX_PER_M = 1.15             # texture px: 1.7 km of ground in all, the first rig in its middle
+DEEP_SIGMA = 12             # px at 220 px: how far in the light of the rim goes
 SS = 2                      # drawn this much larger, then reduced
 BEZEL = 12                  # px from the window's edge to the ground, at 220 px
 
@@ -32,38 +34,41 @@ def picture(rigs, heading, spacing_m, side, ground=None, body=None, outside=pale
     clear = metres >= spacing_m
     colour = palette.GOOD if clear else palette.ALERT
 
-    lit, veiled = _ground(rigs[0], big, ground, body)
+    scene, relief = _ground(rigs[0], big, ground, body)
     taken = Image.new("L", (big, big), 0)
     draw = ImageDraw.Draw(taken)
     reach = spacing_m * scale
     for x, y in spots:
         draw.ellipse([x - reach, y - reach, x + reach, y + reach], fill=255)
-    glow = taken.filter(ImageFilter.GaussianBlur(3.5 * unit))
-    glow = glow.point([min(255, value * 2) for value in range(256)])
-    lit.paste(colour, mask=glow)
-    lit.paste(veiled, mask=taken)
+    shadow = taken.filter(ImageFilter.GaussianBlur(5 * unit)).point(coverage.SHADOW)
+    scene.paste(palette.rgb(palette.BG), mask=shadow)
+    if relief is None:
+        area = coverage.FILL
+    else:
+        deep = taken.filter(ImageFilter.GaussianBlur(DEEP_SIGMA * unit)).point(coverage.DEEP)
+        area = coverage.driven(relief, deep)
+    scene.paste(area, mask=taken)
 
-    draw = ImageDraw.Draw(lit)
+    draw = ImageDraw.Draw(scene)
     for spot in spots:
-        _dashes(draw, spot, reach - scale, unit, coverage._mix(palette.BG, colour, 0.6))
+        _dashes(draw, spot, reach - scale, unit, coverage._mix(palette.BG, colour, 0.85))
     draw.line([spots[nearest], (mid, mid)], fill=colour, width=round(2 * unit))
     for spot in spots:
         _rig(draw, *spot, 8 * unit)
     marker = coverage._marker(heading, round(26 * unit))
-    lit.paste(marker, (round(mid - marker.width / 2), round(mid - marker.height / 2)), marker)
+    scene.paste(marker, (round(mid - marker.width / 2), round(mid - marker.height / 2)), marker)
     if metres > 25:
         _say(draw, f"{metres:.0f} m", spots[nearest], mid, unit)
 
-    return _framed(lit, side, clear, outside)
+    return _framed(scene, side, clear, outside)
 
 
 def _ground(first, big, ground, body):
-    """(lit, veiled) round the SRV. The ground lies still under the rigs: `first` is the
-    texture's middle."""
-    pictures = coverage.ground_pictures(ground, TEXTURE_PX, body)
+    """(the ground by day, its relief in teal or None) round the SRV. The ground lies still under
+    the rigs: `first` is the texture's middle."""
+    pictures = coverage.area_pictures(ground, TEXTURE_PX, body)
     if pictures is None:
-        return tuple(Image.new("RGB", (big, big), colour) for colour in
-                     (coverage.FILL, palette.rgb(palette.BG)))
+        return Image.new("RGB", (big, big), palette.rgb(palette.BG)), None
 
     half = VIEW_M / 2 * PX_PER_M
     x, y = (min(TEXTURE_PX - half, max(half, TEXTURE_PX / 2 + off * PX_PER_M))

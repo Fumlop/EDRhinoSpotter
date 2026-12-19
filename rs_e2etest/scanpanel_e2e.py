@@ -23,6 +23,7 @@ sys.path.insert(0, PLUGIN)
 sys.stdout.reconfigure(encoding="utf-8")
 
 import tkinter as tk                                     # noqa: E402
+import tkinter.font as tkfont                           # noqa: E402
 
 from rs_core import cards, coverage, database, palette, paths   # noqa: E402
 from rs_ui import main, minimap, scan                    # noqa: E402
@@ -262,6 +263,20 @@ try:
     scan._draw()
     pump(0.2)
     check("10 back on Bookmarks: copy mapped", before.winfo_ismapped(), "")
+
+    # 15. the Material box: whole, or cut before the indicator
+    was, shown = main._material.get(), {}
+    for name in (main.NO_MATERIAL, "Quartz Pyroxenite", "Methanol Monohydrate Crystals"):
+        main._material.set(name)
+        root.update()
+        menu = copy()["menu"]
+        wide = tkfont.Font(root=root, font=menu.cget("font")).measure(menu.cget("text"))
+        shown[name] = (menu.cget("text"), wide + 12 <= menu.winfo_width() - 18)     # padx, indicator
+    main._material.set(was)
+    check("15 Material box: text clear of the indicator, a long name with an ellipsis",
+          all(fits for _text, fits in shown.values())
+          and [text for text, _fits in shown.values()][:2] == list(shown)[:2]
+          and shown["Methanol Monohydrate Crystals"][0].endswith("\u2026"), shown)
 
     # 11. materials refill
     main._fill_menu()

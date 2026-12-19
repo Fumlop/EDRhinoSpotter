@@ -1,8 +1,8 @@
 """Rig radar: the rigs placed on this body around the SRV, on a round scope.
 
 Opened by `placed()` (press.released; a journal event can call it the same way).
-Drawn by rs_core/rigscope.py: the ground within rigplan.SPACING_M (80 m) of a rig is dark,
-the rest in daylight; edge and bezel ALERT while the SRV is inside, GOOD outside of all.
+Drawn by rs_core/rigscope.py: the ground within rigplan.SPACING_M (80 m) of a rig is teal,
+the rest the ground by day; edge and bezel ALERT while the SRV is inside, GOOD outside of all.
 Centred under the guide arrow (overlay._place: top + max(24 px, 4%), overlay.HEIGHT
 tall). Click-through, hidden while Elite is not in front; Status.json read every POLL_MS.
 Closes and forgets the rigs when the SRV fix ends (docked, on foot, ship) or

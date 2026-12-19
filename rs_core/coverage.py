@@ -725,7 +725,6 @@ DAY = 0.60                  # light on the ground outside, of a lit texture
 DEEP_SIGMA = 14             # mask px, 50 m each: how far in the rim's light goes
 SHADOW_SIGMA = 3            # mask px: the driven area's shadow on the ground outside
 BLUR_REACH = 46             # mask px a stamp changes outside its disc, by DEEP_SIGMA
-VEILED = ((6, 10, 16), (25, 34, 45))        # the rig radar's taken ground, dark to light
 LIT_TOP = 178               # brightness of the 97 % brightest pixel of a lit texture
 DARKEST = 4                 # of 255: arrow.KEY (1, 1, 1) is see-through on the overlays
 GRID_SHARE = 0.10           # of FG in a grid line on a texture
@@ -1092,8 +1091,7 @@ def _texture(ground, size, body=None):
     return _textures[key]
 
 
-_grounds = {}            # (name, pixels) -> (lit, veiled) RGB images, the rig radar's
-_areas = {}              # (name, pixels) -> (by day, in DRIVEN) RGB images, the map's
+_areas = {}              # (name, pixels) -> (by day, in DRIVEN) RGB images
 
 
 def _lit(texture):
@@ -1110,20 +1108,7 @@ def _lit(texture):
     return picture.point([max(DARKEST, value) for value in range(256)] * 3)
 
 
-def ground_pictures(ground, size, body=None):
-    """(lit, veiled) of the body's texture at size x size, or None without one; kept."""
-    texture = _texture(ground, size, body)
-    if texture is None:
-        return None
-    key = (texture_name(ground, body), size)
-    if key not in _grounds:
-        lit = _lit(texture)
-        _grounds[key] = (lit, ImageOps.colorize(lit.convert("L"), *VEILED))
-
-    return _grounds[key]
-
-
-def _area_pictures(ground, size, body=None):
+def area_pictures(ground, size, body=None):
     """(the ground by day, the same in shades of DRIVEN) at size x size, or None; kept."""
     texture = _texture(ground, size, body)
     if texture is None:
@@ -1139,6 +1124,19 @@ def _area_pictures(ground, size, body=None):
     return _areas[key]
 
 
+SHADOW = [value * 2 // 3 for value in range(256)]                       # of a blurred mask
+DEEP = [max(0, min(255, (value - 120) * 2)) for value in range(256)]    # of a more blurred one
+
+
+def driven(relief, deep):
+    """A driven area without its outline: DRIVEN_RIM, DRIVEN_DEEP where `deep`, `relief` (the second
+    of area_pictures) faintly in it."""
+    area = Image.new("RGB", relief.size, DRIVEN_RIM)
+    area.paste(DRIVEN_DEEP, mask=deep)
+
+    return Image.blend(area, relief, CRATERS)
+
+
 def _over_ground(mask, pictures, big, part):
     """The ground by day, on it the driven area in DRIVEN and its shadow.
 
@@ -1148,18 +1146,14 @@ def _over_ground(mask, pictures, big, part):
     """
     x, y, width, height = part
     box = (x, y, x + width, y + height)
-    shadow = mask.filter(ImageFilter.GaussianBlur(SHADOW_SIGMA)).point(
-        [value * 2 // 3 for value in range(256)])
-    deep = mask.filter(ImageFilter.GaussianBlur(DEEP_SIGMA)).point(
-        [max(0, min(255, (value - 120) * 2)) for value in range(256)])
+    shadow = mask.filter(ImageFilter.GaussianBlur(SHADOW_SIGMA)).point(SHADOW)
+    deep = mask.filter(ImageFilter.GaussianBlur(DEEP_SIGMA)).point(DEEP)
     masks = Image.merge("RGB", (mask, shadow, deep)).resize((big, big), Image.BILINEAR)
     painted, shadow, deep = masks.crop(box).split()
 
     ground, relief = (picture.crop(box) for picture in pictures)
     ground.paste(palette.rgb(palette.BG), mask=shadow)
-    area = Image.new("RGB", (width, height), DRIVEN_RIM)
-    area.paste(DRIVEN_DEEP, mask=deep)
-    ground.paste(Image.blend(area, relief, CRATERS), mask=painted)
+    ground.paste(driven(relief, deep), mask=painted)
     # The mask scaled up is neither 0 nor 255 along its edge, one mask px wide: the line.
     ground.paste(DRIVEN_EDGE, mask=painted.point([0, *[255] * 254, 0]))
 
@@ -1222,7 +1216,7 @@ def _draw_layer(mask, side, ring_at=None, border_m=None, drive=True, view=VIEW_M
         return [math.floor(cx - r) - ox, math.floor(cy - r) - oy,
                 math.floor(cx + r) - ox, math.floor(cy + r) - oy]
 
-    pictures = _area_pictures(ground, big, body)
+    pictures = area_pictures(ground, big, body)
     if pictures:
         image = _over_ground(mask, pictures, big, (ox, oy, w, h))
     else:
