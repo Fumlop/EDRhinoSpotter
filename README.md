@@ -155,6 +155,7 @@ Borderless or windowed mode only.
 - Shows up in the SRV while Elite is in front. It paints 2 km (your scanner range) around where you drive; 12 km across, north up.
 - Teal is the ground you have driven. Your bookmarks are light dots with one to three letters for the material;
   a ring round the dot is the medal (4 rigs and more), a grey empty one is depleted.
+- A thin line is the last 5 km you drove, fading out: orange since your last bookmark, white before it.
 - In the ship, under 2 km over a saved map: the map, with a dashed 2 km ring where an SRV dropped here would scan.
 - No saved map there, but a bookmark within 10 km (yours or a teammate's): an empty map with the dots, and the way to the nearest active one.
 - At 2x zoom: a solid line to the nearest bookmark of the same material, a dotted one to the next cheaper one.

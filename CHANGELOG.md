@@ -7,6 +7,7 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 **Added**
 
 - Settings: map, guide arrow and rig radar as normal windows, off by default, for VR tools like Desktop+ that cannot show the overlays (#69). Title bar, solid background, not click-through, not on top; they stay up with Elite not in front and remember their place. The map closes when the SRV is docked and opens at the next launch. Its X closes it until the SRV is launched or docked or Settings is closed with OK, painting carries on; the arrow's X stops the guide.
+- Minimap: a thin line of the last 5 km you drove in the Rhino, fading out at its old end. Orange since your last bookmark, white before it. Not saved, not on shared maps.
 - Rigs is a beam of six numbered bars in the medal's colour, the count and the medal in words beside it: click, drag, arrow keys or 1 to 6; the same bar again clears. In the panel, the Bookmark and the Edit window.
 - Edit window: the note. Enter in it starts a new line, Enter anywhere else saves.
 - Material list: a box that finds a material by name, and the median Cr/t beside each.
