@@ -116,8 +116,9 @@ try:
                 small = image if size == side else coverage.render(cover, 0, 0, None, size, marks=marks_mm)
                 k = size / (2 * coverage.VIEW_M)
                 sx, sy = size / 2 + mx * k, size / 2 - my * k
-                inner = small.getpixel((int(round(sx)), int(round(sy))))
                 rr = coverage._mark_radius(size)
+                # Crossed from lower left to upper right: hollow is read beside the stroke.
+                inner = small.getpixel((int(round(sx - rr * 0.35)), int(round(sy - rr * 0.35))))
                 sides = [coverage.MARK_DEPLETED in [small.getpixel((int(round(sx + sign * d)), int(round(sy))))
                                                     for d in range(int(rr) - 3, int(rr) + 1)]
                          for sign in (-1, 1)]

@@ -6,6 +6,8 @@ colour emoji font, Segoe UI Emoji on Windows, none fixed on Linux.
 No tkinter - rs_ui/scan.py converts what comes out of here.
 """
 
+import functools
+
 from PIL import Image, ImageDraw
 
 from rs_core import palette
@@ -35,3 +37,11 @@ def image(colour, down=False, background=palette.BG):
     if down:
         picture = picture.transpose(Image.FLIP_TOP_BOTTOM)
     return picture.resize((SIZE, SIZE), Image.LANCZOS)
+
+
+@functools.lru_cache(maxsize=8)
+def clear(colour, down=False):
+    """The thumb as RGBA: for shade.face()."""
+    picture = Image.new("RGBA", (SIZE, SIZE), palette.rgb(colour))
+    picture.putalpha(image("#ffffff", down, "#000000").convert("L"))
+    return picture

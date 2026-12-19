@@ -7,7 +7,23 @@ Contains the pre-release 8.3.0-beta.1, which is offered this version.
 **Added**
 
 - Settings: map, guide arrow and rig radar as normal windows, off by default, for VR tools like Desktop+ that cannot show the overlays (#69). Title bar, solid background, not click-through, not on top; they stay up with Elite not in front and remember their place. The map closes when the SRV is docked and opens at the next launch. Its X closes it until the SRV is launched or docked or Settings is closed with OK, painting carries on; the arrow's X stops the guide.
+- Rigs is a beam of six numbered bars in the medal's colour, the count and the medal in words beside it: click, drag, arrow keys or 1 to 6; the same bar again clears. In the panel, the Bookmark and the Edit window.
+- Edit window: the note. Enter in it starts a new line, Enter anywhere else saves.
+- Material list: a box that finds a material by name, and the median Cr/t beside each.
 - README: section VR, RhinoSpotter in the headset with Desktop+: add the window itself, Use Strict Window Matching, hotkey by tag.
+
+**Changed**
+
+- Minimap, card map and Share map on a body with a known ground: the ground you have not driven is dark, driving uncovers it in full light with a blue glow round it. Without a known ground as before.
+- Bookmarks on the map are coins in their medal's colour, a depleted one a crossed-out ring. The location centre is a blue sight.
+- Shortcuts under the minimap: two a row, 150 % of the old size, each key with its word, "Hold Ctrl + Alt, then press" once above them; RhinoData is now among them. The next useful key is gold: Set center until there is one, then Bookmark. Remapped keys show their whole combo.
+- Rig radar: a round scope over the ground. Within 80 m of a placed rig it is dark, elsewhere lit, so drive to the light; red rim too close, green rim far enough, the metres at the line to the nearest rig. Text "Too close: drive 30 m on". Was: bands on a 10 m raster.
+- Buttons are shaded, with more room between them; a picked one is lit from inside. Amount, Density and Terrain are buttons in one click each, same order in the panel, the Bookmark and the Edit window.
+- RhinoData: the card starts with the way, tons left and rigs, then Guide me there and the other buttons, then the map. Rigs as bars in each row, guide arrow at its end.
+- Panel above the bookmark list: in a narrow window the fields move below each other. Was: cut off.
+- Messages start with a sign: done, failed, or what to do next. Failed ones are red.
+- Guide arrow: dark edge round its text; HERE says how many rigs to put down.
+- Settings: headings (Minimap, VR, Rig radar, RhinoData, Hotkeys, Your team).
 
 **Tests**
 

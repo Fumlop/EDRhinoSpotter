@@ -61,15 +61,15 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
 
 1. Land, put the rigs down.
 2. Set **Material** and **Rigs**. **Location** fills itself on landing; type over it if it is wrong.
-   **Amount** and **Density** from the HUD are optional.
+   Rigs is a beam of six bars: click the number, or drag along it. **Amount** and **Density** from the HUD are optional.
 3. Press **Bookmark** before you drive off: the position is taken when you press it.
 
 The same material within 120 m updates the bookmark that is already there instead of adding a new one.
 With a team server: where a team bookmark and your own are the same deposit, only the team's is shown and counted. Yours is kept and comes back when the team's goes.
 
-**Terrain**: click flat ground, hills or too rough to land; a second click clears it.
+**Terrain**: click Flat, Hills or Too rough. A second click on any pressed button clears it, on the beam too.
 
-**Without leaving the game:** **Ctrl+Alt+X** opens the same fields over Elite. Enter saves, Esc closes.
+**Without leaving the game:** **Ctrl+Alt+X** opens the same fields over Elite. The keys 1 to 6 set the rigs, Enter saves, Esc closes.
 
 <p align="center">
   <img src="docs/bookmark-window.png?v=8.2.3" alt="The Bookmark window over the game, Terrain set to too rough to land">
@@ -92,8 +92,8 @@ With a team server: where a team bookmark and your own are the same deposit, onl
 - **Terrain and note icons** at the end of each bookmark row: click the terrain icon to switch
   not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters).
   A set terrain is blue, too rough to land red, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries flat ground and hills, not too rough to land and not the note.
-- **Right:** the map around the bookmark and its buttons:
-  **Guide me there**, **Share bookmark**, **Mark depleted**, **Copy coords**, **Delete**.
+- **Right:** how far away the bookmark is, the tons left and its rigs, then **Guide me there**, **Edit**, **Mark depleted**,
+  **Delete**, **Share bookmark**, **Copy coords**, and the map around it.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
   Shown on the body, on the location line and in the Rigs column. Depleted spots get none.
 - In the SRV, the bookmark you are standing at (within 175 m) is already picked: Mark depleted is one click.

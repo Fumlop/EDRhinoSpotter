@@ -28,10 +28,10 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
-from tkinter import messagebox
+from tkinter import font as tkfont, messagebox
 
 from rs_core import (arrow, cards, coverage, coverstore, database, grounds, guide, migrate,
-                     palette, rigplan, spansh, spotmark, store)
+                     palette, rigplan, shade, spansh, spotmark, store)
 from rs_core.logging import logger
 from rs_ui import framed, hotkey, overlay, rigradar, uiscale
 
@@ -269,18 +269,13 @@ def save_materials(picked):
 
 
 def select_materials(parent, worth, on_ok=None):
-    """Checkbox per material. OK: on_ok(ticked names), or without one the ticks
-    go to _picked for prefs_changed."""
-    global _picked
+    """Checkbox per material with its price, and a box that finds one by name. OK: on_ok(ticked
+    names), or without one the ticks go to _picked for prefs_changed."""
     shown = set(_picked if _picked is not None and on_ok is None else materials_shown(worth))
     box = tk.Toplevel(parent)
     box.title("RhinoSpotter materials")
     box.transient(parent)
     ticks = {name: tk.BooleanVar(value=name in shown) for name in spotmark.MATERIALS}
-    rows = (len(spotmark.MATERIALS) + 2) // 3
-    for i, name in enumerate(spotmark.MATERIALS):
-        tk.Checkbutton(box, text=name, variable=ticks[name], anchor="w").grid(
-            row=i % rows, column=i // rows, sticky="w", padx=8)
 
     def set_all(names):
         for name, var in ticks.items():
@@ -295,15 +290,49 @@ def select_materials(parent, worth, on_ok=None):
         else:
             _picked = picked
 
-    buttons = tk.Frame(box)
-    buttons.grid(row=rows, column=0, columnspan=3, sticky="w", padx=8, pady=8)
-    tk.Button(buttons, text="All", command=lambda: set_all(spotmark.MATERIALS)).pack(side="left")
-    tk.Button(buttons, text=f"Over {grounds.HIGH_VALUE_MIN:,} Cr/t",
-              command=lambda: set_all(set(worth))).pack(side="left", padx=4)
-    tk.Button(buttons, text="None", command=lambda: set_all(())).pack(side="left")
-    tk.Button(buttons, text="OK", width=8, command=ok).pack(side="left", padx=(16, 0))
+    find = tk.StringVar()
+    top = tk.Frame(box)
+    top.grid(row=0, column=0, sticky="we", padx=8, pady=8)
+    tk.Label(top, text="Find a material").pack(side="left")
+    entry = tk.Entry(top, textvariable=find, width=18)
+    entry.pack(side="left", padx=(6, 16))
+    for text, names in (("All", spotmark.MATERIALS),
+                        (f"Over {grounds.HIGH_VALUE_MIN:,} Cr/t", set(worth)), ("None", ())):
+        tk.Button(top, text=text, padx=8,
+                  command=lambda names=names: set_all(names)).pack(side="left", padx=(0, 8))
+    _material_table(box, ticks, find)
+    done = tk.Button(box, text="OK", width=12, command=ok)
+    done.grid(row=2, column=0, sticky="e", padx=8, pady=8)
+    entry.focus_set()
+    box.bind("<Escape>", lambda _: box.destroy())
     box.grab_set()
+
     return box
+
+
+def _material_table(box, ticks, find):
+    """Three columns of checkbox and Cr/t; those without `find` in their name are greyed. The
+    rows stay where they are while typing, and the window its size."""
+    table = tk.Frame(box)
+    table.grid(row=1, column=0, sticky="w")
+    rows = (len(ticks) + 2) // 3
+    lines = {}
+    for at, (name, var) in enumerate(ticks.items()):
+        tick = tk.Checkbutton(table, text=name, variable=var, anchor="w")
+        tick.grid(row=at % rows, column=at // rows * 2, sticky="w", padx=(8, 0))
+        price = tk.Label(table, text=f"{_value(name):,}" if _value(name) else "-", anchor="e")
+        price.grid(row=at % rows, column=at // rows * 2 + 1, sticky="e", padx=(4, 16))
+        lines[name] = (tick, price)
+    ink = next(iter(lines.values()))[0].cget("fg")
+    faint = next(iter(lines.values()))[0].cget("disabledforeground")
+
+    def mark(*_):
+        wanted = find.get().strip().lower()
+        for name, parts in lines.items():
+            for part in parts:
+                part.config(fg=ink if wanted in name.lower() else faint)
+
+    find.trace_add("write", mark)
 
 
 def golden():
@@ -942,9 +971,13 @@ def prefs(parent, worth=(), panel=True):
             place_at(row, right(frame), column=1, pady=pady)
         return row
 
+    def heading(words):
+        line(lambda f: nb.Label(f, text=words, font=("Segoe UI", 10, "bold")), pady=(10, 2))
+
+    heading("Minimap")
     line(lambda f: nb.Checkbutton(
         f, text="Minimap in the Rhino - off: not shown, nothing recorded",
-        variable=_enabled), pady=(10, 2))
+        variable=_enabled))
     line(lambda f: nb.Checkbutton(
         f, text="Keep it up when you alt-tab out of the game", variable=_keep))
     line(lambda f: nb.Checkbutton(
@@ -958,19 +991,11 @@ def prefs(parent, worth=(), panel=True):
     line(lambda f: nb.Button(f, text="Place the map",
                              command=lambda: place(frame.nametowidget("."))),
          lambda f: nb.Label(f, text="Drag it, any monitor, then double-click or Esc."))
-    line(lambda f: nb.Checkbutton(
-        f, text="Map, guide arrow and rig radar as normal windows, for VR (Desktop+) - move them by the title bar",
-        variable=_windowed))
     line(lambda f: nb.Label(f, text="Painted means driven within "
                                     f"{coverage.SCAN_RADIUS_M / 1000:.0f} km, not scanned."))
     line(lambda f: nb.Checkbutton(
         f, text=f"Scanner range ring, {coverage.SCAN_RADIUS_M / 1000:.0f} km, round the Rhino",
         variable=_scan_ring))
-    line(lambda f: nb.Checkbutton(
-        f, text=f"Rig radar - rig button held {press.RIG_PRESS_S:g} s or longer in the Rhino "
-                f"places a rig, {rigplan.SPACING_M:.0f} m ring, double click closes", variable=_rig_radar))
-    line(lambda f: nb.Label(f, text="Rig button"),
-         lambda f: nb.OptionMenu(f, _rig_choice, _rig_choice.get(), *RIG_BUTTONS))
     def steps(f):
         # Readonly: the arrows step through GOLDEN_STEPS, nothing typed in. Tk sets
         # the variable to the first value on creation, so it is set again after.
@@ -991,6 +1016,19 @@ def prefs(parent, worth=(), panel=True):
                              command=lambda: _delete_migrated(frame, result)),
          lambda f: result, pady=(2, 10))
 
+    heading("VR")
+    line(lambda f: nb.Checkbutton(
+        f, text="Map, guide arrow and rig radar as normal windows, for VR (Desktop+)"
+                " - move them by the title bar",
+        variable=_windowed))
+    heading("Rig radar")
+    line(lambda f: nb.Checkbutton(
+        f, text=f"Rig radar - rig button held {press.RIG_PRESS_S:g} s or longer in the Rhino "
+                f"places a rig, {rigplan.SPACING_M:.0f} m ring, double click closes",
+        variable=_rig_radar))
+    line(lambda f: nb.Label(f, text="Rig button"),
+         lambda f: nb.OptionMenu(f, _rig_choice, _rig_choice.get(), *RIG_BUTTONS))
+    heading("RhinoData")
     if _in_scan is not None:
         line(lambda f: nb.Checkbutton(
             f, text="Show this panel above the RhinoData bookmark list", variable=_in_scan))
@@ -1014,7 +1052,7 @@ def prefs(parent, worth=(), panel=True):
             line(lambda f, name=name: nb.Label(f, text=name),
                  lambda f, key_id=key_id: nb.Label(f, text=hotkey.chat_command(key_id)))
     else:
-        line(lambda f: nb.Label(f, text="Hotkeys"), pady=(6, 2))
+        heading("Hotkeys")
     for key_id, name, _, _ in (hotkey.ACTIONS if hotkey.available() else ()):
         mods, key = hotkey.label(key_id).rsplit("+", 1)
         mod_var, key_var = tk.StringVar(value=mods), tk.StringVar(value=key)
@@ -1288,6 +1326,7 @@ def _build(root):
                 _window.attributes("-alpha", MAP_ALPHA)
             except tk.TclError:
                 pass
+        _caps.clear()            # drawn for a canvas that is gone
         _canvas = tk.Canvas(_window, bg=palette.PANEL, highlightthickness=0, borderwidth=0)
         _canvas.pack()
         _window.update_idletasks()
@@ -1307,6 +1346,11 @@ def _build(root):
     return True
 
 
+def ground_of(body):
+    """The ground key of `body` while the map is on it, else None: the rig radar's picture."""
+    return _coverage.ground if _coverage is not None and _coverage.body == body else None
+
+
 def _hint():
     """The refusal to show on the hint line, while it lasts, else None."""
     if _notice and time.monotonic() < _notice[1]:
@@ -1314,10 +1358,86 @@ def _hint():
     return None
 
 
+# The shortcuts under the map: two a row, each with its word. px at a 240 px map.
+KEY_ROWS = (((hotkey.MARK, "Bookmark"), (hotkey.SCAN, "RhinoData")),
+            ((hotkey.CENTER, "Set center"), (hotkey.BORDER, "Set border")),
+            ((hotkey.SIZE, "Zoom"), (hotkey.TRACE, "Plan rigs")))
+KEY_HEAD, KEY_ROW, KEY_CAP = 21, 24, 20
+# Points, 150 % of the old rows.
+KEY_FONT, KEY_HEAD_FONT = ("Segoe UI Semibold", 12), ("Segoe UI", 11)
+_caps = {}               # (width, height, border) -> PhotoImage of a key
+
+
+def _cap(width, height, border):
+    """A shaded key as a PhotoImage, built once: Tk drops an unreferenced image."""
+    key = (width, height, border)
+    if key not in _caps:
+        data = io.BytesIO()
+        shade.face(width, height, border).save(data, "PNG")
+        _caps[key] = tk.PhotoImage(master=_canvas, data=base64.b64encode(data.getvalue()))
+    return _caps[key]
+
+
+def _shortcuts(top, width, pad, unit, notice, following):
+    """KEY_ROWS from `top` down. The modifiers once, on the line above, when all keys share them;
+    `notice` takes that line while there is one. `following`: the key to press next, in GOLD.
+
+    Longer combos (Settings) make the type smaller until each fits its half.
+    """
+    labels = {key_id: hotkey.label(key_id) for row in KEY_ROWS for key_id, _word in row}
+    shared = {label.rpartition("+")[0] for label in labels.values()}
+    if shared == {""}:              # no key grab here: hotkey.label() gives the chat commands
+        head = "Type in chat"
+    elif len(shared) == 1:
+        labels = {key_id: label.rpartition("+")[2] for key_id, label in labels.items()}
+        head = f"Hold {shared.pop().replace('+', ' + ')}, then press"
+    else:
+        head = "Shortcuts"
+    _canvas.create_line(pad, top, width - pad, top, fill=palette.RULE)
+    _canvas.create_text(pad, top + KEY_HEAD * unit / 2 + 1, text=notice or head, anchor="w",
+                        tags="keys_head", fill=palette.WARN if notice else palette.MUTED,
+                        font=_fitting(notice or head, KEY_HEAD_FONT, unit, width - 2 * pad))
+
+    half, cap_h = (width - 2 * pad) / 2, round(KEY_CAP * unit)
+    share = 1.0
+    while True:
+        family, points = KEY_FONT
+        font = uiscale.fixed((family, points * unit * share), _canvas)
+        face = tkfont.Font(root=_canvas, font=font)
+        caps = {key_id: max(cap_h, face.measure(label) + round(6 * unit))
+                for key_id, label in labels.items()}
+        widest = max(caps[key_id] + 5 * unit + face.measure(word)
+                     for row in KEY_ROWS for key_id, word in row)
+        if widest <= half or share <= 0.5:
+            break
+        share -= 0.05
+
+    for line, row in enumerate(KEY_ROWS):
+        for column, (key_id, word) in enumerate(row):
+            x, y = pad + column * half, top + (KEY_HEAD + (line + 0.5) * KEY_ROW) * unit
+            colour = palette.GOLD if key_id == following else palette.FG
+            border = palette.GOLD if key_id == following else palette.EDGE
+            _canvas.create_image(x, y, image=_cap(caps[key_id], cap_h, border), anchor="w")
+            _canvas.create_text(x + caps[key_id] / 2, y, text=labels[key_id], fill=colour,
+                                font=font, tags="key")
+            _canvas.create_text(x + caps[key_id] + 5 * unit, y, text=word, fill=colour,
+                                font=font, anchor="w", tags="word")
+
+
+def _fitting(text, font, unit, room):
+    """`font` (points at a 240 px map) times `unit`, smaller where `text` is wider than `room`."""
+    family, points = font
+    made = uiscale.fixed((family, points * unit), _canvas)
+    wide = tkfont.Font(root=_canvas, font=made).measure(text)
+    if wide <= room:
+        return made
+    return (family, -max(7, int(-made[1] * room / wide)))
+
+
 def _layout(side, base=None):
     """(unit, padding, text band, window width, window height) for a map this
-    wide. Five bands: the header over the map, and three hotkey rows plus the
-    distance row under it.
+    wide. The header over the map, the distance row under it, then the shortcuts: KEY_HEAD
+    and len(KEY_ROWS) rows of KEY_ROW, px at a 240 px map.
 
     `base` is the side the map would have at 1x. Everything round the map - the
     padding, the text bands and the type in them - is measured from that, so
@@ -1327,7 +1447,8 @@ def _layout(side, base=None):
     unit = (base or side) / 240.0
     pad = max(6, round(8 * unit))
     band = max(18, round(22 * unit))
-    return unit, pad, band, side + 2 * pad, side + 5 * band + 2 * pad
+    keys = round((KEY_HEAD + len(KEY_ROWS) * KEY_ROW) * unit)
+    return unit, pad, band, side + 2 * pad, side + 2 * band + keys + 2 * pad
 
 
 def _place(side, where, rect, base=None):
@@ -1404,7 +1525,6 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
     # Pixel fonts: the bands are px from _layout, EDMC's UI scale must not grow the type (#41).
     small = uiscale.fixed(("Consolas", max(8, round(9 * unit))), _canvas)
     bold = uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold"), _canvas)
-    keys = uiscale.fixed(("Consolas", max(7, round(8 * unit))), _canvas)     # hotkey rows, a step under the rest
     top = pad + band
 
     _canvas.delete("all")
@@ -1435,29 +1555,9 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
                         text=f"{label}  {guide.metres(distance)} "
                              f"{guide.compass(coverage.bearing(x, y, to_x, to_y))}",
                         fill=palette.GOOD, font=small, anchor="w")
-    # Hotkeys in pairs, one space between key and word: on a 180 px map (Consolas 7)
-    # the default pairs leave 8 px between them; with two spaces they ran 4 px over.
-    def keys_row(row, left, right, tags=()):
-        left_item = _canvas.create_text(pad, foot + row * band, text=f"{hotkey.label(left[0])} {left[1]}",
-                                        fill=palette.MUTED, font=keys, anchor="w", tags=tags)
-        if right:
-            item = _canvas.create_text(width - pad, foot + row * band,
-                                       text=f"{hotkey.label(right[0])} {right[1]}",
-                                       fill=palette.MUTED, font=keys, anchor="e", tags=tags)
-            # A remapped longer combo: the right one dropped, not drawn over the left.
-            if _canvas.bbox(left_item)[2] + 4 > _canvas.bbox(item)[0]:
-                _canvas.delete(item)
-
-    notice = _hint()
-    if notice:
-        _canvas.create_text(pad, foot + band, text=notice, fill=palette.WARN, font=small, anchor="w")
-    elif _is_unmapped():
-        _canvas.create_text(pad, foot + band, text="No map yet: drive the Rhino", fill=palette.WARN,
-                            font=small, anchor="w")
-    else:
-        keys_row(1, (hotkey.CENTER, "center"), (hotkey.BORDER, "border"))
-    keys_row(2, (hotkey.SIZE, "zoom"), (hotkey.MARK, "bookmark"))
-    keys_row(3, (hotkey.TRACE, "plan rigs"), None, tags="plan_rigs")
+    notice = _hint() or ("No map yet: drive the Rhino" if _is_unmapped() else "")
+    following = hotkey.CENTER if not (_coverage.centered or ship or _is_unmapped()) else hotkey.MARK
+    _shortcuts(foot + band / 2, width, pad, unit, notice, following)
     if _is_unmapped():
         pass                     # 0 km² painted: the line above says so
     elif in_reach:

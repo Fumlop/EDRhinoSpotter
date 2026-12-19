@@ -205,7 +205,7 @@ def main():
             check(f"{name}: box dark (bg luminance < 0.3)", luminance(bg) < 0.3, f"bg {bg}")
         else:
             check(f"{name}: box Tk default (bg luminance > 0.7)", luminance(bg) > 0.7, f"bg {bg}")
-        check(f"{name}: two Spinboxes in the panel", result["fields"] == 2, str(result["fields"]))
+        check(f"{name}: one Spinbox in the panel", result["fields"] == 1, str(result["fields"]))
 
     lines.append(f"{sum(l.startswith('PASS') for l in lines)}/{len(lines)} passed  ->  {out}")
     print(lines[-1])

@@ -9,14 +9,13 @@ come back through _on_ui. Tk is not thread-safe, and a widget written from a
 worker fails minutes later somewhere unrelated.
 """
 
-import io
 import threading
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
 from datetime import datetime, timezone
 
-from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons, instance, migrate,
+from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons, instance, medal, migrate,
                      palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
@@ -117,18 +116,19 @@ _filter = None           # tk.StringVar - the material RhinoData filters to
 _density = None          # tk.StringVar - the deposit's HUD Density, or NOT_READ
 _amount = None           # tk.StringVar - the deposit's HUD Amount (starts High), or NOT_READ
 _terrain = None          # tk.StringVar - a cards.TERRAINS name, "" = not set; cleared by each save
-_terrain_text = None     # tk.StringVar - _terrain in words, beside the Terrain buttons
+_terrain_icons = {}      # cards.TERRAINS name -> RGBA picture, or None when it did not load
 _search = None           # tk.StringVar - bookmark search text, not used yet
 _menu = None             # the Material OptionMenu, refilled when the settings change
 _docked = {}             # the panel copy in RhinoData (_panel's dict) while that window has one
-_fields = {}             # Location and Rigs Spinbox -> their Tk colours before _theme_fields
+_fields = {}             # Location Spinbox -> their Tk colours before _theme_fields
 # EDMC config "theme": 0 default, 1 dark, 2 transparent.
 THEME_DEFAULT = 0
 SEARCH_SHOWN = False     # the Search row under Bookmark, off until search works
 # Density and Amount before anything is picked. Not required: a bookmark without
 # them is still a bookmark, it just cannot say how many tons are left.
 NOT_READ = "-"
-TERRAIN_NONE = "not set"
+RHINO_GAP = uiscale.px(10)  # between Bookmark and RhinoData
+HINT_ON_LIGHT = "#44566c"    # the hint line on EDMC's light theme, 6.6:1 on #f0f0f0
 
 
 def start(plugin_dir, owner=OWNER):
@@ -192,7 +192,7 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     then calls this to close the app."""
     global _frame, _status, _upload_bar, _scan_count, _card_button, _landed_after, _hidden, _rhino, _hint_label, _toggle
     global _loc, _rigs, _material, _density, _amount, _search, _menu, _filter, _fields, _exit_for_setup
-    global _terrain, _terrain_text
+    global _terrain
     _exit_for_setup = exit_for_setup
 
     if _refused is not None:
@@ -212,9 +212,6 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     _density = tk.StringVar(value=NOT_READ)
     _amount = tk.StringVar(value="High")         # a deposit is High when first found
     _terrain = tk.StringVar(value="")
-    _terrain_text = tk.StringVar(value=TERRAIN_NONE)
-    _terrain.trace_add("write", lambda *_: _terrain_text.set(
-        scan.TERRAIN_WORDS.get(_terrain.get(), TERRAIN_NONE)))
     _search = tk.StringVar(value="")
 
     widgets = _panel(parent, docked=docked)
@@ -264,12 +261,12 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     return _frame
 
 
-def _panel(parent, docked=False):
+def _panel(parent, docked=False, wide=False):
     """The panel's widgets in a new frame under `parent`, on build()'s variables.
     `docked`: the copy inside RhinoData, without the version, landable count
-    and RhinoData button.
+    and RhinoData button. `wide`: three rows instead of six, the list below keeps the height.
 
-    Returns {"frame", "status", "hint", "upload_bar", "count", "card", "menu", "fields",
+    Returns {"frame", "status", "hint", "upload_bar", "count", "card", "menu", "fields", "rigs",
     "hidden", "rhino", "toggle"} ("count", "rhino" and "toggle" None when docked): the widgets that
     change after the build. Called by build()
     and by _dock_panel().
@@ -285,75 +282,65 @@ def _panel(parent, docked=False):
         # Up here with the system-level things, not down beside the button. How
         # many bodies are in this system is true before anyone presses anything,
         # and it was the only line in the panel that moved on its own.
-        count = tk.Label(frame, text="", anchor="e", fg=palette.MUTED)
-        count.grid(row=0, column=2, columnspan=2, sticky="e", padx=2, pady=(4, 2))
+        count = tk.Label(frame, text="", anchor="w", fg=palette.MUTED)
+        count.grid(row=0, column=1, columnspan=2, sticky="w", padx=(8, 2), pady=(4, 2))
         # Text set by _show_fields: "Hide" while the fields show, "Show" while hidden.
-        toggle = tk.Button(frame, text="Hide", padx=4, pady=0, command=_toggle_fields)
-        toggle.grid(row=0, column=1, sticky="w", padx=2, pady=(4, 2))
+        toggle = widgets.button(frame, "Hide", _toggle_fields)
+        toggle.config(pady=uiscale.px(2))
+        toggle.grid(row=0, column=3, sticky="e", padx=2, pady=(4, 4))
 
-    # Location and Rigs are both four characters wide, so they share a row and
-    # set how far the panel runs. Material goes underneath and stretches to the
-    # same right edge - the names are long enough that a narrow dropdown cut
-    # "Low Temp Diamonds" in half.
+    # Location, Material, then what the HUD says about the deposit, top to bottom; the same order in
+    # the Bookmark and the Edit window. Neither Amount nor Density is in the journal: with the rigs
+    # they give the bookmark a range of tons left, see rs_core/deposit.py.
     loc_label = tk.Label(frame, text="Location", anchor="w")
-    loc_label.grid(row=1, column=0, sticky="w", padx=2)
     # tk.Spinbox writes from_ into an empty variable; empty = not typed, so put it back.
     typed = _loc.get()
-    loc_box = widgets.whole_number(tk.Spinbox(frame, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION,
-                                              textvariable=_loc, width=4), spotmark.MAX_LOCATION)
-    loc_box.grid(row=1, column=1, sticky="w", padx=2)
+    spin = tk.Spinbox(frame, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION,
+                      textvariable=_loc, width=4)
+    loc_box = widgets.whole_number(spin, spotmark.MAX_LOCATION)
     _loc.set(typed)
-    rigs_label = tk.Label(frame, text="Rigs", anchor="w")
-    rigs_label.grid(row=1, column=2, sticky="e", padx=2)
-    # deposit.MAX_RIGS is what a deposit can hold; the box used to go to twelve, which was
-    # a number nobody can enter in the game.
-    rigs_box = widgets.whole_number(tk.Spinbox(frame, from_=0, to=deposit.MAX_RIGS, textvariable=_rigs,
-                                               width=4), deposit.MAX_RIGS)
-    rigs_box.grid(row=1, column=3, sticky="w", padx=2)
-
     material_label = tk.Label(frame, text="Material", anchor="w")
-    material_label.grid(row=2, column=0, sticky="w", padx=2)
     menu = tk.OptionMenu(frame, _material, NO_MATERIAL, *_materials())
     _style_menu(menu)
     widgets.letter_jump(menu, skip=(NO_MATERIAL,))
     if not _materials():
         widgets.no_materials_hint(menu)
-    menu.grid(row=2, column=1, columnspan=3, sticky="we", padx=2)
-
-    # What the HUD says about the targeted deposit. Neither is in the journal.
-    # Rigs, Amount and Density give the bookmark a range of tons left: Density
-    # sets how much a rig holds, Amount how much of it is still there - see
-    # rs_core/deposit.py.
-    # A row each, Amount over Density: the order the HUD lists them, top to
-    # bottom. Side by side they were picked into each other's box, and each
-    # label then sat against the far edge of the panel from its own menu.
+    rigs_label = tk.Label(frame, text="Rigs", anchor="w")
+    rigs_box = rig_beam(frame, _rigs, word=not wide)
     amount_label = tk.Label(frame, text="Amount", anchor="w")
-    amount_label.grid(row=3, column=0, sticky="w", padx=2)
-    amount_menu = tk.OptionMenu(frame, _amount, NOT_READ, *deposit.AMOUNTS)
-    _style_menu(amount_menu)
-    amount_menu.grid(row=3, column=1, sticky="we", padx=2)
+    amount_row = amount_chips(frame, _amount)
     density_label = tk.Label(frame, text="Density", anchor="w")
-    density_label.grid(row=4, column=0, sticky="w", padx=2)
-    density_menu = tk.OptionMenu(frame, _density, NOT_READ, *deposit.DENSITIES)
-    _style_menu(density_menu)
-    density_menu.grid(row=4, column=1, sticky="we", padx=2)
+    density_row = density_chips(frame, _density)
     terrain_label = tk.Label(frame, text="Terrain", anchor="w")
-    terrain_label.grid(row=5, column=0, sticky="w", padx=2)
-    terrain_row = _terrain_row(frame)
-    terrain_row.grid(row=5, column=1, columnspan=3, sticky="w", padx=2, pady=(2, 0))
+    terrain_row = terrain_chips(frame, _terrain)
 
     # Own frame: column 1 stretches, and the buttons have to sit against each
     # other rather than spread to the far edge of the panel. Both are one
     # press with no confirmation, so they get a gap between them.
     row = tk.Frame(frame)
-    row.grid(row=6, column=0, columnspan=4, sticky="w", padx=2, pady=(4, 2))
+    rows = ((loc_label, loc_box), (material_label, menu), (rigs_label, rigs_box),
+            (amount_label, amount_row), (density_label, density_row), (terrain_label, terrain_row))
+    if wide:
+        menu.config(width=12)       # "Quartz Pyroxenite" is cut, the chips are not
+        _place_wide(frame, rows, row)
+    else:
+        for line, (label, field) in enumerate(rows, 1):
+            label.grid(row=line, column=0, sticky="w", padx=2)
+            field.grid(row=line, column=1, columnspan=3, sticky="we" if field is menu else "w",
+                       padx=2, pady=uiscale.px(4))
+        row.grid(row=7, column=0, columnspan=4, sticky="we", padx=2,
+                 pady=(uiscale.px(8), uiscale.px(4)))
+        row.columnconfigure(0, weight=1)
     # grid, not pack: _show_fields takes Bookmark out and puts it back left of RhinoData.
-    card = tk.Button(row, text=CARD_TEXT, width=13, command=make_card)
-    card.grid(row=0, column=0)
+    card = widgets.button(row, CARD_TEXT, make_card)
+    card.config(look="main", rim=palette.ACCENT, font=("Segoe UI", 9, "bold"), fg="#ffffff",
+                pady=uiscale.px(3 if wide else 6), least=uiscale.px(84 if wide else 110))
+    card.grid(row=0, column=0, sticky="we")
     rhino = None
     if not docked:
-        rhino = tk.Button(row, text="RhinoData", width=13, command=open_scan)
-        rhino.grid(row=0, column=1, padx=(8, 0))
+        rhino = widgets.button(row, "RhinoData", open_scan)
+        rhino.config(pady=uiscale.px(6))
+        rhino.grid(row=0, column=1, padx=(RHINO_GAP, 0))
 
     # The place the bookmark search goes. Hidden until it does something.
     if SEARCH_SHOWN:
@@ -364,67 +351,99 @@ def _panel(parent, docked=False):
     # One line under the buttons (_show_line): status or upload in `status`, else
     # the honk/FSS hint in `hint`, MUTED. Same cell; both off the grid while empty.
     status = tk.Label(frame, text="", anchor="w", wraplength=320, justify="left")
-    status.grid(row=8, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
+    status.grid(row=8, column=0, columnspan=6, sticky="w", padx=2, pady=(0, 2))
     status.grid_remove()
     hint = tk.Label(frame, text="", anchor="w", fg=palette.MUTED)
-    hint.grid(row=8, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
+    hint.grid(row=8, column=0, columnspan=6, sticky="w", padx=2, pady=(0, 2))
     hint.grid_remove()
     upload_bar = ttk.Progressbar(frame, mode="determinate", length=200)
     upload_bar.grid(row=9, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
     upload_bar.grid_remove()
 
     hidden = (loc_label, loc_box, rigs_label, rigs_box, material_label, menu,
-              amount_label, amount_menu, density_label, density_menu,
+              amount_label, amount_row, density_label, density_row,
               terrain_label, terrain_row, card)
     return {"frame": frame, "status": status, "hint": hint, "upload_bar": upload_bar,
-            "count": count, "card": card, "menu": menu, "fields": (loc_box, rigs_box),
+            "count": count, "card": card, "menu": menu, "fields": (loc_box,), "rigs": rigs_box,
             "hidden": hidden, "rhino": rhino, "toggle": toggle}
 
 
-def _terrain_row(parent):
-    """The Terrain buttons, one per cards.TERRAINS name, and the picked one in words.
-
-    Checkbuttons on _terrain: a click picks, a click on the picked one clears it.
-    """
-    row = tk.Frame(parent)
-    for name in cards.TERRAINS[1:]:
-        button = tk.Checkbutton(row, variable=_terrain, onvalue=name, offvalue="",
-                                indicatoron=False, relief="flat", offrelief="flat",
-                                borderwidth=0, highlightthickness=0, padx=0, pady=0,
-                                cursor="hand2")
-        off, on = _terrain_chip(button, name, False), _terrain_chip(button, name, True)
-
-        if off and on:
-            # Tk shifts the image of a selected button 2 px: selectcolor shows at its edge.
-            button.config(image=off, selectimage=on, selectcolor=palette.BG)
-            button.images = (off, on)       # Tk keeps no reference to a PhotoImage
-        else:
-            button.config(text=name, relief="raised", offrelief="raised", borderwidth=1)
-
-        button.pack(side="left", padx=(0, 4))
-        widgets.tooltip(button, scan.TERRAIN_WORDS[name].capitalize())
-
-    # Fixed width: the Bookmark window keeps its size when the words change.
-    tk.Label(row, textvariable=_terrain_text, anchor="w", width=18).pack(
-        side="left", padx=(2, 0))
-
-    return row
+# (row, label column, columns of the field) of Location, Material, Rigs, Amount, Density, Terrain in
+# the panel above the bookmark list, then (row, column) of Bookmark: side by side, and in a window
+# too narrow for that.
+WIDE = (((1, 0, 1), (2, 0, 1), (3, 0, 1), (1, 2, 2), (3, 2, 1), (2, 2, 2)), (3, 4))
+NARROW = (((1, 0, 1), (2, 0, 4), (1, 2, 2), (3, 0, 4), (4, 0, 3), (5, 0, 4)), (4, 4))
+WIDE_PX = uiscale.px(512)
 
 
-def _terrain_chip(parent, name, on):
-    """icons.chip() as a PhotoImage, lit when `on`; None, logged, when the icon does not load."""
-    colour = scan.terrain_colour(name) if on else palette.MUTED
-    background = palette.PANEL if on else palette.BG
-    edge = colour if on else palette.RULE
+def _place_wide(frame, rows, buttons):
+    """The fields of `rows` by WIDE or NARROW, as the width of `frame` allows."""
+    def place(cells):
+        fields, (line, column) = cells
+        for (label, field), (at, left, span) in zip(rows, fields):
+            label.grid(row=at, column=left, sticky="w", padx=(uiscale.px(14) if left else 2, 2))
+            field.grid(row=at, column=left + 1, columnspan=span, sticky="w", padx=2,
+                       pady=uiscale.px(2))
+        buttons.grid(row=line, column=column, sticky="e", padx=2)
+        frame.cells = cells
 
-    try:
-        chip = icons.chip(f"terrain-{name}", colour, uiscale.px(scan.ICON_PX), background, edge)
-        out = io.BytesIO()
-        chip.save(out, format="PNG")
-        return tk.PhotoImage(master=parent, data=out.getvalue())
-    except Exception:           # PIL / file: any raise must not cost the panel
-        logger.exception(f"could not load the terrain icon {name}")
-        return None
+    def fit(event):
+        cells = WIDE if event.width >= WIDE_PX else NARROW
+        if cells is not frame.cells:
+            place(cells)
+
+    frame.columnconfigure(1, weight=0)
+    frame.columnconfigure(9, weight=1)          # takes what the fields leave
+    place(WIDE)
+    frame.bind("<Configure>", fit, add="+")
+
+
+def rig_beam(parent, variable, word=True):
+    """1 to deposit.MAX_RIGS on `variable` as widgets.beam, in the colour of their medal."""
+    names = {palette.BRONZE: ", bronze", palette.SILVER: ", silver", palette.GOLD: ", gold"}
+
+    def say(rigs):
+        if not rigs:
+            return "not set"
+        return f"{rigs} rig{'s' if rigs > 1 else ''}{names.get(medal.colour(rigs), '')}"
+
+    return widgets.beam(parent, variable, deposit.MAX_RIGS,
+                        lambda rigs: medal.colour(rigs) or palette.ACCENT, say if word else None)
+
+
+def amount_chips(parent, variable):
+    """Low to High, then Depleted, on `variable`; none picked reads ""."""
+    return widgets.chips(parent, variable, [
+        (name, text, palette.ALERT if name == "Depleted" else palette.ACCENT, f"Amount {name}")
+        for name, text in (("Low", "Low"), ("Medium", "Med"), ("High", "High"),
+                           ("Depleted", "Depleted"))])
+
+
+def density_chips(parent, variable):
+    """Low to High on `variable`; none picked reads ""."""
+    return widgets.chips(parent, variable, [
+        (name, text, palette.ACCENT, f"Density {name}")
+        for name, text in (("Low", "Low"), ("Medium", "Med"), ("High", "High"))])
+
+
+def terrain_chips(parent, variable):
+    """The Terrain chips, one per cards.TERRAINS name, with its icon and word."""
+    return widgets.chips(parent, variable, [
+        (name, word, scan.terrain_colour(name), scan.TERRAIN_WORDS[name].capitalize(),
+         _terrain_icon(name))
+        for name, word in zip(cards.TERRAINS[1:], ("Flat", "Hills", "Too rough"))])
+
+
+def _terrain_icon(name):
+    """icons.clear() in its colour; None, logged, when it does not load: the chip has its word."""
+    if name not in _terrain_icons:
+        try:
+            _terrain_icons[name] = icons.clear(f"terrain-{name}", scan.terrain_colour(name),
+                                               uiscale.px(scan.ICON_PX))
+        except Exception:           # PIL / file: any raise must not cost the panel
+            logger.exception(f"could not load the terrain icon {name}")
+            _terrain_icons[name] = None
+    return _terrain_icons[name]
 
 
 def _show_fields():
@@ -438,7 +457,7 @@ def _show_fields():
             on = card if widget is _card_button else shown
             widget.grid() if on else widget.grid_remove()
     if _rhino is not None and _rhino.winfo_exists():
-        _rhino.grid_configure(padx=(8, 0) if card else 0)
+        _rhino.grid_configure(padx=(RHINO_GAP, 0) if card else 0)
     # No button while the RhinoData copy is off: panel_fields() is then always on.
     if _toggle is not None and _toggle.winfo_exists():
         _toggle.config(text="Hide" if shown else "Show")
@@ -454,7 +473,7 @@ def _toggle_fields():
 # The options widgets.style_field sets on a Spinbox.
 FIELD_KEYS = ("bg", "fg", "relief", "borderwidth", "highlightthickness", "font", "insertbackground",
               "disabledbackground", "readonlybackground", "selectbackground", "selectforeground",
-              "buttonbackground")
+              "buttonbackground", "highlightbackground", "highlightcolor")
 
 
 def _theme_fields():
@@ -470,6 +489,9 @@ def _theme_fields():
             widgets.style_field(spin)
         else:
             spin.config(**original)
+    # MUTED is 2.7:1 on the light theme's grey.
+    if _hint_label is not None and _hint_label.winfo_exists():
+        _hint_label.config(fg=palette.MUTED if dark else HINT_ON_LIGHT)
 
 
 def _dock_panel(window):
@@ -490,13 +512,19 @@ def _dock_panel(window):
         return None
     if alive:
         return frame
-    _docked = _panel(window, docked=True)
+    _docked = _panel(window, docked=True, wide=True)
     _show_line()
     text = str(_card_button.cget("text"))
     options = ("text", "state", "command") + (() if text in (CARD_TEXT, DONE_TEXT) else ("fg",))
     _docked["card"].config(**{option: _card_button.cget(option) for option in options})
     widgets.restyle(_docked["frame"])
     return _docked["frame"]
+
+
+def _main_button(button):
+    """The one button of a form that saves: the bright face."""
+    button.config(look="main", rim=palette.ACCENT, fg="#ffffff", font=("Segoe UI", 9, "bold"),
+                  pady=uiscale.px(6))
 
 
 def _mirror(name, primary, **options):
@@ -566,7 +594,7 @@ def open_scan():
                   on_select=_pick_materials if minimap.config is not None else None)
     except Exception as err:                       # a broken window must not
         logger.exception("RhinoData failed")       # take the card flow with it
-        _set_status(f"no scan window: {err}")
+        _set_status(f"no scan window: {err}", "bad")
 
 
 def _on_filter_changed(*_):
@@ -956,7 +984,7 @@ def mark_key():
     box.title("Bookmark")
     box.resizable(False, False)
     fields = _panel(box, docked=True)
-    fields["frame"].pack(padx=8, pady=8)
+    fields["frame"].pack(padx=uiscale.px(14), pady=uiscale.px(12))
 
     def save(*_):
         token = _card_token
@@ -974,9 +1002,25 @@ def mark_key():
         _focus_game()
 
     fields["card"].config(command=save)
-    tk.Button(fields["card"].master, text="Cancel", width=13, command=close).grid(
-        row=0, column=1, padx=(8, 0))
-    widgets.restyle(fields["frame"])     # after Cancel: it is restyled too
+    cancel = widgets.button(fields["card"].master, "Cancel", close)
+    cancel.config(pady=uiscale.px(6))
+    cancel.grid(row=0, column=1, padx=(RHINO_GAP, 0))
+    fields["hint"].config(text="Enter saves, Esc closes, 1 to 6 rigs")
+    fields["hint"].grid()
+    widgets.restyle(fields["frame"])
+    fields["hint"].config(fg=palette.MUTED)
+    located = bool(_loc.get())
+    rays = fields["rigs"].rays
+    first = rays if located else fields["fields"][0]
+
+    def digit(event):
+        if isinstance(box.focus_get(), (tk.Entry, tk.Spinbox)) or event.widget is rays:
+            return
+        if event.char in map(str, range(1, deposit.MAX_RIGS + 1)):
+            _rigs.set(event.char)
+            rays.focus_set()
+
+    box.bind("<Key>", digit)
     box.bind("<Return>", save)
     box.bind("<Escape>", close)
     box.protocol("WM_DELETE_WINDOW", close)
@@ -991,8 +1035,8 @@ def mark_key():
                      f"+{top + (bottom - top - box.winfo_reqheight()) // 2}")
     box.lift()
     # Windows activates the window after focus_force and gives Tk focus to the toplevel;
-    # handed on to Location from there, so the first digit typed lands in it.
-    box.bind("<FocusIn>", lambda event: event.widget is box and fields["fields"][0].focus_set())
+    # handed on from there to Location while it is empty, else to Rigs: the first digit lands in it.
+    box.bind("<FocusIn>", lambda event: event.widget is box and first.focus_set())
     box.focus_force()
 
 
@@ -1015,7 +1059,7 @@ def make_card(ask=True):
     global _card_token
 
     def say(text):
-        _set_status(text)
+        _set_status(text, "bad")
         if not ask:
             minimap._notice_now(text)
 
@@ -1054,8 +1098,8 @@ def make_card(ask=True):
     # Tk variables belong to the main thread - read them here, not in the worker.
     spot["commodity"] = _material.get()
     spot["rigs"] = _int(_rigs.get())
-    spot["density"] = None if _density.get() == NOT_READ else _density.get()
-    spot["amount"] = None if _amount.get() == NOT_READ else _amount.get()
+    spot["density"] = _density.get() if _density.get() in deposit.DENSITIES else None
+    spot["amount"] = _amount.get() if _amount.get() in deposit.AMOUNTS else None
     spot["terrain"] = _terrain.get() or None
     _terrain.set("")             # the next spot has its own ground
 
@@ -1192,7 +1236,7 @@ def _show_update(tag, newer):
     _mirror("card", _card_button, text="Update", fg=palette.WARN, command=_install_update,
             state="normal")
     _show_fields()
-    _set_status(f"{tag} is out - press Update")
+    _set_status(f"{tag} is out - press Update", "next")
 
 
 def _install_update():
@@ -1214,7 +1258,7 @@ def _on_update_installed(ok, message):
 
 
 def _report_update(ok, message):
-    _set_status(message)
+    _set_status(message, "good" if ok else "bad")
     if ok and _exit_for_setup:
         _exit_for_setup()       # Setup.exe replaces the running exe's files
         return
@@ -1293,34 +1337,49 @@ def _check_hotkeys():
                                                          parent=_frame.winfo_toplevel()))
 
 
+# What a message is: the sign before its first word, its colour. None: the hint's colour, readable on
+# both themes.
+SIGNS = {"plain": ("", None), "good": ("\u2713 ", None), "bad": ("\u2715 ", palette.ALERT),
+         "next": ("\u203a ", palette.WARN)}
+NEXT = "\u203a "
+_status_kind = _upload_kind = "plain"
+
+
 def _show_line():
     """The line under the buttons, panel and RhinoData copy: _status_text, else
     _upload_text, else _hint, else _hotkey_text; off the grid while all are empty."""
-    said = _status_text or _upload_text
+    kind, text = (_status_kind, _status_text) if _status_text else (_upload_kind, _upload_text)
+    sign, colour = SIGNS[kind]
+    said = sign + text if text else ""
     hinted = _hint or _hotkey_text
+    hinted = NEXT + hinted if hinted else ""
     for status, hint in ((_status, _hint_label), (_docked.get("status"), _docked.get("hint"))):
         if status is None or not status.winfo_exists():
             continue
-        status.config(text=said)
+        status.config(text=said, fg=colour or hint.cget("fg"))
         hint.config(text=hinted)
         status.grid() if said else status.grid_remove()
         hint.grid() if hinted and not said else hint.grid_remove()
 
 
-def _set_status(text):
-    global _status_text
-    _status_text = text
+def _set_status(text, kind="plain"):
+    """`kind`: a key of SIGNS."""
+    global _status_text, _status_kind
+    _status_text, _status_kind = text, kind
     _show_line()
 
 
 def _set_upload_status(text):
     """`text` on the line while uploads are on; the bar while _upload_core.progress."""
-    global _upload_text
+    global _upload_text, _upload_kind
     if not _status:
         return
     _upload_text = text if _upload_core and _upload_core.enabled and text else ""
-    _show_line()
     progress = getattr(_upload_core, "progress", None)
+    # UploadCore's texts: the two ends of a good one, all others say what went wrong.
+    good = _upload_text.endswith(("uploaded", "received"))
+    _upload_kind = "plain" if progress else "good" if good else "bad"
+    _show_line()
     if _upload_bar and progress:
         _upload_bar.config(maximum=progress[1], value=progress[0])
         _upload_bar.grid()
@@ -1336,7 +1395,7 @@ NOTE_MS = 8000
 def _note(text):
     """The status line for NOTE_MS, then empty again - unless something else
     has been written there meanwhile."""
-    _set_status(text)
+    _set_status(text, "good")
     if _frame:
         _frame.after(NOTE_MS, lambda: _status_text == text and _set_status(""))
 

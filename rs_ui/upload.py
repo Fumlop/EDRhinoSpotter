@@ -34,6 +34,9 @@ def prefs(frame: tk.Frame, core=None) -> tk.Frame:
 
     val = config.get_bool(rs_core.upload.UPLOAD_ENABLED_KEY, default=False) if config is not None else False
     _upload_enabled = tk.BooleanVar(value=val)
+    nb.Label(frame, text='Your team', font=('Segoe UI', 10, 'bold')).grid(
+        row=cur_row+1, column=0, sticky='w', padx=10, pady=(6, 2))
+    cur_row += 1
     nb.Checkbutton(frame, text=f'Upload bookmarks to a team server', variable=_upload_enabled, command=lambda: _upload_enabled_changed(frame)).grid(row=cur_row+1, column=0, sticky='w', padx=5, pady=2)
 
     val = config.get_str(rs_core.upload.UPLOAD_URL_KEY, default='') if config is not None else ''

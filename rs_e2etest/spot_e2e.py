@@ -34,7 +34,7 @@ def child():
     logging.getLogger("RhinoSpotter").addHandler(
         logging.FileHandler(os.environ["E2E_LOG"], encoding="utf-8"))
 
-    from rs_core import bodies, coverage, database, palette, paths, spotcard
+    from rs_core import bodies, coverage, database, palette, paths, spotcard, thumb
     assert database.PATH.startswith(os.environ["LOCALAPPDATA"]), database.PATH
     scratch = os.environ["LOCALAPPDATA"]
     paths.journal_dir = lambda: scratch
@@ -93,9 +93,10 @@ def child():
         return next((row for text, row in rows() if text == f"loc {loc}"), None)
 
     def thumb_key(widget):
-        """(colour, down) of the scan._thumbs PhotoImage on `widget`, or None."""
-        photos = {str(photo): key for key, photo in scan._thumbs.items()}
-        return photos.get(str(widget.cget("image")))
+        """(colour, down) of the thumb on `widget`, or None."""
+        icon = widget.cget("icon") if hasattr(widget, "_own") else None
+        return next(((colour, down) for colour in (palette.FG, palette.GOLD, palette.ALERT)
+                     for down in (False, True) if icon is thumb.clear(colour, down)), None)
 
     def button(row, word):
         """The thumb button of `row` for `word` ('good' or 'bad'), or None."""

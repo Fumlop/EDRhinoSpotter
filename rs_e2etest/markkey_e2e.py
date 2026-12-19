@@ -27,6 +27,7 @@ import tkinter as tk                                     # noqa: E402
 
 from rs_core import cards, coverage, database, paths     # noqa: E402
 from rs_ui import hotkey, main, minimap, overlay, scan   # noqa: E402
+import uipress  # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 
@@ -218,15 +219,15 @@ try:
 
     # 9. shared variables
     loc_box = find(box, tk.Spinbox, textvariable=str(main._loc))
-    rigs_box = find(box, tk.Spinbox, textvariable=str(main._rigs))
-    density_menu = find(box, tk.Menubutton, textvariable=str(main._density))
-    check("9 popup fields on _loc, _rigs, _density", None not in (loc_box, rigs_box, density_menu))
+    beam = uipress.rays(box)
+    density = uipress.chips(box, "Low", "Med", "High")
+    check("9 popup has Location, the rig beam, Density", None not in (loc_box, beam, density))
 
     # 10. no material
     main._material.set(main.NO_MATERIAL)
     box.event_generate("<Return>")
     pump(0.5)
-    popup_status = find(box, tk.Label, text="pick a material")
+    popup_status = find(box, tk.Label, text="\u2715 pick a material")
     check("10 Enter, no material: nothing saved", len(rows()) == 0, f"{len(rows())} rows")
     check("10 popup still open, says why", box.winfo_exists() and popup_status is not None
           and bool(popup_status.grid_info()))
@@ -236,10 +237,9 @@ try:
 
     # 11. save with no location
     main._material.set(material)
-    rigs_box.delete(0, "end")
-    rigs_box.insert(0, "3")
-    density_menu["menu"].invoke([density_menu["menu"].entrycget(i, "label")
-                                 for i in range(density_menu["menu"].index("end") + 1)].index("Low"))
+    uipress.rig(beam, 3)
+    main._density.set("")
+    density.buttons["Low"].invoke()
     before = len(focused)
     box.event_generate("<Return>")
     pump(1.0)

@@ -111,7 +111,7 @@ def child(out, applied, seen):
         _, _, _, width, _ = minimap._layout(side, side)
         items = [(c.itemcget(i, "text"), c.bbox(i)) for i in c.find_all() if c.type(i) == "text"]
         boxes[side] = [t for t, _ in items]
-        keys[side] = sum(1 for t, _ in items if t.startswith("Ctrl+"))
+        keys[side] = len(c.find_withtag("key"))
         overlaps += [f"{side}px {a[0]!r} {a[1]} x {b[0]!r} {b[1]}" for n, a in enumerate(items)
                      for b in items[n + 1:]
                      if a[1][0] < b[1][2] and b[1][0] < a[1][2] and a[1][1] < b[1][3] and b[1][1] < a[1][3]]
@@ -119,16 +119,15 @@ def child(out, applied, seen):
 
     canvas = tk.Canvas(root)
     fonts = {name: tkfont.Font(root=root, font=uiscale.fixed(font, canvas)).metrics("linespace")
-             for name, font in (("minimap keys", ("Consolas", 8)), ("minimap bold", ("Segoe UI", 10, "bold")),
+             for name, font in (("minimap keys", minimap.KEY_FONT), ("minimap bold", ("Segoe UI", 10, "bold")),
                                 ("rigradar", rigradar.FONT), ("guide", ("Segoe UI", 16, "bold")))}
-    _, _, band, _, _ = minimap._layout(240)
     result = {"tk_scaling": float(root.tk.call("tk", "scaling")), "factor": uiscale.factor(),
               "window": [window.winfo_width(), window.winfo_height()],
               "screen": [root.winfo_screenwidth(), root.winfo_screenheight()],
               "rail": scan._panes["rail"].winfo_width(), "card": scan._panes["card"].winfo_width(),
               "clipped": clipped, "overlay_linespace": fonts,
               "minimap_texts": boxes, "minimap_keys": keys, "minimap_overlaps": overlaps,
-              "minimap_outside": outside, "minimap_band": band,
+              "minimap_outside": outside, "minimap_band": minimap.KEY_ROW,
               "pt9_linespace": tkfont.Font(root=root, font=("Consolas", 9)).metrics("linespace")}
     root.destroy()
     with open(os.path.join(out, "result.json"), "w", encoding="utf-8") as f:
@@ -186,9 +185,9 @@ def parent():
               f"{new['overlay_linespace']['minimap keys']} px in {new['minimap_band']} px")
         for k in ("100", "150-old", "200"):
             g = got[k]
-            dropped = {side: 5 - n for side, n in g["minimap_keys"].items() if n != 5}
+            dropped = {side: 6 - n for side, n in g["minimap_keys"].items() if n != 6}
             ok = not g["minimap_overlaps"] and not g["minimap_outside"] and not dropped
-            label = (f"6 minimap {k} %: 5 hotkeys, no overlap, nothing past the edge at 180/1080p/2160p"
+            label = (f"6 minimap {k} %: 6 hotkeys, no overlap, nothing past the edge at 180/1080p/2160p"
                      if k != "150-old" else "6 control, 150 % before the fix: a hotkey dropped or text overlapping")
             check(label, ok if k != "150-old" else not ok,
                   f"dropped {dropped}, overlaps {g['minimap_overlaps'][:3]}, outside {g['minimap_outside'][:3]}")

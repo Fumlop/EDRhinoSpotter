@@ -24,7 +24,7 @@ import io
 import time
 import tkinter as tk
 
-from rs_core import arrow, guide, palette, spotmark, system
+from rs_core import arrow, cards, guide, palette, spotmark, system
 from rs_core.logging import logger
 from rs_ui import framed, uiscale
 
@@ -491,7 +491,12 @@ def _draw(reading):
 
     if state == "arrived":
         _ring(WIDTH / 2, 100, 34, GOOD)
-        _line(WIDTH / 2, 100, "HERE", GOOD, ("Segoe UI", 14, "bold"))
+        _line(WIDTH / 2, 84, "\u2713", GOOD, ("Segoe UI Symbol", 13, "bold"))
+        _line(WIDTH / 2, 107, "HERE", GOOD, ("Segoe UI", 14, "bold"))
+        if target.get("rigs") and not cards.depleted(target):
+            rigs = target["rigs"]
+            _line(WIDTH / 2, 178, f"put down {rigs} rig{'' if rigs == 1 else 's'}", FG,
+                  ("Segoe UI", 11, "bold"))
         _line(WIDTH / 2, 160, guide.metres(reading["distance_m"]), DIM,
               ("Consolas", 10))
         return
@@ -565,6 +570,12 @@ def _ring(cx, cy, radius, colour):
 
 
 def _line(cx, cy, text, colour, font):
-    """`font` in points, drawn as its 100 % pixel size: EDMC's UI scale does not grow it (#41)."""
-    if text:
-        _canvas.create_text(cx, cy, text=text, fill=colour, font=uiscale.fixed(font, _canvas))
+    """`font` in points, drawn as its 100 % pixel size: EDMC's UI scale does not grow it (#41).
+    A dark edge round each letter: it stands on whatever the game shows behind it."""
+    if not text:
+        return
+
+    made = uiscale.fixed(font, _canvas)
+    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+        _canvas.create_text(cx + dx, cy + dy, text=text, fill=palette.BG, font=made, tags="edge")
+    _canvas.create_text(cx, cy, text=text, fill=colour, font=made)

@@ -97,6 +97,11 @@ def child():
     def check(name, got, want):
         results.append((name, got == want, f"{got!r} != {want!r}"))
 
+    opened = lines()
+    check("open locations do not name their materials: the rows below do",
+          all("," not in text for text in opened.values()) and len(opened) == len(WANT), True)
+    scan._fold_all(scan._panes["body"]["name"], [(loc, None) for loc in WANT], True)
+    root.update()
     drawn = lines()
     report += [f"sheet  loc {loc}: {text}" for loc, text in sorted(drawn.items())]
     for loc, want in WANT.items():

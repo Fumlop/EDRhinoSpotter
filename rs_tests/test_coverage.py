@@ -3,6 +3,7 @@
 import math
 
 import pytest
+from PIL import ImageChops, ImageStat
 
 from rs_core import coverage, measure, palette
 
@@ -522,6 +523,55 @@ class TestRender:
         assert coverage.render(plain, 0, 0, None, 240).getpixel(corner) == bg
         assert coverage.render(textured, 0, 0, None, 240).getpixel(corner) != bg
 
+    def test_driving_uncovers_the_ground(self):
+        def brightness(cover):
+            # 2 km round the start, the marker in its middle the same in both.
+            image = coverage.render(cover, 0, 0, None, 240).convert("L")
+            return ImageStat.Stat(image.crop((92, 92, 148, 148))).mean[0]
+
+        for ground in (*coverage.TEXTURE_OF, 'rock 80%+ [none]'):
+            unknown, driven = fresh(), fresh()
+            unknown.ground = driven.ground = ground
+            driven.add(*at(0, 0))
+            assert brightness(driven) > 2 * brightness(unknown), ground
+
+    def test_the_driven_area_glows_outside_its_edge_only(self):
+        cover = fresh()
+        cover.ground = 'rocky-ice'
+        cover.add(*at(0, 0))
+        layer = cover.layer(240)
+        per_m = layer.width / (2 * coverage.REACH_M)
+
+        def blue(radius_m):
+            # Along a diagonal, between two grid lines and off the circles to drive.
+            d = radius_m * per_m / math.sqrt(2)
+            return layer.getpixel((int(layer.width / 2 + d), int(layer.height / 2 - d)))[2]
+        assert blue(2100) > 2 * blue(3200)
+
+    @pytest.mark.parametrize("ground", ["icy", "metal-rich", None])
+    @pytest.mark.parametrize("border", [False, True])
+    def test_a_patched_layer_is_the_whole_layer(self, ground, border):
+        cover = fresh()
+        cover.ground = ground
+        if border:
+            cover.recenter(LAT, LON)
+            cover.set_border(*at(0, 5200))
+        cover.layer(180)
+        for x, y in ((0, 0), (300, 250), (900, -700), (4100, 2600), (9900, 9800), (-9999, 0)):
+            cover.add(*at(x, y))
+            whole = coverage._draw_layer(cover.mask, 180, tuple(round(v) for v in cover.anchor()),
+                                         cover.border_m, ground=ground, body=cover.body)
+            assert ImageChops.difference(cover.layer(180), whole).getbbox() is None
+
+    def test_a_bookmark_wears_its_medal(self):
+        side = 240
+        per_m = side / (2 * coverage.VIEW_M)
+        image = coverage.render(fresh(), 0, 0, None, side,
+                                marks=[(3000, 2000, "RU", False, 0, 6), (-3000, 2000, "MZ", False, 0, 2)])
+        y = side / 2 - 2000 * per_m
+        assert self.pixel(image, side / 2 + 3000 * per_m, y) == palette.rgb(palette.GOLD)
+        assert self.pixel(image, side / 2 - 3000 * per_m, y) == coverage.MARK
+
     def test_scan_range_rings_around_the_latest_droppoint(self):
         side = 240
         per_m = side / (2 * coverage.VIEW_M)
@@ -556,7 +606,9 @@ class TestRender:
         assert self.pixel(image, side / 2 + 3000 * per_m, side / 2 + 2000 * per_m) == coverage.MARK
         ring_x, ring_y = side / 2 - 3000 * per_m, side / 2 + 2000 * per_m
         r = coverage._mark_radius(side)
-        assert self.pixel(image, ring_x, ring_y) != coverage.MARK_DEPLETED
+        # Crossed out from lower left to upper right, hollow beside the stroke.
+        assert self.pixel(image, ring_x, ring_y) == coverage.MARK_DEPLETED
+        assert self.pixel(image, ring_x - 1.6, ring_y - 1.6) != coverage.MARK_DEPLETED
         # Right edge too: the code's stroke must not cover it.
         for sign in (-1, 1):
             assert coverage.MARK_DEPLETED in [self.pixel(image, ring_x + sign * d, ring_y)
@@ -612,7 +664,8 @@ class TestRender:
         # it - but it is why the other centre tests drive the SRV away first.
         on_it = coverage.render(self.centred(), 0, 0, None, side)
         beside_it = coverage.render(self.centred(), 0, 3000, None, side)
-        assert self.count(on_it, coverage.CENTRE) == 0
+        # The dot; the four strokes of the sight look out from under the marker.
+        assert self.count(on_it, coverage.CENTRE, self.around(side, side / 2, side / 2, 4)) == 0
         assert self.count(beside_it, coverage.CENTRE) > 0
 
     def test_a_set_centre_is_marked_where_it_is(self):

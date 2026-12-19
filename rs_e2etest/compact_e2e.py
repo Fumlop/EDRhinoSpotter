@@ -26,6 +26,7 @@ import tkinter as tk                                     # noqa: E402
 
 from rs_core import coverage, database, paths            # noqa: E402
 from rs_ui import main, minimap, scan                    # noqa: E402
+import uipress  # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 
@@ -108,6 +109,9 @@ def height(label):
     return h
 
 
+GAP = (f"{main.RHINO_GAP} 0", f"({main.RHINO_GAP}, 0)")      # grid_info's padx, by Tk version
+
+
 def line():
     """(status text or None, hint text or None): what the EDMC panel's line shows."""
     return (main._status.cget("text") if gridded(main._status) else None,
@@ -163,18 +167,22 @@ try:
 
     # 3. hint only
     main._refresh_hint()
-    hint = main._hint
+    hint = f"{main.NEXT}{main._hint}" if main._hint else ""
     check("3 hint only: hint label shows it, status off", hint and line() == (None, hint), repr(line()))
     full_hint = height("fields on, hint line")
 
     # 4. priority
     real_upload, main._upload_core = main._upload_core, Upload()
     main._set_upload_status("1 bookmarks uploaded")
-    check("4 upload over hint", line() == ("1 bookmarks uploaded", None), repr(line()))
+    check("4 upload over hint", line() == ("\u2713 1 bookmarks uploaded", None), repr(line()))
     main._set_status("no scan window: E2E")
     check("4 status over upload", line() == ("no scan window: E2E", None), repr(line()))
     main._set_status("")
-    check("4 status cleared: upload", line() == ("1 bookmarks uploaded", None), repr(line()))
+    check("4 status cleared: upload", line() == ("\u2713 1 bookmarks uploaded", None), repr(line()))
+    main._set_upload_status("Upload server unreachable - check the URL in Settings")
+    check("4 an upload that failed: crossed, in ALERT",
+          line()[0].startswith("\u2715 Upload server") and str(main._status.cget("fg")) == main.palette.ALERT,
+          f"{line()} {main._status.cget('fg')}")
     main._set_upload_status("")
     check("4 upload cleared: hint", line() == (None, hint), repr(line()))
 
@@ -187,7 +195,7 @@ try:
     # 6. note expiry
     main.NOTE_MS = 200
     main._note("E2E note")
-    check("6 note shown", line() == ("E2E note", None), repr(line()))
+    check("6 note shown", line() == ("\u2713 E2E note", None), repr(line()))
     pump(0.5)
     check("6 note cleared after NOTE_MS", line() == (None, hint), repr(line()))
     main._note("E2E note 2")
@@ -223,9 +231,10 @@ try:
     pump(0.3)
     dock = main._docked.get("frame")
     spins = [w for w in (dock.winfo_children() if dock else []) if isinstance(w, tk.Spinbox)]
+    beam = uipress.rays(dock) if dock else None
     check("9 copy: Location and Rigs gridded, Bookmark gridded",
-          len(spins) == 2 and all(gridded(w) for w in spins) and gridded(main._docked["card"]),
-          f"{len(spins)} spinboxes")
+          len(spins) == 1 and gridded(spins[0]) and beam is not None and gridded(beam.master)
+          and gridded(main._docked["card"]), f"{len(spins)} spinboxes, beam {beam}")
     check("9 copy shows the same line",
           main._docked["status"].cget("text") == "E2E copy line" and gridded(main._docked["status"])
           and not gridded(main._docked["hint"]), repr(main._docked["status"].cget("text")))
@@ -251,9 +260,9 @@ try:
     again = [{k: str(v) for k, v in w.grid_info().items() if k != "in"} for w in main._hidden]
     check("11 all 13 widgets at their check-1 grid row, column and span", again == placed,
           f"{sum(a != b for a, b in zip(again, placed))} moved")
-    check("11 Bookmark column 0, RhinoData column 1, padx (8, 0)",
+    check("11 Bookmark column 0, RhinoData column 1, padx RHINO_GAP",
           (int(card["column"]), int(rhino.grid_info()["column"])) == (0, 1)
-          and str(rhino.grid_info()["padx"]) in ("8 0", "(8, 0)"), str(rhino.grid_info()["padx"]))
+          and str(rhino.grid_info()["padx"]) in GAP, str(rhino.grid_info()["padx"]))
     back = height("fields on again, hint line")
     check("11 height = check 3's", back == full_hint, f"{back} / {full_hint}")
 
@@ -266,7 +275,7 @@ try:
           f"{gridded(main._card_button)} {main._card_button.cget('text')}")
     check("13 the other 10 stay off the grid",
           not any(gridded(w) for w in main._hidden if w is not main._card_button))
-    check("13 RhinoData padx (8, 0)", str(rhino.grid_info()["padx"]) in ("8 0", "(8, 0)"),
+    check("13 RhinoData padx RHINO_GAP", str(rhino.grid_info()["padx"]) in GAP,
           str(rhino.grid_info()["padx"]))
     main.prefs_changed()
     check("13 prefs_changed keeps the Update button", gridded(main._card_button))

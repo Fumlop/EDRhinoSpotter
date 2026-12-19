@@ -22,9 +22,9 @@ import math
 import zlib
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
-from rs_core import arrow, guide, measure, palette, spotcard, spotmark
+from rs_core import arrow, guide, measure, medal, palette, spotcard, spotmark
 from rs_core.logging import logger
 
 # Status.json Flags bit for "in the SRV", as EDMC's edmc_data names it.
@@ -377,10 +377,11 @@ class Coverage:
             # a disc of 20 x 20 km. Same pixels as a full draw (rs_e2etest/layer.md).
             image = self._layer[1]
             k = image.width / MASK_PX
-            x0 = min(b[0] for b in self._dirty) - 1
-            y0 = min(b[1] for b in self._dirty) - 1
-            x1 = max(b[2] for b in self._dirty) + 1
-            y1 = max(b[3] for b in self._dirty) + 1
+            more = 1 + (GLOW_REACH if self.ground else 0)
+            x0 = min(b[0] for b in self._dirty) - more
+            y0 = min(b[1] for b in self._dirty) - more
+            x1 = max(b[2] for b in self._dirty) + more
+            y1 = max(b[3] for b in self._dirty) + more
             box = (max(0, int(x0 * k)), max(0, int(y0 * k)),
                    min(image.width, int(x1 * k) + 1), min(image.height, int(y1 * k) + 1))
             image.paste(_draw_layer(self.mask, side, ring_at, self.border_m, view=view,
@@ -713,6 +714,20 @@ GRID = _mix(palette.BG, palette.WARN, 0.315)
 MARK = palette.rgb(palette.FG_SOFT)
 MARK_DEPLETED = palette.rgb(palette.SPENT)
 
+# With a ground texture (_uncovered): unknown ground in shades of VEILED, the driven area in the
+# texture at full light, GLOW round it.
+VEILED = ((6, 10, 16), (25, 34, 45))
+GLOW = palette.rgb(palette.ACCENT)
+GLOW_SIGMA = 3.0            # mask px, 50 m each
+GLOW_REACH = 10             # mask px a stamp changes outside its disc: three box blurs of 3 px each
+GLOW_GAIN = 1.7
+LIT_TOP = 178               # brightness of the 97 % brightest pixel of a lit texture
+DARKEST = 4                 # of 255: arrow.KEY (1, 1, 1) is see-through on the overlays
+GRID_SHARE = 0.10           # of FG in a grid line on a texture
+DASH_M, DASH_GAP_M = 80.0, 250.0        # the circles to drive, on a texture
+DASH = _mix(palette.BG, palette.GOOD, 0.75)
+GLASS = 0.5                 # share of black in the map's corners, on a texture
+
 # The centre the player set. Blue is the accent and nothing else on the map
 # wears it, so the eye finds the centre first. It is a mark and not a hub: the
 # lines run between the bookmarks, never out to it.
@@ -760,26 +775,53 @@ def _on_map(image, cx, cy, r):
 def _bookmarks(image, points, side):
     """A dot per bookmark at these pixel positions, its material's code beside it.
 
-    `points` are (x, y), (x, y, code) or (x, y, code, depleted) - grounds.Sheet.codes
-    gives the code. A depleted bookmark is a ring, any other a dot.
+    `points` are (x, y), then code, depleted, Cr/t, rigs as far as known - grounds.Sheet.codes
+    gives the code. A depleted bookmark is a crossed-out ring, any other a dot in its medal's
+    colour, MARK without one.
     """
     r = _mark_radius(side)
     draw = ImageDraw.Draw(image)
     font = _mark_font(side)
     for cx, cy, *rest in points:
         if _on_map(image, cx, cy, r):
-            if len(rest) > 1 and rest[1]:
-                # Ring 2 px at the 240 px card map, 3 px at 480 px.
-                draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=MARK_DEPLETED,
-                             width=max(2, round(r * 0.35)))
-            else:
-                draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=MARK,
-                             outline=palette.rgb(palette.BG))
+            spent = len(rest) > 1 and bool(rest[1])
+            medal_colour = medal.colour(rest[3]) if len(rest) > 3 else None
+            coin = _coin(r, None if spent else medal_colour or palette.FG_SOFT)
+            image.paste(coin, (int(cx) - coin.width // 2, int(cy) - coin.height // 2), coin)
             if rest and rest[0]:
                 # Outlined in the background colour: readable over the painted
                 # area, the grid and the rings alike.
                 draw.text(_code_at(cx, cy, side), rest[0], fill=palette.rgb(palette.FG), font=font,
                           anchor="lm", stroke_width=2, stroke_fill=palette.rgb(palette.BG))
+
+
+_coins = {}              # (radius, colour or None) -> RGBA
+
+
+def _coin(r, colour):
+    """A bookmark's dot of radius r px: `colour` with a light on it and a BG rim; None: depleted,
+    a ring in SPENT with a stroke through it. Drawn at four times the size, and kept."""
+    key = (round(r, 2), colour)
+    if key not in _coins:
+        side = 2 * math.ceil(r + 1.5) + 1
+        picture = Image.new("RGBA", (side * 4, side * 4))
+        draw = ImageDraw.Draw(picture)
+        mid, big, rim = side * 2, r * 4, palette.rgb(palette.BG) + (255,)
+
+        def circle(x, y, radius, **look):
+            draw.ellipse([x - radius, y - radius, x + radius, y + radius], **look)
+
+        if colour is None:
+            circle(mid, mid, big + 4, outline=rim, width=round(max(8, big * 0.35)) + 8)
+            circle(mid, mid, big, outline=MARK_DEPLETED, width=round(max(8, big * 0.35)))
+            draw.line([mid - big, mid + big, mid + big, mid - big], fill=MARK_DEPLETED, width=7)
+        else:
+            circle(mid, mid, big + 4, fill=rim)
+            circle(mid, mid, big, fill=palette.rgb(colour) + (255,))
+            circle(mid - big * 0.42, mid - big * 0.45, big * 0.3, fill=(255, 255, 255, 255))
+        _coins[key] = picture.reduce(4)
+
+    return _coins[key]
 
 
 def _dotted(draw, a, b, fill, width):
@@ -834,13 +876,18 @@ def _centre_radius(side):
 
 
 def _centre_mark(image, cx, cy, side):
-    """The centre the player set with the hotkey: a blue dot, smaller than a
-    bookmark so the two are never taken for each other. Outlined in the
-    background colour like the bookmarks, so it reads over painted ground, the
-    grid and the rings alike."""
+    """The centre the player set with the hotkey: a sight in blue, a small dot with four
+    strokes round it, so it is never taken for a bookmark. Each stroke on a BG one, so it
+    reads over painted ground, the grid and the rings alike."""
     r = _centre_radius(side)
-    ImageDraw.Draw(image).ellipse([cx - r, cy - r, cx + r, cy + r], fill=CENTRE,
-                                  outline=palette.rgb(palette.BG))
+    draw = ImageDraw.Draw(image)
+    thin = max(1, round(r * 0.4))
+    for colour, more in ((palette.rgb(palette.BG), 2), (CENTRE, 0)):
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            draw.line([cx + dx * r * 1.6, cy + dy * r * 1.6, cx + dx * r * 2.9, cy + dy * r * 2.9],
+                      fill=colour, width=thin + more)
+    r *= 0.75
+    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=CENTRE, outline=palette.rgb(palette.BG))
 
 
 def _distances(image, points, side, centre, per_px, marker=None):
@@ -1047,6 +1094,79 @@ def _texture(ground, size, body=None):
     return _textures[key]
 
 
+_grounds = {}            # (name, pixels) -> (lit, veiled) RGB images
+
+
+def _lit(texture):
+    """The texture in daylight: the files are dark, to sit behind the old solid driven area."""
+    counts = texture.convert("L").histogram()
+    seen, top = 0, 0
+    while seen < texture.width * texture.height * 0.97:
+        seen += counts[top]
+        top += 1
+    light = [min(255, round(value * LIT_TOP / max(1, top))) for value in range(256)]
+    picture = ImageEnhance.Color(texture.point(light * 3)).enhance(1.3)
+    picture = ImageEnhance.Contrast(picture).enhance(1.12)
+
+    return picture.point([max(DARKEST, value) for value in range(256)] * 3)
+
+
+def ground_pictures(ground, size, body=None):
+    """(lit, veiled) of the body's texture at size x size, or None without one; kept."""
+    texture = _texture(ground, size, body)
+    if texture is None:
+        return None
+    key = (texture_name(ground, body), size)
+    if key not in _grounds:
+        lit = _lit(texture)
+        _grounds[key] = (lit, ImageOps.colorize(lit.convert("L"), *VEILED))
+
+    return _grounds[key]
+
+
+def _uncovered(mask, painted, pictures, big, part):
+    """The ground where `painted`, the veil elsewhere, and a glow just outside the driven area.
+
+    `part`: (x, y, width, height) px of the `big` px wide layer. The glow is blurred on the whole
+    mask: a patch gets the same pixels as a full draw.
+    """
+    x, y, width, height = part
+    lit, veiled = (picture.crop((x, y, x + width, y + height)) for picture in pictures)
+    glow = mask.filter(ImageFilter.GaussianBlur(GLOW_SIGMA))
+    glow = glow.point([min(255, round(value * GLOW_GAIN)) if value > 2 else 0
+                       for value in range(256)])
+    glow = glow.resize((big, big), Image.BILINEAR).crop((x, y, x + width, y + height))
+    veiled.paste(GLOW, mask=glow)
+    veiled.paste(lit, mask=painted)
+
+    return veiled
+
+
+def _thin_grid(image, size, x0, y0):
+    """The 1 km grid, GRID_SHARE of FG, on a reduced layer (size px wide) cut out at x0, y0."""
+    lines = Image.new("L", image.size, 0)
+    draw = ImageDraw.Draw(lines)
+    steps = int(REACH_M // GRID_M)
+    for k in range(-steps, steps + 1):
+        at = math.floor(size / 2 + k * GRID_M * size / (2 * REACH_M))
+        draw.line([(at - x0, 0), (at - x0, image.height)], fill=round(255 * GRID_SHARE))
+        draw.line([(0, at - y0), (image.width, at - y0)], fill=round(255 * GRID_SHARE))
+    image.paste(palette.rgb(palette.FG), mask=lines)
+
+
+def _dashes(draw, centre, radius_m, scale, offset):
+    """A dashed circle to drive. Whole px of the whole layer first, then `offset` off: a patch
+    lands on the same pixels."""
+    count = max(1, round(2 * math.pi * radius_m / (DASH_M + DASH_GAP_M)))
+    half = math.pi / count * DASH_M / (DASH_M + DASH_GAP_M)
+    for k in range(count):
+        turn = 2 * math.pi * k / count
+        ends = [(math.floor(centre[0] + math.cos(a) * radius_m * scale) - offset[0],
+                 math.floor(centre[1] + math.sin(a) * radius_m * scale) - offset[1])
+                for a in (turn - half, turn + half)]
+        draw.line(ends, fill=DASH, width=SS)
+
+
 def _draw_layer(mask, side, ring_at=None, border_m=None, drive=True, view=VIEW_M, ground=None,
                 box=None, body=None):
     """Painted area, grid, the edge of the mask, the rings around `ring_at`
@@ -1078,23 +1198,23 @@ def _draw_layer(mask, side, ring_at=None, border_m=None, drive=True, view=VIEW_M
         return [math.floor(cx - r) - ox, math.floor(cy - r) - oy,
                 math.floor(cx + r) - ox, math.floor(cy + r) - oy]
 
-    texture = _texture(ground, big, body)
-    if texture:
-        image = texture.crop((ox, oy, ox + w, oy + h))
-    else:
-        image = Image.new("RGB", (w, h), palette.rgb(palette.BG))
+    pictures = ground_pictures(ground, big, body)
     # Resized whole, then cropped: a resize of a sub-box rounds 1 in 255 off the
     # whole-image result at scales like 600/400, flipping edge pixels.
     painted = mask.resize((big, big), Image.BILINEAR)
     if box:
         painted = painted.crop((ox, oy, ox + w, oy + h))
-    image.paste(FILL, mask=painted)
+    if pictures:
+        image = _uncovered(mask, painted, pictures, big, (ox, oy, w, h))
+    else:
+        image = Image.new("RGB", (w, h), palette.rgb(palette.BG))
+        image.paste(FILL, mask=painted)
     edge = painted.point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.FIND_EDGES)
     image.paste(EDGE, mask=edge)
 
     draw = ImageDraw.Draw(image)
     steps = int(REACH_M // GRID_M)
-    for k in range(-steps, steps + 1):
+    for k in range(-steps, steps + 1) if not pictures else ():
         gx, gy = at(k * GRID_M, k * GRID_M)
         draw.line([(gx, -oy), (gx, big - oy)], fill=GRID, width=SS)
         draw.line([(-ox, gy), (big - ox, gy)], fill=GRID, width=SS)
@@ -1111,8 +1231,12 @@ def _draw_layer(mask, side, ring_at=None, border_m=None, drive=True, view=VIEW_M
     else:
         radii = ring_radii()
     if ring_at is not None:
+        centre = big / 2 + ring_at[0] * scale, big / 2 - ring_at[1] * scale
         for radius_m in radii:
-            draw.ellipse(circle(*ring_at, radius_m * scale), outline=RING, width=SS)
+            if pictures:
+                _dashes(draw, centre, radius_m, scale, (ox, oy))
+            else:
+                draw.ellipse(circle(*ring_at, radius_m * scale), outline=RING, width=SS)
 
     # The border the player drove to, bold: it is a claim about the location,
     # which the rings are not.
@@ -1122,6 +1246,8 @@ def _draw_layer(mask, side, ring_at=None, border_m=None, drive=True, view=VIEW_M
     # A box average is all two-times supersampling needs, and a tenth of what
     # LANCZOS costs.
     image = image.reduce(SS)
+    if pictures:
+        _thin_grid(image, size, x0, y0)
     if box:
         image = image.crop((inner[0] - x0, inner[1] - y0, inner[2] - x0, inner[3] - y0))
     return image
@@ -1151,12 +1277,30 @@ def _marker(heading, size):
         else:
             a = math.radians(key[0] * arrow.STEP)
             chevron = [(0, -1.0), (0.7, 0.8), (0, 0.4), (-0.7, 0.8)]
-            draw.polygon([(big / 2 + (px * math.cos(a) - py * math.sin(a)) * big * 0.45,
-                           big / 2 + (px * math.sin(a) + py * math.cos(a)) * big * 0.45)
-                          for px, py in chevron], fill=fg, outline=bg, width=4)
+            points = [(big / 2 + (px * math.cos(a) - py * math.sin(a)) * big * 0.45,
+                       big / 2 + (px * math.sin(a) + py * math.cos(a)) * big * 0.45)
+                      for px, py in chevron]
+            draw.polygon(points, fill=fg, outline=bg, width=4)
+            nose, _right, tail, left = points
+            draw.polygon([nose, tail, left], fill=_mix(palette.SRV, palette.FG, 0.45) + (255,))
+            draw.line([*points, nose], fill=bg, width=4, joint="curve")
         sprite = sprite.reduce(4)
         _markers[key] = sprite
     return sprite
+
+
+_glass = {}              # side -> L mask
+
+
+def _under_glass(image):
+    """The corners a little darker, the middle untouched: depth, and calmer edges."""
+    side = image.width
+    if side not in _glass:
+        fall = ImageOps.invert(Image.radial_gradient("L")).resize((side, side), Image.BILINEAR)
+        # 255 in the middle, 0 at the middle of an edge and beyond: dark from 0.8 of the way on.
+        _glass[side] = fall.point([round(255 * GLASS * max(0.0, 1 - value / 51))
+                                   for value in range(256)])
+    image.paste(palette.rgb(palette.BG), mask=_glass[side])
 
 
 def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M, base=None,
@@ -1190,6 +1334,8 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
     image.paste(layer, (-left, -top))
     if lside != side:
         image = image.resize((side, side), Image.BILINEAR)
+    if texture_name(coverage.ground):
+        _under_glass(image)
     scale = side / (2 * view)
     spots = [(side / 2 + (mx - x) * scale, side / 2 - (my - y) * scale, *rest)
              for mx, my, *rest in marks]

@@ -26,6 +26,7 @@ import tkinter as tk                                     # noqa: E402
 
 from rs_core import cards, coverage, database, palette, paths   # noqa: E402
 from rs_ui import main, minimap, scan                    # noqa: E402
+import uipress  # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 
@@ -178,25 +179,24 @@ try:
     check("2 copy has no version label or landable count; EDMC's panel has both",
           find(dock, tk.Label, text=version) is None and copy().get("count") is None
           and find(main._frame, tk.Label, text=version) is not None and main._scan_count is not None, "")
-    check("2 copy at its natural width, narrower than its pane",
-          dock.winfo_width() == dock.winfo_reqwidth() < master.winfo_width(),
-          f"{dock.winfo_width()} / req {dock.winfo_reqwidth()} / pane {master.winfo_width()} px")
+    ends = [w.winfo_rootx() + w.winfo_width() for w in dock.winfo_children() if w.winfo_ismapped()
+            and not isinstance(w, tk.Label)]
+    edge = master.winfo_rootx() + master.winfo_width()
+    check("2 every field of the copy ends inside its pane", ends and max(ends) <= edge, f"{ends} / {edge}")
 
     # 3. shared variables
     entry = find(dock, tk.Spinbox, textvariable=str(main._loc))
     entry.delete(0, "end")
     entry.insert(0, "7")
-    spin = find(dock, tk.Spinbox, textvariable=str(main._rigs))
-    spin.delete(0, "end")
-    spin.insert(0, "4")
+    uipress.rig(uipress.rays(dock), 4)
     main._amount.set("Low")
-    amount_copy = find(dock, tk.Menubutton, textvariable=str(main._amount))
-    density_copy = find(dock, tk.Menubutton, textvariable=str(main._density))
-    density_copy["menu"].invoke(menu_labels(density_copy).index("High"))
+    main._density.set("")
+    amount_copy = uipress.chips(dock, "Low", "Med", "High", "Depleted")
+    uipress.chips(dock, "Low", "Med", "High").buttons["High"].invoke()
     check("3 Location typed in the copy reaches main._loc", main._loc.get() == "7", repr(main._loc.get()))
-    check("3 Rigs typed in the copy reaches main._rigs", main._rigs.get() == "4", repr(main._rigs.get()))
+    check("3 Rigs pressed in the copy reaches main._rigs", main._rigs.get() == "4", repr(main._rigs.get()))
     check("3 EDMC-side Amount shows in the copy", amount_copy is not None
-          and str(amount_copy.cget("text")) == "Low", amount_copy and amount_copy.cget("text"))
+          and amount_copy.buttons["Low"].cget("look") == "picked", amount_copy)
     check("3 Density picked in the copy reaches main._density", main._density.get() == "High",
           repr(main._density.get()))
 

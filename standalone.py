@@ -64,7 +64,7 @@ class App:
         self.dock = tk.Frame(root)
         frozen = getattr(sys, "frozen", False)      # PyInstaller exe from the Setup.exe
         main.build(self.dock, updates=frozen, docked=True,
-                   exit_for_setup=self.close if frozen else None).pack(fill="x")
+                   exit_for_setup=self.close if frozen else None).pack(anchor="w")
         tk.Button(self.dock, text="Settings", width=13, command=self.open_settings).pack(
             anchor="w", padx=4, pady=(0, 6))
         widgets.restyle(self.dock)

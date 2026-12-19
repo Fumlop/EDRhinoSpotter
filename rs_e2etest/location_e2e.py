@@ -231,7 +231,7 @@ try:
                     and w.winfo_exists() and w.title() == "Edit bookmark"), None)
         if box is None:
             return
-        spin = next(w for w in widgets(box, tk.Spinbox) if int(w.grid_info()["row"]) == 6)
+        spin, = widgets(box, tk.Spinbox)
         edit.update(range=(float(spin.cget("from")), float(spin.cget("to"))), value=spin.get())
         spin.delete(0, "end")
         spin.insert(0, "3")
@@ -262,7 +262,7 @@ try:
                     and w.winfo_exists() and w.title() == "Edit bookmark"), None)
         if box is None:
             return
-        spin = next(w for w in widgets(box, tk.Spinbox) if int(w.grid_info()["row"]) == 6)
+        spin, = widgets(box, tk.Spinbox)
         blank.update(value=spin.get())
         next(b for b in widgets(box, tk.Button) if b.cget("text") == "Save").invoke()
 

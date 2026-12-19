@@ -19,6 +19,7 @@ No tkinter - the overlay converts what comes out of here. See
 rs_tests/test_arrow.py.
 """
 
+import functools
 import math
 
 from PIL import Image, ImageDraw
@@ -89,8 +90,18 @@ def frame(degrees, colour=palette.ACCENT, size=SIZE):
     that is transparent where it is empty and opaque where it is not is
     exactly the same picture to it.
     """
-    big = size * SS
-    image = Image.new("RGB", (big, big), palette.rgb(KEY))
+    return _folded(Image.new("RGB", (size * SS, size * SS), palette.rgb(KEY)), degrees, colour)
+
+
+@functools.lru_cache(maxsize=128)
+def icon(degrees, colour=palette.ACCENT, size=16):
+    """The same arrow as a transparent RGBA icon, for the buttons and the card of RhinoData."""
+    return _folded(Image.new("RGBA", (size * SS, size * SS)), degrees, colour)
+
+
+def _folded(image, degrees, colour):
+    """Both faces drawn on `image`, then resized down by SS."""
+    big = image.width
     draw = ImageDraw.Draw(image)
     radians = math.radians(bucket(degrees) * STEP)
     extent = big * SCALE
@@ -99,4 +110,4 @@ def frame(degrees, colour=palette.ACCENT, size=SIZE):
     for shape, factor in ((RIGHT, SHADE), (LEFT, LIT)):
         draw.polygon(_points(shape, radians, extent, big / 2),
                      fill=_tone(colour, factor))
-    return image.resize((size, size), Image.LANCZOS)
+    return image.resize((big // SS, big // SS), Image.LANCZOS)

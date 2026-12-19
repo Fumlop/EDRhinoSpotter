@@ -250,20 +250,18 @@ try:
         canvas = minimap._canvas
         texts = {canvas.itemcget(i, "text"): canvas.bbox(i) for i in canvas.find_all()
                  if canvas.type(i) == "text"} if canvas is not None else {}
-        items = canvas.find_withtag("plan_rigs") if canvas is not None else ()
-        text = canvas.itemcget(items[0], "text") if items else None
-        zoom = texts.get("Ctrl+Alt+M zoom")
-        below = bool(items and zoom) and canvas.bbox(items[0])[1] >= zoom[3] - 2
+        keys = [canvas.itemcget(i, "text") for i in canvas.find_withtag("key")] if canvas else []
+        zoom, plan = texts.get("Zoom"), texts.get("Plan rigs")
         check("M1" if height == 1080 else "M2",
-              f"{height} px window: 'Ctrl+Alt+R plan rigs' on its own row under zoom",
-              text == "Ctrl+Alt+R plan rigs" and below,
-              (text, zoom, canvas.bbox(items[0]) if items else None))
-        pairs = (("Ctrl+Alt+Z center", "Ctrl+Alt+B border"), ("Ctrl+Alt+M zoom", "Ctrl+Alt+X bookmark"))
+              f"{height} px window: 'Hold Ctrl + Alt, then press' once, the keys X D Z B M R, Plan rigs beside Zoom",
+              "Hold Ctrl + Alt, then press" in texts and keys == list("XDZBMR")
+              and zoom and plan and abs(zoom[1] - plan[1]) <= 2, (keys, zoom, plan))
+        pairs = (("Bookmark", "RhinoData"), ("Set center", "Set border"), ("Zoom", "Plan rigs"))
         apart = [a in texts and b in texts and texts[a][2] < texts[b][0] for a, b in pairs]
         check("M3" if height == 1080 else "M4",
-              f"{height} px window: center|border and zoom|bookmark side by side, 1 px apart or more",
+              f"{height} px window: two shortcuts a row, 1 px apart or more",
               all(apart), {k: texts.get(k) for pair in pairs for k in pair})
-    # M5: a remapped long combo on the small map drops the right label, no overlap
+    # M5: a remapped long combo on the small map: every key with its whole combo, nothing overlaps
     class Keys:
         """EDMC config as hotkey._combo reads it: one remapped key."""
         @staticmethod
@@ -276,10 +274,14 @@ try:
                           "Longitude": LON0, "PlanetRadius": R, "Heading": 0})
     pump(0.3)
     canvas = minimap._canvas
-    texts = {canvas.itemcget(i, "text") for i in canvas.find_all() if canvas.type(i) == "text"}
-    check("M5", "720 px window, bookmark remapped to Ctrl+Alt+Shift+F10: right label dropped, zoom kept",
-          "Ctrl+Alt+Shift+F10 bookmark" not in texts and "Ctrl+Alt+M zoom" in texts,
-          sorted(t for t in texts if "Ctrl" in t))
+    parts = [i for tag in ("key", "word") for i in canvas.find_withtag(tag)]
+    texts = [canvas.itemcget(i, "text") for i in parts]
+    boxes = [canvas.bbox(i) for i in parts]
+    crossed = [(texts[i], texts[j]) for i, a in enumerate(boxes) for j, b in enumerate(boxes[:i])
+               if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] - 2 and b[1] < a[3] - 2]
+    check("M5", "720 px window, bookmark remapped to Ctrl+Alt+Shift+F10: all 6 whole, none overlapping or cut",
+          "Ctrl+Alt+Shift+F10" in texts and "Ctrl+Alt+M" in texts and len(parts) == 12 and not crossed
+          and max(b[2] for b in boxes) <= canvas.winfo_width(), (texts, crossed))
     hotkey.config = saved_config
     minimap.hide() if hasattr(minimap, "hide") else None
 

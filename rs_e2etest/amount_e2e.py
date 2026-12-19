@@ -27,6 +27,7 @@ import tkinter as tk                                     # noqa: E402
 
 from rs_core import cards, coverage, database, paths     # noqa: E402
 from rs_ui import main                                   # noqa: E402
+import uipress  # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 
@@ -76,14 +77,11 @@ try:
     # 1. the default
     check("1 Amount starts at High", main._amount.get() == "High", repr(main._amount.get()))
 
-    # 3. the menu keeps "-"
-    menu = main._amount_menu["menu"] if hasattr(main, "_amount_menu") else None
-    if menu is None:
-        menu = next(w for w in main._frame.winfo_children()
-                    if isinstance(w, tk.OptionMenu) and w.cget("textvariable") == str(main._amount))["menu"]
-    labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1)]
-    check("3 menu: '-' first, then High, Medium, Low, Depleted",
-          labels == [main.NOT_READ, "High", "Medium", "Low", "Depleted"], labels)
+    # 3. one button per amount, High pressed
+    row = uipress.chips(main._frame, "Low", "Med", "High", "Depleted")
+    check("3 buttons Low, Med, High, Depleted, High pressed",
+          row is not None and [b.cget("look") for b in row.buttons.values()]
+          == ["plain", "plain", "picked", "plain"], row)
 
     # 2. untouched panel, material picked, pressed
     material = main._materials()[0]
@@ -95,13 +93,14 @@ try:
     check("2 its amount is High", rows() and rows()[0].get("amount") == "High",
           rows() and rows()[0].get("amount"))
 
-    # 4. '-' picked, 300 m north: no amount
-    main._amount.set(main.NOT_READ)
+    # 4. High clicked off, 300 m north: no amount
+    row.buttons["High"].invoke()
+    check("4 a click on the pressed one clears it", main._amount.get() == "", repr(main._amount.get()))
     status(LAT + math.degrees(300 / RADIUS))
     main.make_card()
     check("4 second bookmark saved", pump_until(lambda: len(rows()) == 2), f"{len(rows())} rows")
     newest = max(rows(), key=lambda r: r.get("latitude") or 0) if rows() else {}
-    check("4 '-' saves no amount", newest.get("amount") is None, repr(newest.get("amount")))
+    check("4 none pressed saves no amount", newest.get("amount") is None, repr(newest.get("amount")))
 except Exception:
     check("harness ran without an exception", False, traceback.format_exc())
 finally:
