@@ -23,7 +23,7 @@ import math
 import zlib
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from rs_core import arrow, guide, measure, medal, palette, spotcard, spotmark
 from rs_core.logging import logger
@@ -716,23 +716,18 @@ MARK = palette.rgb(palette.FG_SOFT)
 MARK_DEPLETED = palette.rgb(palette.SPENT)
 
 # With a ground texture (_over_ground): the driven area in DRIVEN, light at its edge and deep in the
-# middle, the craters faintly in it; the ground outside by day.
+# middle, the craters faintly in it; the ground outside is the texture as it is.
 DRIVEN = "#14bfa6"
 DRIVEN_RIM, DRIVEN_DEEP = _mix("#000000", DRIVEN, 0.5), _mix("#000000", DRIVEN, 0.25)
 DRIVEN_EDGE = _mix(DRIVEN, "#ffffff", 0.2)
 CRATERS = 0.20              # share of the ground in the driven area
-DAY = 0.60                  # light on the ground outside, of a lit texture
 DEEP_SIGMA = 14             # mask px, 50 m each: how far in the rim's light goes
 SHADOW_SIGMA = 3            # mask px: the driven area's shadow on the ground outside
 BLUR_REACH = 46             # mask px a stamp changes outside its disc, by DEEP_SIGMA
-LIT_TOP = 178               # brightness of the 97 % brightest pixel of a lit texture
-SEE_THROUGH = 5             # of 16 px of the ground outside show the game, on the overlay
-BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))     # dither order, 4 x 4 px
 DARKEST = 4                 # of 255: arrow.KEY (1, 1, 1) is see-through on the overlays
 GRID_SHARE = 0.10           # of FG in a grid line on a texture
 DASH_M, DASH_GAP_M = 80.0, 250.0        # the circles to drive, on a texture
 DASH = _mix(palette.BG, palette.GOOD, 0.75)
-GLASS = 0.5                 # share of black in the map's corners, on a texture
 
 # The centre the player set. Blue is the accent and nothing else on the map
 # wears it, so the eye finds the centre first. It is a mark and not a hub: the
@@ -1093,35 +1088,20 @@ def _texture(ground, size, body=None):
     return _textures[key]
 
 
-_areas = {}              # (name, pixels) -> (by day, in DRIVEN) RGB images
-
-
-def _lit(texture):
-    """The texture in daylight: the files are dark, to sit behind the old solid driven area."""
-    counts = texture.convert("L").histogram()
-    seen, top = 0, 0
-    while seen < texture.width * texture.height * 0.97:
-        seen += counts[top]
-        top += 1
-    light = [min(255, round(value * LIT_TOP / max(1, top))) for value in range(256)]
-    picture = ImageEnhance.Color(texture.point(light * 3)).enhance(1.3)
-    picture = ImageEnhance.Contrast(picture).enhance(1.12)
-
-    return picture.point([max(DARKEST, value) for value in range(256)] * 3)
+_areas = {}              # (name, pixels) -> (as it is, in DRIVEN) RGB images
 
 
 def area_pictures(ground, size, body=None):
-    """(the ground by day, the same in shades of DRIVEN) at size x size, or None; kept."""
+    """(the ground, the same in shades of DRIVEN) at size x size, or None; kept."""
     texture = _texture(ground, size, body)
     if texture is None:
         return None
     key = (texture_name(ground, body), size)
     if key not in _areas:
-        lit = _lit(texture)
-        day = lit.point([max(DARKEST, round(value * DAY)) for value in range(256)] * 3)
-        relief = ImageOps.colorize(ImageOps.autocontrast(lit.convert("L"), 1),
+        outside = texture.point([max(DARKEST, value) for value in range(256)] * 3)
+        relief = ImageOps.colorize(ImageOps.autocontrast(texture.convert("L"), 1),
                                    _mix("#000000", DRIVEN, 0.06), _mix("#000000", DRIVEN, 0.62))
-        _areas[key] = (day, relief)
+        _areas[key] = (outside, relief)
 
     return _areas[key]
 
@@ -1140,7 +1120,7 @@ def driven(relief, deep):
 
 
 def _over_ground(mask, pictures, big, part):
-    """The ground by day, on it the driven area in DRIVEN and its shadow.
+    """The ground, on it the driven area in DRIVEN and its shadow.
 
     `part`: (x, y, width, height) px of the `big` px wide layer. Blurred and scaled on the whole
     mask: a patch gets the same pixels as a full draw. The three masks are scaled as one RGB image,
@@ -1309,37 +1289,8 @@ def _marker(heading, size):
     return sprite
 
 
-_glass = {}              # side -> L mask
-_holes = {}              # side -> L mask, SEE_THROUGH
-
-
-def _under_glass(image):
-    """The corners a little darker, the middle untouched: depth, and calmer edges."""
-    side = image.width
-    if side not in _glass:
-        fall = ImageOps.invert(Image.radial_gradient("L")).resize((side, side), Image.BILINEAR)
-        # 255 in the middle, 0 at the middle of an edge and beyond: dark from 0.8 of the way on.
-        _glass[side] = fall.point([round(255 * GLASS * max(0.0, 1 - value / 51))
-                                   for value in range(256)])
-    image.paste(palette.rgb(palette.BG), mask=_glass[side])
-
-
-def _let_through(image, plain, painted, key):
-    """`key` in SEE_THROUGH of 16 px of the ground outside the `painted` area, evenly spread;
-    what was drawn on `plain` since stays whole."""
-    side = image.width
-    if side not in _holes:
-        _holes[side] = Image.new("L", (side, side))
-        _holes[side].putdata([255 * (BAYER[y % 4][x % 4] < SEE_THROUGH)
-                              for y in range(side) for x in range(side)])
-    red, green, blue = ImageChops.difference(image, plain).split()
-    drawn = ImageChops.lighter(ImageChops.lighter(red, green), blue)
-    whole = ImageChops.lighter(drawn, painted).point(lambda value: 0 if value else 255)
-    image.paste(key, mask=ImageChops.multiply(whole, _holes[side]))
-
-
 def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M, base=None,
-           ship=False, scan=False, key=None):
+           ship=False, scan=False):
     """The map, side x side, the SRV at (x, y) in the middle, north up.
 
     A crop of the kept layer with the bookmarks and the marker on top - the
@@ -1355,7 +1306,6 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
 
     `ship` draws a dashed SCAN_RADIUS_M ring around (x, y): where an SRV dropped here scans (#27).
     `scan` draws a dotted 1 px SCAN_RADIUS_M ring around (x, y): the Rhino's scanner reach (#42).
-    `key`: the window's see-through colour, for the game to show through the ground outside.
     """
     # The painted ground is never drawn finer than the full view needs: zoomed
     # in, a smaller crop of it is scaled up. Drawn at the zoomed scale, the
@@ -1370,9 +1320,6 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
     image.paste(layer, (-left, -top))
     if lside != side:
         image = image.resize((side, side), Image.BILINEAR)
-    if texture_name(coverage.ground):
-        _under_glass(image)
-    plain = image.copy() if key else None
     scale = side / (2 * view)
     spots = [(side / 2 + (mx - x) * scale, side / 2 - (my - y) * scale, *rest)
              for mx, my, *rest in marks]
@@ -1390,14 +1337,4 @@ def render(coverage, x, y, heading, side, marks=(), distances=False, view=VIEW_M
         _scan_ring(image, side, SCAN_RADIUS_M * scale)
     marker = _marker(heading, size)
     image.paste(marker, ((side - size) // 2, (side - size) // 2), marker)
-    if key:
-        mask = coverage.mask
-        per_m = mask.width / (2 * REACH_M)
-        at_x, at_y = mask.width / 2 + x * per_m, mask.height / 2 - y * per_m
-        reach = view * per_m
-        painted = mask.transform((side, side), Image.AFFINE,
-                                 (2 * reach / side, 0, at_x - reach, 0, 2 * reach / side, at_y - reach),
-                                 Image.BILINEAR)
-        _let_through(image, plain, painted, key)
-
     return image

@@ -1319,9 +1319,9 @@ def _build(root):
             _window.overrideredirect(True)
             _window.attributes("-topmost", True)
             try:
-                # coverage.SEE_THROUGH of the ground outside is drawn in KEY. It is set also because
-                # the click-through style needs a layered window to have been given attributes, and
-                # this is the call that gives them.
+                # Nothing is drawn in the key colour. It is set because the
+                # click-through style needs a layered window to have been given
+                # attributes, and this is the call that gives them.
                 _window.attributes("-transparentcolor", KEY)
                 _window.attributes("-alpha", MAP_ALPHA)
             except tk.TclError:
@@ -1511,10 +1511,7 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
           view=coverage.VIEW_M, ship=False, scan=False):
     global _photo
     unit, pad, band, width, height = _layout(side, base)
-    # Whole while it is dragged: a click on a see-through pixel goes to the game.
-    key = KEY if overlay.win32() and not (framed.on() or _placing) else None
-    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship, scan,
-                            key)
+    image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base, ship, scan)
     data = io.BytesIO()
     image.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(data=base64.b64encode(data.getvalue()))
