@@ -1,6 +1,6 @@
 # Changelog
 
-## 8.7.0 (deferred, not released)
+## 8.7.0
 
 **Added**
 
