@@ -1,0 +1,53 @@
+# E2E: manual location and seen materials (8.7.0)
+
+Harness: `rs_e2etest/seen_e2e.py`. One process, LOCALAPPDATA at `out/<harness>/`, a made-up system with
+three made-up landable bodies (journal Scan events through `main.journal_entry`), made-up bookmarks, the
+real `main.start` + `main.build` panel, `main.open_scan` and the popup `rs_ui/seenbox.py`.
+Clicks are `Button.invoke()`; keys are `event_generate`. Output: `report.txt`, `popup-*.png`, `list-*.png`.
+
+Run from the plugin folder: `py -3.13 rs_e2etest/seen_e2e.py` (Pillow, a clear screen for the grabs).
+
+## Ways it can fail
+
+- Panel: "+ Location" missing, not left of Hide, or gone while the fields are hidden.
+- Popup body: not the Status.json BodyName when near a body; not the targeted body without one;
+  Change does not list the system's landable bodies, or picking one does not change the header,
+  the ground line or the chip order.
+- No body known at all: Save writes a row with no body instead of saying what to do.
+- Location: the targeted location not filled in; 0 or empty saved; a typed loc not loading what is
+  already seen there; ticks made before the loc was typed wiped by that typing (check 6a: Platinum
+  ticked, then loc 7 typed, both stored).
+- Chips: ground materials not first / not by sheet rate; "All 38" missing or not adding the rest;
+  a seen material outside the ground hidden in the collapsed grid (it would be dropped on Save).
+- Save with no material: on a new location it must refuse and write nothing; on a location with
+  seen materials it must delete that row (checks 5a, 11d, 11e).
+- Enter does not save, Esc does not close, Save does not close.
+- Storage: schema not 3 after open; a schema-2 db not upgraded; a second Save on the same loc adds
+  a second row instead of replacing; another body's or system's row changed.
+- RhinoData: "+ Location" missing left of Fold all, or missing on a body with no bookmarks;
+  "+ Seen" missing on a loc line; seen row not under that loc only; a seen-only loc not listed;
+  summary without "N seen"; a material bookmarked at the same loc still in the seen row.
+- "+ Seen": body or loc not locked; existing seen not ticked; unticking all does not remove the row.
+- Material filter: a loc whose only match is a seen material not listed; a seen row listed under
+  another material.
+- The list is not redrawn after a Save from the panel while RhinoData is open.
+- Upload: a seen row reaches `rs_api.bookmarks()` (it must not: local only). The upload reads
+  only that (`rs_core/upload.py` `_get_new_bookmarks`, and the checksum loop over `rs_api.bookmarks()`).
+- A body neither scanned nor bookmarked: its seen materials saved but never listed.
+- Panel: the head with "+ Location" wider than the fields, so the EDMC panel grows.
+
+## What the harness replaces, and what that hides
+
+| Replaced | By | Failures it cannot see |
+|---|---|---|
+| mouse | `invoke()` on buttons and menu entries | a button off screen or under another |
+| keyboard | `event_generate("<Return>")`, `"<Escape>"` on the popup | focus not in the popup |
+| EDMC `config` | a dict | none: nothing of this is in config |
+| Status.json | written by the harness | a torn read |
+| the eye | widget texts and the grabs | whether it looks good |
+| upload | `rs_api.bookmarks()`, what the upload reads | a POST built from another source |
+
+## Not covered
+
+- EDMC's light theme on the panel button.
+- Team upload/download: seen rows are local only in 8.7.0.

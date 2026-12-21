@@ -1,0 +1,489 @@
+"""E2E harness: manual location and seen materials (8.7.0). Checks and blind spots: seen.md.
+
+Run from the plugin folder:  py -3.13 rs_e2etest/seen_e2e.py
+Writes rs_e2etest/out/<harness>/report.txt, popup-*.png and list-*.png. Exit code 1 on a failure.
+LOCALAPPDATA points at the run folder before rs_core loads; system, bodies and bookmarks are made up.
+"""
+
+import json
+import os
+import e2eout
+import sqlite3
+import sys
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.dirname(HERE)
+OUT = e2eout.fresh(__file__)
+os.makedirs(os.path.join(OUT, "RhinoSpotter", "db"))
+os.environ["LOCALAPPDATA"] = OUT
+sys.path.insert(0, PLUGIN)
+sys.path.insert(0, os.path.join(PLUGIN, "rs_uicheck"))
+sys.stdout.reconfigure(encoding="utf-8")
+
+import tkinter as tk                                                # noqa: E402
+import tkinter.messagebox                                           # noqa: E402,F401
+
+import rs_api                                                       # noqa: E402
+from rs_core import coverage, database, paths, seen, spotmark            # noqa: E402
+from rs_ui import main, minimap, scan, seenbox, widgets             # noqa: E402
+
+assert database.PATH.startswith(OUT), database.PATH
+
+SYSTEM, ADDR = "E2E Seenwick", 4242                                 # made up
+OTHER = ("E2E Otherwick", "E2E Otherwick 1", 3, ["Gold"], "other system")  # made up
+BODIES = {1: "Rocky body", 2: "Metal rich body", 3: "High metal content body"}
+B1, B2, B3 = (f"{SYSTEM} {n}" for n in BODIES)
+RADIUS = 1_500_000.0
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+
+
+class Config(dict):
+    def get_bool(self, name, default=False):
+        return self.get(name, default)
+
+    get_str = get_int = get_bool
+
+    def get_list(self, name, default=None):
+        return self.get(name, default if default is not None else [])
+
+    def set(self, name, value):
+        self[name] = value
+
+    def delete(self, name, suppress=False):
+        self.pop(name, None)
+
+
+def texts(widget):
+    """Every text of `widget` and its descendants, in pack order."""
+    found = []
+    try:
+        found.append(str(widget.cget("text")))
+    except tk.TclError:
+        pass
+    for child in widget.winfo_children():
+        found.extend(texts(child))
+    return found
+
+
+def find(widget, text, kind=widgets.Button):
+    """The first `kind` under `widget` whose text is `text`, or None."""
+    if isinstance(widget, kind) and str(widget.cget("text")) == text:
+        return widget
+    for child in widget.winfo_children():
+        hit = find(child, text, kind)
+        if hit is not None:
+            return hit
+    return None
+
+
+def status_json(**fields):
+    with open(os.path.join(OUT, "Status.json"), "w", encoding="utf-8") as handle:
+        json.dump(fields, handle)
+
+
+def rows():
+    """Every row of table seen in SYSTEM: [(body, location, materials, note)]."""
+    with sqlite3.connect(database.PATH) as conn:
+        return [(b, loc, json.loads(m), n) for b, loc, m, n in
+                conn.execute("SELECT body, location, materials, note FROM seen WHERE system = ?"
+                             " ORDER BY body, location", (SYSTEM,))]
+
+
+def box():
+    return seenbox._box if seenbox.is_open() else None
+
+
+def header_texts(popup):
+    """(body name, 'you are here' shown, ground line) of the popup's header."""
+    head = popup.winfo_children()[0]
+    labels = [w for w in head.winfo_children() if isinstance(w, tk.Label)]
+    title = next(w for w in head.winfo_children() if isinstance(w, tk.Frame))
+    name, here = [w for w in title.winfo_children() if isinstance(w, tk.Label)]
+    return str(name.cget("text")), bool(here.winfo_ismapped()), str(labels[-1].cget("text"))
+
+
+def status_text(popup):
+    return str(popup.winfo_children()[-1].cget("text"))
+
+
+def filled(popup):
+    return {name for name, chip in popup.chips.items() if chip.cget("look") == "filled"}
+
+
+def spin_of(popup):
+    return next(w for w in popup.winfo_children()[1].winfo_children() if isinstance(w, tk.Spinbox))
+
+
+def grab(root, widget, name):
+    from PIL import ImageGrab
+    import run as uicheck
+    widget.lift()
+    root.update()
+    x, y = widget.winfo_rootx(), widget.winfo_rooty()
+    w, h = widget.winfo_width(), min(widget.winfo_height(), 700)
+    covered = uicheck.foreign_windows(x, y, x + w, y + h)
+    if covered:
+        return f"covered at {covered[:2]}"
+    ratio = ImageGrab.grab().width / root.winfo_screenwidth()
+    ImageGrab.grab(bbox=tuple(int(v * ratio) for v in (x, y, x + w, y + h))).save(
+        os.path.join(OUT, name))
+    return ""
+
+
+def section_line(index):
+    section = scan._sections.get(index)
+    return str(section.line.cget("text")) if section else None
+
+
+def seen_row_text(index):
+    """Texts of the seen row under location `index`, or None without one."""
+    section = scan._sections.get(index)
+    if section is None:
+        return None
+    for row in section.box.winfo_children():
+        words = texts(row)
+        if any(t.strip() == "seen" for t in words):
+            return [t.strip() for t in words if t.strip()]
+    return None
+
+
+def run(root):
+    # 0. A schema-2 db from before 8.7.0 is upgraded in place on first open.
+    check("0a schema 3, table seen there", version() == 3 and "seen" in tables(), (version(), tables()))
+    check("0b the 8.6.0 bookmark survived the upgrade",
+          [r["material"] for r in rs_api.bookmarks()] == ["Monazite"],
+          [r.get("material") for r in rs_api.bookmarks()])
+
+    seen.put(*OTHER)
+    panel = main.build(root)
+    panel.pack()
+    root.update()
+
+    # 1. Panel: + Location left of Hide, stays while the fields are hidden.
+    add = find(panel, seenbox.ADD_TEXT)
+    hide = find(panel, "Hide")
+    check("1a + Location in the panel head, left of Hide", add is not None and hide is not None
+          and add.grid_info()["row"] == hide.grid_info()["row"]
+          and add.winfo_rootx() < hide.winfo_rootx(),
+          f"{add and add.grid_info()}, {hide and hide.grid_info()}")
+    head = add.master
+    whole = panel.winfo_reqwidth()
+    head.grid_remove()
+    root.update()
+    fields = panel.winfo_reqwidth()
+    head.grid()
+    root.update()
+    check("1c panel no wider with the head than without it", whole <= fields,
+          f"with head {whole} px, without {fields} px, count {main._scan_count.cget('text')!r}")
+    main._toggle_fields()
+    root.update()
+    check("1b + Location shown while the fields are hidden", add.winfo_ismapped()
+          and not main._card_button.winfo_ismapped(), "")
+    main._toggle_fields()
+    root.update()
+
+    # 2. Near body 2, location 7 targeted: the popup opens on them.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"Body": 2, "Name": "$SAA_Unknown_Signal:#index=7;"})
+    add.invoke()
+    root.update()
+    popup = box()
+    check("2a popup open", popup is not None, "")
+    name, here, kind = header_texts(popup)
+    check("2b header: body 2, 'you are here', its ground", name == "2" and here
+          and "Metal" in kind and "Ls" in kind, (name, here, kind))
+    check("2c location 7 from Status.json Destination", spin_of(popup).get() == "7", spin_of(popup).get())
+    check("2d window title Add location", popup.title() == "Add location", popup.title())
+
+    # 3. Chips: ground first, by sheet rate; All 38 adds the rest.
+    ground = main._register.ground(SYSTEM, B2)
+    want = sorted((m for m in spotmark.MATERIALS if main._sheet.rate(ground, m)),
+                  key=lambda m: -main._sheet.rate(ground, m))
+    order = list(popup.chips)
+    check("3a ground materials first, highest sheet rate first", want and order == want,
+          f"{order[:6]} vs {want[:6]}")
+    more = find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label)
+    check("3b 'All 38 materials' link under the chips", more is not None and more.winfo_ismapped(), "")
+    reason = grab(root, popup, "popup-ground.png")
+    check("3c grab popup-ground.png", not reason, reason)
+    more.event_generate("<Button-1>")
+    root.update()
+    check("3d after the link: all 38", len(popup.chips) == len(spotmark.MATERIALS), len(popup.chips))
+
+    # 4. Change: the system's three bodies; a pick changes header and chips.
+    change = find(popup, "Change", tk.Menubutton)
+    menu = change.nametowidget(change["menu"]) if change else None
+    labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1)] if menu else []
+    check("4a Change lists the 3 landable bodies", len(labels) == 3
+          and [lab.split()[0] for lab in labels] == ["1", "2", "3"], labels)
+    menu.invoke(2)
+    root.update()
+    name3, here3, kind3 = header_texts(popup)
+    check("4b body 3 picked: header 3, no 'you are here'", name3 == "3" and not here3, (name3, here3, kind3))
+    ground3 = main._register.ground(SYSTEM, B3)
+    want3 = sorted((m for m in spotmark.MATERIALS if main._sheet.rate(ground3, m)),
+                   key=lambda m: -main._sheet.rate(ground3, m))
+    order3 = list(popup.chips)[:len(want3)]
+    check("4c body 3: chips in its ground's sheet-rate order", ground3 != ground and order3 == want3,
+          f"{ground3}: {order3[:5]} vs {want3[:5]}")
+    menu.invoke(1)
+    root.update()
+
+    # 5. Refusals: nothing ticked; no location.
+    popup.event_generate("<Return>")
+    root.update()
+    check("5a Save with no material: refused, no row", seenbox.is_open() and rows() == []
+          and status_text(popup).startswith("Pick at least 1 material"), status_text(popup))
+    spin_of(popup).delete(0, "end")
+    popup.chips["Platinum"].invoke()
+    popup.event_generate("<Return>")
+    root.update()
+    check("5b Save with no location: refused, no row", seenbox.is_open() and rows() == []
+          and "Set the location" in status_text(popup), status_text(popup))
+    spin_of(popup).insert(0, "7")
+    root.update()
+
+    # 6. Save: two materials, one off this ground, a note; Enter saves and closes.
+    off_ground = next(m for m in spotmark.MATERIALS if m not in want)
+    popup.chips[off_ground].invoke()
+    note = next(w for w in popup.winfo_children()[1].winfo_children() if isinstance(w, tk.Entry))
+    note.insert(0, "north rim")
+    popup.event_generate("<Return>")
+    root.update()
+    stored = sorted(["Platinum", off_ground], key=spotmark.MATERIALS.index)
+    check("6a stored: body 2, loc 7, both materials, note", rows() == [(B2, 7, stored, "north rim")], rows())
+    check("6b window closed on Save", not seenbox.is_open(), "")
+    check("6c panel line says what was saved", "loc 7" in main._status_text
+          and "seen" in main._status_text, main._status_text)
+
+    # 7. Reopen: ticks and note loaded; the off-ground tick is in the collapsed grid.
+    add.invoke()
+    root.update()
+    popup = box()
+    check("7a reopened on loc 7: both ticked", filled(popup) == set(stored), sorted(filled(popup)))
+    check("7b off-ground tick shown without All 38", off_ground in popup.chips
+          and len(popup.chips) < len(spotmark.MATERIALS), len(popup.chips))
+    popup.chips[off_ground].invoke()
+    popup.event_generate("<Return>")
+    root.update()
+    check("7c second Save replaces, one row", rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
+
+    # 8. Typing a loc loads what is stored there; Esc closes without writing.
+    add.invoke()
+    root.update()
+    spin_of(box()).delete(0, "end")
+    spin_of(box()).insert(0, "3")
+    root.update()
+    empty = filled(box())
+    spin_of(box()).delete(0, "end")
+    spin_of(box()).insert(0, "7")
+    root.update()
+    check("8a typed loc 3: nothing ticked; typed loc 7: Platinum loaded",
+          empty == set() and filled(box()) == {"Platinum"}, (sorted(empty), sorted(filled(box()))))
+    box().chips["Osmium"].invoke()
+    box().event_generate("<Escape>")
+    root.update()
+    check("8b Esc closes, nothing written", not seenbox.is_open()
+          and rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
+
+    # 9. Not near a body: the targeted one, with its location; none at all: what to do.
+    status_json(Flags=0)
+    main._target = (B3, 5)
+    add.invoke()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9a no Status.json body: targeted body 3, its loc 5", name == "3" and not here
+          and spin_of(box()).get() == "5", (name, here, spin_of(box()).get()))
+    box().event_generate("<Escape>")
+    root.update()
+    main._target = None
+    add.invoke()
+    root.update()
+    popup = box()
+    name, _here, kind = header_texts(popup)
+    spin_of(popup).insert(0, "3")
+    popup.chips[next(iter(popup.chips))].invoke()
+    popup.event_generate("<Return>")
+    root.update()
+    check("9b no body: 'no body', what to do, nothing written", name == "no body"
+          and kind == seenbox.NO_BODY and status_text(popup) == seenbox.NO_BODY and len(rows()) == 1,
+          (name, kind, status_text(popup), rows()))
+    popup.event_generate("<Escape>")
+    root.update()
+
+    # 10. RhinoData on body 2: loc 7 has a Monazite bookmark; seen Monazite + Platinum there,
+    #     loc 9 seen only. The Monazite seen drops out (bookmarked).
+    seen.put(SYSTEM, B2, 7, ["Monazite", "Platinum"], "north rim")
+    seen.put(SYSTEM, B2, 9, ["Osmium", "Gold"])
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS)
+    main.open_scan()
+    scan._window.geometry("1500x700+0+0")
+    root.update()
+    scan._state["opened"].update({(B2, 7), (B2, 9)})
+    scan._draw()
+    root.update()
+    check("10a loc 7: 1 deposit, 1 seen", (section_line(7) or "").startswith("1 deposit  ·  1 seen"),
+          section_line(7))
+    check("10b loc 7 seen row: Platinum only (Monazite is bookmarked)",
+          seen_row_text(7) == ["seen", "Platinum", "north rim"], seen_row_text(7))
+    check("10c loc 9 listed with no bookmark: 0 deposits, 2 seen",
+          (section_line(9) or "").startswith("0 deposits  ·  2 seen"), section_line(9))
+    check("10d loc 9 seen row: Gold, Osmium in MATERIALS order",
+          seen_row_text(9) == ["seen", "Gold", "Osmium"], seen_row_text(9))
+    tab = scan._panes["tab"]
+    plus, fold = find(tab, seenbox.ADD_TEXT), find(tab, "Fold all")
+    check("10e + Location left of Fold all", plus is not None and fold is not None
+          and plus.winfo_rootx() < fold.winfo_rootx(), "")
+    seens = [find(scan._sections[i].arrow.master, scan.SEEN_TEXT) for i in (7, 9)]
+    check("10f + Seen on both loc lines", all(seens), seens)
+    reason = grab(root, scan._window, "list-seen.png")
+    check("10g grab list-seen.png", not reason, reason)
+
+    # 11. + Seen on loc 9: locked, ticks loaded; untick all removes the location.
+    seens[1].invoke()
+    root.update()
+    popup = box()
+    name, _here, _kind = header_texts(popup)
+    check("11a + Seen: body 2, loc 9 locked, no Change", name == "2" and spin_of(popup).get() == "9"
+          and str(spin_of(popup).cget("state")) == "disabled"
+          and find(popup, "Change", tk.Menubutton) is None, (name, spin_of(popup).get()))
+    check("11b + Seen: Gold and Osmium ticked", filled(popup) == {"Gold", "Osmium"}, sorted(filled(popup)))
+    reason = grab(root, popup, "popup-seen.png")
+    check("11c grab popup-seen.png", not reason, reason)
+    for name in ("Gold", "Osmium"):
+        popup.chips[name].invoke()
+    check("11d none ticked: Save says it removes", "Save removes" in status_text(popup), status_text(popup))
+    popup.event_generate("<Return>")
+    root.update()
+    check("11e loc 9 gone from table and list", all(loc != 9 for _b, loc, _m, _n in rows())
+          and 9 not in scan._sections, (rows(), list(scan._sections)))
+
+    # 12. RhinoData + Location on body 2, loc 12: list redrawn with it.
+    plus = find(scan._panes["tab"], seenbox.ADD_TEXT)
+    plus.invoke()
+    root.update()
+    popup = box()
+    spin_of(popup).delete(0, "end")
+    spin_of(popup).insert(0, "12")
+    popup.chips["Platinum"].invoke()
+    popup.event_generate("<Return>")
+    root.update()
+    check("12 RhinoData + Location: loc 12 listed after Save", 12 in scan._sections
+          and (section_line(12) or "").startswith("0 deposits  ·  1 seen"),
+          (list(scan._sections), section_line(12)))
+
+    # 12b. A body with no bookmark: + Location there, the popup on that body.
+    scan._state["body"] = B1
+    scan._draw()
+    root.update()
+    plus = find(scan._panes["tab"], seenbox.ADD_TEXT)
+    if plus is not None:
+        plus.invoke()
+        root.update()
+    name = header_texts(box())[0] if box() else None
+    check("12b body 1, no bookmark: + Location listed, popup on body 1", plus is not None and name == "1",
+          name)
+    if box():
+        box().event_generate("<Escape>")
+    # 12c. A body neither scanned nor bookmarked, seen materials only: listed with them.
+    ghost = f"{SYSTEM} 9"
+    seen.put(SYSTEM, ghost, 4, ["Gold"])
+    scan._state["body"] = ghost
+    scan._state["opened"].add((ghost, 4))
+    scan._draw()
+    root.update()
+    check("12c unscanned body with seen only: listed, loc 4 with Gold",
+          scan._panes["body"]["name"] == ghost and seen_row_text(4) == ["seen", "Gold"],
+          (scan._panes["body"]["name"], seen_row_text(4)))
+    seen.put(SYSTEM, ghost, 4, [])
+    scan._state["body"] = B2
+    scan._draw()
+    root.update()
+
+    # 13. Panel Save while RhinoData is open: list redrawn.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"Body": 2, "Name": "$SAA_Unknown_Signal:#index=14;"})
+    add.invoke()
+    root.update()
+    box().chips["Osmium"].invoke()
+    box().event_generate("<Return>")
+    root.update()
+    check("13 panel Save with RhinoData open: loc 14 listed", 14 in scan._sections, list(scan._sections))
+
+    # 14. Material filter Platinum: loc 7 (seen only) and 12 listed, 14 (Osmium) not.
+    main._filter.set("Platinum")
+    root.update()
+    shown = set(scan._sections)
+    check("14a filter Platinum: loc 7 and 12 by their seen rows, not 14", shown == {7, 12}, sorted(shown))
+    check("14b loc 7 under Platinum: 0 deposits, 1 seen",
+          (section_line(7) or "").startswith("0 deposits  ·  1 seen"), section_line(7))
+    main._filter.set(main.ALL_MATERIALS)
+    root.update()
+
+    # 15. Local only: no seen material reaches the bookmarks the upload reads.
+    check("15 rs_api.bookmarks(): only the one bookmark",
+          [r["material"] for r in rs_api.bookmarks()] == ["Monazite"],
+          [r.get("material") for r in rs_api.bookmarks()])
+    check("16 other bodies untouched", all(b == B2 for b, *_ in rows()), rows())
+    other = seen.for_system(OTHER[0])
+    check("17 another system's row untouched",
+          other == {OTHER[1]: {OTHER[2]: {"materials": OTHER[3], "note": OTHER[4]}}}, other)
+
+
+def version():
+    with sqlite3.connect(database.PATH) as conn:
+        return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def tables():
+    with sqlite3.connect(database.PATH) as conn:
+        return sorted(r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'"))
+
+
+# An 8.6.0 db: schema 2, no table seen, one bookmark at loc 7 of body 2.
+with sqlite3.connect(database.PATH) as conn:
+    conn.executescript(database.SCHEMA)
+    conn.execute("DROP TABLE seen")
+    conn.execute("PRAGMA user_version = 2")
+with sqlite3.connect(database.PATH) as conn:
+    record = {"system": SYSTEM, "planet_name": B2, "location_index": 7, "commodity": "Monazite",
+              "rigs": 3, "amount": "High", "latitude": 1.0, "longitude": 2.0, "planet_radius": RADIUS,
+              "marked_at": "2026-12-01T10:00:00+00:00"}
+    database.write_bookmark(conn, record)
+
+# A running EDMC holds the hotkeys: main.start's 'keys taken' warning would wait for OK.
+tk.messagebox.showwarning = lambda title, text, **_: print(f"popup not shown: {title}")
+minimap.config = main.config = Config({minimap.PANEL_KEY: True})
+paths.journal_dir = lambda: OUT
+coverage.clear_old_textures = lambda: None
+main.start(PLUGIN)
+main.journal_entry("E2E", False, SYSTEM, None,
+                   {"event": "FSDJump", "StarSystem": SYSTEM, "SystemAddress": ADDR}, {})
+for number, kind in BODIES.items():
+    main.journal_entry("E2E", False, SYSTEM, None, {
+        "event": "Scan", "ScanType": "Detailed", "StarSystem": SYSTEM, "SystemAddress": ADDR,
+        "BodyName": f"{SYSTEM} {number}", "BodyID": number, "PlanetClass": kind,
+        "Landable": True, "DistanceFromArrivalLS": 100.0 * number, "SurfaceGravity": 1.0,
+        "Radius": RADIUS, "Volcanism": ""}, {})
+root = tk.Tk()
+root.geometry("+20+20")
+try:
+    run(root)
+except Exception:
+    check("harness ran without an exception", False, traceback.format_exc())
+finally:
+    main.stop()
+    root.destroy()
+
+lines = [f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  [{detail}]" if detail else "")
+         for name, ok, detail in results]
+lines.append(f"{sum(ok for _n, ok, _d in results)}/{len(results)} passed")
+print("\n".join(lines))
+with open(os.path.join(OUT, "report.txt"), "w", encoding="utf-8") as handle:
+    handle.write("\n".join(lines) + "\n")
+sys.exit(0 if results and all(ok for _n, ok, _d in results) else 1)

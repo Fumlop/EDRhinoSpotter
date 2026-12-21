@@ -43,9 +43,9 @@ LEGACY_ROOT = os.path.join(os.path.expanduser("~"), "RhinoSpotter")
 DIR = os.path.join(ROOT, "db")
 PATH = os.path.join(DIR, "rhinospotter.db")
 
-# PRAGMA user_version. 2 added meta. Every table is CREATE ... IF NOT EXISTS,
+# PRAGMA user_version. 2 added meta, 3 seen. Every table is CREATE ... IF NOT EXISTS,
 # so an older file is upgraded by running the schema again.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 TIMEOUT_S = 5.0
 BACKUPS_KEPT = 2
 
@@ -81,6 +81,14 @@ CREATE TABLE IF NOT EXISTS maps (
 CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT);
+CREATE TABLE IF NOT EXISTS seen (
+    system TEXT NOT NULL,
+    body TEXT NOT NULL,
+    location INTEGER NOT NULL,
+    materials TEXT NOT NULL,
+    note TEXT,
+    saved_at TEXT,
+    PRIMARY KEY (system, body, location));
 """
 
 # Bumped after every committed bookmark change, so the minimap knows when to
