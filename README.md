@@ -156,6 +156,8 @@ Borderless or windowed mode only.
 - Teal is the ground you have driven. Your bookmarks are light dots with one to three letters for the material;
   a ring round the dot is the medal (4 rigs and more), a grey empty one is depleted.
 - A thin line is the last 5 km you drove, fading out: orange since your last bookmark, white before it.
+- In the Rhino, under the map: its load of 72 t and the tons free in the ship's hold; the hold's bar is the same width
+  for every ship. The ship's hold is read when the SRV docks; until then it says "Ship: dock once".
 - In the ship, under 2 km over a saved map: the map, with a dashed 2 km ring where an SRV dropped here would scan.
 - No saved map there, but a bookmark within 10 km (yours or a teammate's): an empty map with the dots, and the way to the nearest active one.
 - At 2x zoom: a solid line to the nearest bookmark of the same material, a dotted one to the next cheaper one.
@@ -302,6 +304,7 @@ Other plugins and tools read bookmarks through `rs_api.py`: [docs/API.md](docs/A
 
 - **Where to land:** every landable body of the system with the materials its ground carries.
 - **Material filter:** only grounds that ever carried it; type a letter in the menu to jump to it. The gear beside it picks which materials the lists offer.
+- **Amount filter:** Hot (Amount High, Medium), Cold (Low, not read) or Depleted bookmarks only.
 - **Bookmarks:** material, rigs, amount, density and position of the deposit you stand on; a second press on the spot updates it, material too.
 - **Medals:** bronze 4, silver 5, gold 6-7 rigs in one spot, on the body, the location and the bookmark.
 - **Clusters:** a location's bookmarks grouped by the spot with the most rigs and everything within the golden radius.

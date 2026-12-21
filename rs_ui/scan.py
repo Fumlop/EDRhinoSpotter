@@ -126,7 +126,12 @@ _state = {
     "systems": False,     # the rail lists the systems with bookmarks, not the bodies
     "here": None,         # _key() of the bookmark within yields.ATTRIBUTE_M of the SRV
     "here_picked": None,  # the last "here" put on the card; a hand pick after it stays
+    "amount": "All",      # AMOUNT FILTER, one of AMOUNTS
 }
+
+# AMOUNT FILTER under MATERIAL FILTER: _amount_keeps.
+AMOUNTS = ("All", "Hot", "Cold", "Depleted")
+_amount_var = None       # tk.StringVar of the AMOUNT FILTER menu: Tk drops an unreferenced one
 
 # The Mined labels of the drawn rows by _key(), and the card's {"key", "label"}
 # (label None: no tons line): refresh_mined() sets their text without a redraw.
@@ -305,6 +310,24 @@ def _raise():
     _window.focus_force()
 
 
+def _amount_keeps(record):
+    """Whether AMOUNT FILTER leaves `record` in the list. Hot: Amount High or Medium; Cold: Low or
+    unread; Depleted: cards.depleted, which neither Hot nor Cold takes."""
+    picked = _state["amount"]
+    if picked == "All":
+        return True
+    if cards.depleted(record):
+        return picked == "Depleted"
+    return picked == ("Hot" if record.get("amount") in ("High", "Medium") else "Cold")
+
+
+def _pick_amount(value):
+    _state["amount"] = value
+    _reset()
+    _to_top()
+    _draw()
+
+
 def _reset(**changes):
     """Clear the picked bookmark and map, the unfolded ground and the status line; apply `changes`."""
     _state.update(selected=None, map=None, ground=None, grounds_for=None, status="")
@@ -357,8 +380,9 @@ def _mark_here():
                                status.get("Latitude"), status.get("Longitude"),
                                status.get("PlanetRadius"))
         record = found[0] if found else None
-    # A bookmark the material filter hides cannot be shown or picked.
-    if record and focus and (record.get("commodity") or "").lower() != focus.lower():
+    # A bookmark the material or amount filter hides cannot be shown or picked.
+    if record and (focus and (record.get("commodity") or "").lower() != focus.lower()
+                   or not _amount_keeps(record)):
         record = None
     key = _key(record) if record else None
     if key == _state["here"]:
@@ -575,16 +599,16 @@ def _bodies(register, sheet, focus):
             row["short"] = name[len(prefix):] if name.startswith(prefix) else name
             row["ground"] = ground
             row["marks"] = marked.get(name) or []
-            row["shown"] = [r for r in row["marks"]
-                            if not focus
-                            or (r.get("commodity") or "").lower() == focus.lower()]
+            row["shown"] = [r for r in row["marks"] if _amount_keeps(r)
+                            and (not focus
+                                 or (r.get("commodity") or "").lower() == focus.lower())]
             listed.append(row)
     # Bookmarked bodies the register lacks (issue 23): listed last, ground None.
     known = {body["name"] for _, found in by_ground for body in found}
     for name in sorted(set(marked) - known - {None}):
         marks = marked[name]
-        shown = [r for r in marks
-                 if not focus or (r.get("commodity") or "").lower() == focus.lower()]
+        shown = [r for r in marks if _amount_keeps(r)
+                 and (not focus or (r.get("commodity") or "").lower() == focus.lower())]
         if focus and not shown and name != _state["body"]:
             continue
         listed.append({"name": name, "ground": None, "marks": marks, "shown": shown,
@@ -1022,7 +1046,7 @@ def _rail_body(parent, entry):
 
 
 def _picker(parent, variable, materials, focus):
-    """MATERIAL FILTER: an OptionMenu on the panel's own `variable`, the gear, a hint line.
+    """MATERIAL FILTER: an OptionMenu on the panel's own `variable`, the gear; AMOUNT FILTER under it.
 
     No trace added here: one per open would draw the window once per open on each pick.
     """
@@ -1040,21 +1064,32 @@ def _picker(parent, variable, materials, focus):
         gear.pack(side="right")
         widgets.tooltip(gear, "Setting available materials")
 
-    picker = tk.OptionMenu(box, variable, *materials)
-    picker.config(**widgets.BORDER, bg=BG, fg=FG, activebackground=BG, activeforeground=ACCENT,
-                  anchor="w", padx=6, pady=2, font=("Segoe UI", 10))
-    picker["menu"].config(bg=PANEL, fg=FG, activebackground=ACCENT,
-                          activeforeground=BG, borderwidth=1,
-                          activeborderwidth=0, tearoff=False,
-                          font=("Segoe UI", 9))
+    picker = _styled(tk.OptionMenu(box, variable, *materials))
     widgets.letter_jump(picker)
     if len(materials) < 2:          # ALL_MATERIALS only
         widgets.no_materials_hint(picker)
     picker.pack(fill="x", pady=(4, 0))
-    tk.Label(box, text=f"Only {_short(focus)}, everywhere." if focus
-                       else "The rail counts and the list follow it.",
-             bg=PANEL, fg=DIM, anchor="w", justify="left", font=("Segoe UI", 8),
-             wraplength=RAIL_WIDTH - 26).pack(fill="x", pady=(4, 0))
+    _amount_picker(box)
+
+
+def _styled(picker):
+    """`picker`, an OptionMenu of the rail, in the rail's colours and fonts."""
+    picker.config(**widgets.BORDER, bg=BG, fg=FG, activebackground=BG, activeforeground=ACCENT,
+                  anchor="w", padx=6, pady=2, font=("Segoe UI", 10))
+    picker["menu"].config(bg=PANEL, fg=FG, activebackground=ACCENT, activeforeground=BG,
+                          borderwidth=1, activeborderwidth=0, tearoff=False, font=("Segoe UI", 9))
+    return picker
+
+
+def _amount_picker(box):
+    """AMOUNT FILTER: All / Hot / Cold / Depleted, on _state["amount"]; a pick redraws."""
+    global _amount_var
+    tk.Label(box, text="AMOUNT FILTER", bg=PANEL, fg=DIM, anchor="w",
+             font=("Segoe UI", 8)).pack(fill="x", pady=(8, 0))
+    _amount_var = tk.StringVar(box, value=_state["amount"])
+    picker = _styled(tk.OptionMenu(box, _amount_var, *AMOUNTS, command=_pick_amount))
+    picker.pack(fill="x", pady=(4, 0))
+    widgets.tooltip(picker, "Hot: High, Medium. Cold: Low, not read.")
 
 
 # ----------------------------------------------------------------- the middle
@@ -1116,7 +1151,7 @@ def _heading(parent, sheet, focus, body, records, maps, mapped, materials):
          "mapped", bool(maps))
     held = len(body["marks"])
     _tab(title, f"Bookmarks {len(records)}"
-         + (f" of {held}" if focus and held != len(records) else ""), "bookmarks", True)
+         + (f" of {held}" if held != len(records) else ""), "bookmarks", True)
 
     tk.Label(parent, text=_about(body), bg=BG, fg=DIM, anchor="w",
              font=("Segoe UI", 9)).pack(fill="x", pady=(4, 0))
@@ -1624,6 +1659,8 @@ def _empty_card(box, body):
         hint = "No bodies in this system yet. The middle pane says what to do."
     elif _state["view"] == "mapped":
         hint = "No map of this body has been saved yet."
+    elif body["marks"] and not body["shown"]:
+        hint = "The filters on the left hide every bookmark here. Set them to All."
     elif not body["shown"]:
         hint = "No bookmarks on this body yet. Mark one in the SRV and it lands here."
     else:

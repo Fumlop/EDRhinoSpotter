@@ -819,6 +819,7 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
         _cmdr = cmdr
 
     minimap.srv_event(entry)
+    minimap.cargo_event(entry)
     hotkey.chat(entry)
 
     # Landing or dropping the SRV fills Loc in. The nearest bookmark within 3 km

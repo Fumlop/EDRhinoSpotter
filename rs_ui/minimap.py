@@ -27,7 +27,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import font as tkfont, messagebox
 
-from rs_core import (arrow, cards, coverage, coverstore, database, grounds, guide, migrate,
+from rs_core import (arrow, cards, cargo, coverage, coverstore, database, grounds, guide, migrate,
                      palette, rigplan, shade, spansh, spotmark, store, trail)
 from rs_core.logging import logger
 from rs_ui import framed, hotkey, overlay, pages, rigradar, uiscale
@@ -60,6 +60,8 @@ POS_KEY = "rhinospotter_minimap_xy"
 WINDOW_KEY = "rhinospotter_minimap_window_xy"    # position as a normal window (rs_ui.framed)
 ZOOM_KEY = "rhinospotter_minimap_zoom"
 SRV_KEY = "rhinospotter_srv_type"
+# The ship's hold as "used,capacity" t: a login in the SRV reads it only at DockSRV (rs_core.cargo).
+HOLD_KEY = "rhinospotter_ship_hold"
 # The materials the lists offer, picked on the settings tab. Not a minimap
 # setting - it lives here because this is the file that draws the settings tab.
 MATERIALS_KEY = "rhinospotter_materials"
@@ -124,6 +126,7 @@ _notice = None           # (text, until monotonic) on the hint line, e.g. "set c
 _writes = store.Debounced(write=coverstore.save)     # one pending save per (body, name)
 _in_srv = False
 _srv_type = None         # SRVType of the last LaunchSRV; None: not seen, read from config
+_hold = None             # cargo.Hold, built from HOLD_KEY on the first journal entry
 _failed = False          # a draw that raised: stay down until the next launch
 _marks = None            # ((system, body, bookmark revision), [(lat, lon, code, depleted), ...])
 _why = None              # why the map is down, logged when it changes (debug only)
@@ -439,6 +442,27 @@ def srv_event(entry):
         config.set(SRV_KEY, _srv_type)
 
 
+def _ship_hold():
+    """cargo.Hold, seeded from HOLD_KEY the first time."""
+    global _hold
+    if _hold is None:
+        used = capacity = None
+        saved = config.get_str(HOLD_KEY, default="") if config is not None else ""
+        try:
+            used, capacity = (int(part) for part in saved.split(","))
+        except ValueError:
+            pass                 # unset or unreadable: unread until the next DockSRV
+        _hold = cargo.Hold(used, capacity)
+    return _hold
+
+
+def cargo_event(entry):
+    """A journal line: Cargo, CargoTransfer, Loadout into the hold; the hold saved to HOLD_KEY."""
+    hold = _ship_hold()
+    if hold.event(entry) and config is not None and hold.free() is not None:
+        config.set(HOLD_KEY, f"{hold.used},{hold.capacity}")
+
+
 def in_rhino():
     """Whether the SRV is the Rhino. Not knowing counts as yes: a map missing a
     Rhino drive is worse than one painted by another SRV."""
@@ -612,6 +636,8 @@ def _show_map(root, status, system, lat, lon, heading, in_reach, body, ship=Fals
     where = corner()
     x, y = _coverage.xy(lat, lon)
     header = _header(status, body, system)
+    hold = _ship_hold()
+    load = None if ship or not in_rhino() else (hold.rhino, hold.free(), hold.capacity)
     marks = tuple((*_coverage.xy(mlat, mlon), code, depleted, value, rigs)
                   for mlat, mlon, code, depleted, value, rigs in _bookmarks(system, body))
     # What a picture is of, at the precision it is drawn at: a map pixel of
@@ -623,12 +649,12 @@ def _show_map(root, status, system, lat, lon, heading, in_reach, body, ship=Fals
              side, zoom(), where, in_reach, header, _coverage.version,
              _distances_shown(),
              tuple(round(v) for v in _coverage.anchor()), _coverage.centered,
-             _coverage.border_m, _hint(), marks, ship, _is_unmapped())
+             _coverage.border_m, _hint(), marks, ship, _is_unmapped(), load)
     if state != _drawn:
         _draw(side, x, y, heading, in_reach, header, marks, _distances_shown(), base, view, ship,
-              not ship and scan_ring(), () if ship else _trail.on(_coverage, x, y))
+              not ship and scan_ring(), () if ship else _trail.on(_coverage, x, y), load)
         _drawn = state
-    _place(side, where, rect, base)
+    _place(side, where, rect, base, load is not None)
 
 
 def center_here():
@@ -1141,14 +1167,14 @@ def _preview():
     height = rect[3] - rect[1] if rect else None
     base = coverage.map_side(height)
     side = coverage.map_side(height, zoom())
-    unit, _, _, width, full = _layout(side, base)
+    unit, _, _, width, full = _layout(side, base, in_rhino())
     _canvas.delete("all")
     _canvas.create_rectangle(1, 1, width - 2, full - 2, outline=palette.ACCENT, width=2)
     _canvas.create_text(width / 2, full / 2, text="Minimap\n\ndrag it here\ndouble-click or Esc",
                         fill=palette.FG, justify="center",
                         font=uiscale.fixed(("Segoe UI", max(9, round(10 * unit)), "bold")))
     _drawn = None                            # the SRV draws over it on its next tick
-    _place(side, corner(), rect, base)
+    _place(side, corner(), rect, base, in_rhino())
 
 
 def _take(event):
@@ -1341,6 +1367,9 @@ KEY_HEAD, KEY_ROW, KEY_CAP = 21, 24, 20
 # Points at a 240 px map.
 KEY_FONT, KEY_HEAD_FONT = ("Segoe UI Semibold", 12), ("Segoe UI", 11)
 _caps = {}               # (width, height, border) -> PhotoImage of a key
+# The cargo row under the map in the Rhino, px at a 240 px map: bar height, the row's growth over
+# the distance row, the Rhino bar's share of the row's width.
+LOAD_BAR, LOAD_GROW, LOAD_SPLIT = 5, 10, 0.3
 
 
 def _cap(width, height, border):
@@ -1408,10 +1437,11 @@ def _fitting(text, font, unit, room):
     return (family, -max(7, int(-made[1] * room / wide)))
 
 
-def _layout(side, base=None):
+def _layout(side, base=None, load=False):
     """(unit, padding, text band, window width, window height) for a map this
     wide. The header over the map, the distance row under it, then the shortcuts: KEY_HEAD
-    and len(KEY_ROWS) rows of KEY_ROW, px at a 240 px map.
+    and len(KEY_ROWS) rows of KEY_ROW, px at a 240 px map. `load`: the cargo row instead of the
+    distance row, LOAD_GROW px higher.
 
     `base` is the side the map would have at 1x. Everything round the map - the
     padding, the text bands and the type in them - is measured from that, so
@@ -1422,14 +1452,15 @@ def _layout(side, base=None):
     pad = max(6, round(8 * unit))
     band = max(18, round(22 * unit))
     keys = round((KEY_HEAD + len(KEY_ROWS) * KEY_ROW) * unit)
-    return unit, pad, band, side + 2 * pad, side + 2 * band + keys + 2 * pad
+    grow = round(LOAD_GROW * unit) if load else 0
+    return unit, pad, band, side + 2 * pad, side + 2 * band + keys + 2 * pad + grow
 
 
-def _place(side, where, rect, base=None):
+def _place(side, where, rect, base=None, load=False):
     """Into the corner or the dragged position, shown, and on top: moved every
     tick, HWND_TOPMOST re-sent every overlay.TOPMOST_EVERY_S and on a re-show."""
     global _placed, _shown
-    _, _, _, width, height = _layout(side, base)
+    _, _, _, width, height = _layout(side, base, load)
     if framed.on():
         if (width, height) != _placed:
             _canvas.config(width=width, height=height)
@@ -1488,9 +1519,11 @@ def _header(status, body, system):
 
 
 def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base=None,
-          view=coverage.VIEW_M, ship=False, scan=False, way=()):
+          view=coverage.VIEW_M, ship=False, scan=False, way=(), load=None):
+    """`load`: (Rhino t, hold t free or None, hold t or None) - the cargo row under the map,
+    the distance moved into the header and km² onto the map's bottom right corner."""
     global _photo
-    unit, pad, band, width, height = _layout(side, base)
+    unit, pad, band, width, height = _layout(side, base, load is not None)
     image = coverage.render(_coverage, x, y, heading, side, marks, distances, view, base,
                             ship, scan, way)
     data = io.BytesIO()
@@ -1526,18 +1559,72 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
     label = "Center" if _coverage.centered else "Droppoint"
     if _is_unmapped():
         label = _unmapped[1]
-    _canvas.create_text(pad, foot,
-                        text=f"{label}  {guide.metres(distance)} "
-                             f"{guide.compass(coverage.bearing(x, y, to_x, to_y))}",
-                        fill=palette.GOOD, font=small, anchor="w")
+    way_text = (f"{label}  {guide.metres(distance)} "
+                f"{guide.compass(coverage.bearing(x, y, to_x, to_y))}")
+    if load is None:
+        _canvas.create_text(pad, foot, text=way_text, fill=palette.GOOD, font=small, anchor="w")
+        area_at, area_anchor = (width - pad, foot), "e"
+    else:
+        # Header: right of the body, left of "N ↑", smaller where both would not fit.
+        measure = tkfont.Font(root=_canvas, font=small).measure
+        right = width - pad - measure("N ↑") - 8 * unit
+        room = right - pad - measure(header) - 8 * unit
+        _canvas.create_text(right, pad + band / 2, text=way_text, fill=palette.GOOD, anchor="e",
+                            font=_fitting(way_text, ("Consolas", 9), unit, room), tags="way")
+        area_at, area_anchor = (pad + side - 6 * unit, top + side - 3 * unit), "se"
+        _load_row(load, foot, width, pad, unit)
+        foot += round(LOAD_GROW * unit)
     notice = _hint() or ("No map yet: drive the Rhino" if _is_unmapped() else "")
     following = hotkey.CENTER if not (_coverage.centered or ship or _is_unmapped()) else hotkey.MARK
     _shortcuts(foot + band / 2, width, pad, unit, notice, following)
     if _is_unmapped():
         pass                     # 0 km² painted: the line above says so
     elif in_reach:
-        _canvas.create_text(width - pad, foot, text=f"{_coverage.painted_km2():.0f} km²",
-                            fill=palette.ACCENT, font=bold, anchor="e")
+        _canvas.create_text(*area_at, text=f"{_coverage.painted_km2():.0f} km²",
+                            fill=palette.ACCENT, font=bold, anchor=area_anchor, tags="area")
     else:
-        _canvas.create_text(width - pad, foot, text="out of range",
-                            fill=palette.WARN, font=bold, anchor="e")
+        _canvas.create_text(*area_at, text="out of range",
+                            fill=palette.WARN, font=bold, anchor=area_anchor, tags="area")
+
+
+def _load_row(load, y, width, pad, unit):
+    """'Rhino 12/72 t' over its bar, '›', 'Ship 200 t free' over the hold's bar. The hold's bar
+    is full width for every ship: hold used in ACCENT, the Rhino's load hatched after it."""
+    rhino, free, capacity = load
+    rhino_text = f"Rhino {rhino}/{cargo.RHINO_T} t"
+    ship_text = ("Ship: dock once" if free is None else
+                 f"Ship only {free} t free" if rhino > free else f"Ship {free} t free")
+    font = _fitting(f"{rhino_text}  {ship_text}", ("Consolas", 9), unit, width - 2 * pad)
+    bar = max(4, round(LOAD_BAR * unit))
+    row_y = y - 3 * unit
+    bar_y = row_y + 8 * unit
+    split = pad + (width - 2 * pad) * LOAD_SPLIT
+    gap = 12 * unit
+    full = rhino >= cargo.RHINO_T
+    _canvas.create_text(pad, row_y, text=rhino_text, anchor="w", font=font,
+                        fill=palette.WARN if full else palette.SRV, tags="rhino")
+    _bar(pad, bar_y, split, bar, min(1.0, rhino / cargo.RHINO_T), palette.SRV, tag="rhino_bar")
+    _canvas.create_text(split + gap / 2, bar_y + bar / 2, text="›", fill=palette.MUTED, font=font)
+    short = free is not None and rhino > free
+    colour = palette.MUTED if free is None else palette.WARN if short else palette.ACCENT
+    _canvas.create_text(width - pad, row_y, text=ship_text, anchor="e", font=font, fill=colour,
+                        tags="ship")
+    used, ghost = (0.0, 0.0) if free is None else ((capacity - free) / capacity,
+                                                   min(rhino, free) / capacity)
+    _bar(split + gap, bar_y, width - pad, bar, used, palette.ACCENT, ghost, tag="ship_bar")
+
+
+def _bar(x0, y0, x1, height, part, colour, ghost=0.0, tag="bar"):
+    """A bar from x0 to x1: `part` (0-1) filled in `colour`, `ghost` after it hatched, rest RULE.
+    Items tagged `tag`, plus "fill", "hatch" and "frame"."""
+    y1 = y0 + height
+    _canvas.create_rectangle(x0, y0, x1, y1, fill=palette.RULE, outline="", tags=tag)
+    end = x0 + (x1 - x0) * part
+    if part > 0:
+        _canvas.create_rectangle(x0, y0, end, y1, fill=colour, outline="", tags=(tag, "fill"))
+    if ghost > 0:                # 1 line at least: 12 t of 1282 t is 1 px
+        hatch, stop = end + 1, min(x1, max(end + 2, end + (x1 - x0) * ghost))
+        while hatch < stop:
+            _canvas.create_line(hatch, y0, hatch, y1, fill=colour, tags=(tag, "hatch"))
+            hatch += 3
+    _canvas.create_rectangle(x0, y0, x1, y1, outline=palette.EDGE, tags=(tag, "frame"))

@@ -178,6 +178,10 @@ No tkinter anywhere in here.
   anything `cards.nearby` finds, and saves the rest with `commander`
   `@Import-Shared` (`IMPORTED_BY`). the import box in the RhinoData middle pane
   (scan._import_strip, under the bookmarks) calls it on the pasted text.
+- **[cargo.py](rs_core/cargo.py)** - tons in the Rhino and the ship's hold from the journal
+  (`Cargo` Vessel SRV/Ship, `CargoTransfer`, `Loadout` CargoCapacity); `RHINO_T` 72 t. The minimap
+  keeps one `Hold` and saves used,capacity to `rhinospotter_ship_hold`: a login in the SRV writes
+  no ship `Cargo` until DockSRV. No tkinter.
 - **[yields.py](rs_core/yields.py)** - tons refined at a bookmark. One
   `MiningRefined` is 1 t, placed by the Status.json reading at that moment -
   the event carries no position. `ATTRIBUTE_M` is a 175 m radius,
@@ -311,7 +315,8 @@ Everything in here imports tkinter.
   side, at 60% of the screen. The rail's head counts the whole database
   (`_totals`: systems with bookmarks, bookmarks, bodies, maps), read on every
   draw. Its `N bookmarks` folds (`_state["systems"]`): unfolded, the rail lists
-  the systems with bookmarks under the material picker, in place of the shown
+  the systems with bookmarks under the material picker and AMOUNT FILTER (`_amount_keeps`,
+  `_state["amount"]`, filters `shown` with the material), in place of the shown
   system's heading and bodies; a row shows that system (`_pick_system`).
   The rail lists every landable body with its
   distance, locations and bookmark count; the middle holds the picked body's
@@ -331,7 +336,8 @@ Everything in here imports tkinter.
   time (`_state["ground"]`): on open the ground of the picked body; with a material, grounds sorted
   by its sheet rate, highest first, no row last.
 - **[minimap.py](rs_ui/minimap.py)** - the minimap window and its settings
-  tab. No timer of its own: `main._poll_landed` hands it the Status.json it
+  tab. In the Rhino (not the ship view) the row under the map is the cargo row (`_load_row`, `cargo.Hold`,
+  `LOAD_GROW` px higher) and the distance sits in the header. No timer of its own: `main._poll_landed` hands it the Status.json it
   already read, and nothing raises back into that poll. Shown while the InSRV
   flag is set; with `rhinospotter_minimap_ship` (default on) also in the
   ship under `SHIP_CEILING_M` (radar range) over a map with a centre or a
@@ -444,6 +450,10 @@ mapping the unit tests it replaced.
 - **gear_e2e.py** - the gear beside MATERIAL FILTER: placement, tooltip, the
   dialog saving `rhinospotter_materials` and refilling both lists; the
   Settings path of the same dialog.
+- **cargo_e2e.py** - the minimap's cargo row: the real 171 t journal replayed through
+  `load.journal_entry`, the saved hold, a ship swap, three map sizes, bar widths and fills.
+- **hotcold_e2e.py** - AMOUNT FILTER: each pick through its menu, with the material filter,
+  every bookmark hidden, the SRV at a hidden bookmark, the tooltip.
 - **rigradar_e2e.py** - scripted button state through the real press thread,
   `_on_ui`, Status.json, CSV and radar window; checks run on a driver thread
   because `_on_ui` needs the mainloop.
