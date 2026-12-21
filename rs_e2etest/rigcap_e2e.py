@@ -84,8 +84,10 @@ with database.connect() as first:
         begun = "ok"
     except sqlite3.OperationalError as err:
         begun = str(err)
-check("1 opening the 8.2.3 db: schema 2, rows unchanged, the caller's BEGIN works",
-      version() == 2 and raw() == before and begun == "ok", f"{version()} {raw()} {begun}")
+# Schema 2 -> SCHEMA_VERSION (8.7.0: table seen) adds a table and touches no bookmark row.
+check("1 opening the 8.2.3 db: schema upgraded, rows unchanged, the caller's BEGIN works",
+      version() == database.SCHEMA_VERSION and raw() == before and begun == "ok",
+      f"{version()} {raw()} {begun}")
 
 ids, _, _ = team.apply([deposit(1, 6), deposit(2, 6)])
 check("2 the capped deposits downloaded again (6, team server 2.1.3): local 9 and 12 now 6",

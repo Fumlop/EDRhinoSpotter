@@ -1,5 +1,19 @@
 # Changelog
 
+## 8.7.0
+
+**Added**
+
+- "+ Location" in the panel (left of Hide) and in RhinoData (left of Fold all): a window to note what a mining location carries without prospecting it. The body in large type with "you are here" (Status.json BodyName, else the targeted body), Change lists the system's landable bodies; Location filled from the targeted one; materials as chips A-Z, only those the sheet has on the body's ground until "All 38 materials" shows the rest; an optional note. Enter saves, Esc closes. No coordinates, map or bookmark.
+- RhinoData: "+ Seen" on every loc line opens the same window on that body and location, the materials seen there ticked; untick all and Save removes them. Seen materials show as one row under the loc's deposits; a loc with nothing else reads "0 deposits · N seen". A material bookmarked at the same loc drops out of the row. The material filter lists a loc by its seen materials. A body neither scanned nor bookmarked is listed once it has seen materials.
+- Database table `seen` (schema 4; 3 was stamped on dev dbs by the unreleased 8.2.4 rigs cap and is skipped), one row per system, body and location; created on the first start after the update. Local only: never uploaded.
+- The Add location window stays on its own over the game: a click in it no longer brings RhinoData up over Elite.
+- "+ Location" takes the body Status.json names without coordinates too (docked, orbit) when it is a landable body of the system.
+
+**Tests**
+
+- `seen_e2e.py` (premise `seen.md`): a db stamped 3 without table `seen` upgraded, BodyName without coordinates, the panel button, the popup's body, location, chips, Change, refusals, Save, reload and replace, Esc, no body, the RhinoData rows, a body with no bookmark, an unscanned body, + Seen, untick to remove, redraw after a panel Save, the material filter, nothing in `rs_api.bookmarks()`. `fold_e2e.py` check 14: 4 buttons on a loc line.
+
 ## 8.6.0
 
 **Added**

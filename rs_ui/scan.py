@@ -17,10 +17,10 @@ from types import SimpleNamespace
 from PIL import Image
 
 from rs_core import (arrow, bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
-                     icons, measure, medal, palette, share, spotcard, spotmark, team, store, thumb,
-                     yields)
+                     icons, measure, medal, palette, seen, share, spotcard, spotmark, team, store,
+                     thumb, yields)
 from rs_core.logging import logger
-from rs_ui import clipboard, minimap, overlay, rhino, uiscale, widgets
+from rs_ui import clipboard, minimap, overlay, rhino, seenbox, uiscale, widgets
 
 # Materials on the rates line, and the % of locations under which one is left off.
 TOP_MATERIALS = 3
@@ -151,6 +151,8 @@ _grounds = {}
 _rail_names = {}
 # cards.spot_marks(), read once a draw: the location lines and their order.
 _spots = {}
+# _seen_rows() of the drawn body, read once a draw: {location: (materials, note)}.
+_seen = {}
 # medal.image() PhotoImages by (rigs, background), see _medal().
 _medals = {}
 # icons.image() PhotoImages by (name, colour, background, px), see _icon().
@@ -159,6 +161,9 @@ _icons = {}
 _pictures = {}
 # The records of the drawn bookmark rows, top to bottom: Up and Down walk it.
 _order = []
+
+# A loc line's button to rs_ui/seenbox.
+SEEN_TEXT = "+ Seen"
 
 # On open, a location with a bookmark this close to the ship is unfolded, m.
 UNFOLD_M = 5000.0
@@ -504,7 +509,9 @@ def _draw():
     listed = _bodies(register, sheet, focus)
     body = _current(listed)
     records = list(body["shown"]) if body else []
-    groups = _by_location(records, body["name"] if body else None)
+    _seen.clear()
+    _seen.update(_seen_rows(register.system, body, focus))
+    groups = _by_location(records, body["name"] if body else None, _seen)
     # Read once a draw: gzipped blobs, used by the list, the location lines and the card.
     maps = coverstore.maps(body["name"], system_address=_system_address()) if body else {}
 
@@ -603,10 +610,12 @@ def _bodies(register, sheet, focus):
                             and (not focus
                                  or (r.get("commodity") or "").lower() == focus.lower())]
             listed.append(row)
-    # Bookmarked bodies the register lacks (issue 23): listed last, ground None.
+    # Bookmarked bodies the register lacks (issue 23), and those with seen materials only:
+    # listed last, ground None.
     known = {body["name"] for _, found in by_ground for body in found}
-    for name in sorted(set(marked) - known - {None}):
-        marks = marked[name]
+    sighted = set(seen.for_system(register.system)) if register.system else set()
+    for name in sorted((set(marked) | sighted) - known - {None}):
+        marks = marked.get(name) or []
         shown = [r for r in marks if _amount_keeps(r)
                  and (not focus or (r.get("commodity") or "").lower() == focus.lower())]
         if focus and not shown and name != _state["body"]:
@@ -1251,8 +1260,10 @@ def _bookmark_list(parent, body, groups, maps):
     header.pack(fill="x", padx=16, pady=(12, 0))
     if groups:
         _panes["fold_all"] = widgets.button(
-            header, "Fold all", lambda: _fold_all(body["name"], groups, bool(_order)))
+            header, "Fold all", lambda: _fold_all(body["name"], groups, _any_open(body["name"])))
         _panes["fold_all"].pack(side="right")
+    widgets.button(header, seenbox.ADD_TEXT, lambda: _add_location(body["name"])).pack(
+        side="right", padx=(0, BUTTON_GAP))
     # 4 px: the accent strip each row starts with.
     tk.Frame(header, bg=BG, width=4).pack(side="left", fill="y")
     _cell(header, f"{INDENT}{'Material':<{MATERIAL_W}} ", DIM, BG, font)
@@ -1298,11 +1309,32 @@ def _show_folds(body, maps, font, full):
         if not section.box.winfo_children():
             for record in section.rows:
                 _bookmark_row(section.box, body, record, picked, maps, font, full)
+            if index in _seen:
+                _seen_row(section.box, *_seen[index], font)
         section.box.pack(fill="x")
 
-    _panes["fold_all"].config(text="Fold all" if _order else "Open all")
+    _panes["fold_all"].config(text="Fold all" if _any_open(body) else "Open all")
 
     return picked
+
+
+def _any_open(body):
+    """Whether a listed location of `body` is unfolded: Fold all, else Open all."""
+    return any(_unfolded(body, index) for index in _sections)
+
+
+def _seen_row(parent, materials, note, font):
+    """The seen materials of a location: one row under its deposits, no rigs, bearing or tons."""
+    row = tk.Frame(parent, bg=BG)
+    row.pack(fill="x", padx=(0, 16), pady=1, ipady=2)
+    tk.Frame(row, bg=BG, width=4).pack(side="left", fill="y")
+    _cell(row, f"{INDENT}{'seen':<5}", DIM, BG, font)
+    for name in materials:
+        tk.Label(row, text=_short(name), bg=BG, fg=ACCENT, font=("Segoe UI", 9), padx=6,
+                 highlightthickness=1, highlightbackground=widgets.EDGE).pack(side="left", padx=(0, 4))
+    if note:
+        tk.Label(row, text=note, bg=BG, fg=DIM, anchor="w", font=("Segoe UI", 9)).pack(
+            side="left", padx=(8, 0))
 
 
 def _table(parent):
@@ -1354,6 +1386,9 @@ def _location_header(parent, body, index, group, maps, status):
     _spot_button(row, body, index, cards.GOOD_SPOT, good).pack(side="right", fill="y",
                                                                padx=(BUTTON_GAP, 0))
     share.pack(side="right", fill="y", padx=(BUTTON_GAP, 0))
+    if index is not None:
+        widgets.button(row, SEEN_TEXT, lambda: _add_location(body, index)).pack(
+            side="right", fill="y", padx=(BUTTON_GAP, 0))
     away = tk.Label(row, text=_nearest(group, status), bg=BG, fg=DIM if bad else FG, anchor="e",
                     font=("Consolas", 10))
     away.pack(side="right")
@@ -1370,11 +1405,13 @@ def _location_header(parent, body, index, group, maps, status):
     gone = sum(1 for record in group if record.get("deleted_on_server"))
     # Deleted count before the names: the line is cut at SUMMARY_W 54 characters.
     # Open: the rows below name the materials.
+    sighted = len(_seen.get(index, ((),))[0])
     summary = [(f"{len(group)} deposit{'' if len(group) == 1 else 's'}"
+                + (f"  ·  {sighted} seen" if sighted else "")
                 + (f"  ·  {gone} deleted on server" if gone else "")
                 + named
                 + (f"  ·  {worked} worked out" if worked else ""))[:SUMMARY_W]
-               for named in (f"  ·  {names}", "")]
+               for named in (f"  ·  {names}" if names else "", "")]
     line = tk.Label(row, bg=BG, fg=GOLD if good else DIM, anchor="w", font=("Consolas", 9))
     line.pack(side="left")
 
@@ -2461,14 +2498,48 @@ def _system_address():
     return _shown_register(_scan[0]).system_address
 
 
-def _by_location(records, body):
+def _by_location(records, body, more=()):
     """[(location, [bookmark, ...]), ...]: marked good, unmarked, unnumbered, marked bad;
-    each by location."""
+    each by location. `more`: location numbers listed with no bookmark (seen only)."""
     groups = {}
     for record in records:
         groups.setdefault(record.get("location_index"), []).append(record)
+    for index in more:
+        groups.setdefault(index, [])
     return sorted(((index, _clustered(group)) for index, group in groups.items()),
                   key=lambda item: (-_spot_mark(body, item[0]), item[0] is None, item[0] or 0))
+
+
+def _seen_rows(system, body, focus):
+    """{location: (materials, note)} of `body` to list under its locations: seen.shown() against
+    every bookmark of the body at that location, `focus` only; locations with none left out."""
+    if body is None:
+        return {}
+    rows = {}
+    for index, entry in seen.for_system(system).get(body["name"], {}).items():
+        marked = [r for r in body["marks"] if r.get("location_index") == index]
+        names = seen.shown(entry, marked, focus)
+        if names:
+            rows[index] = (names, entry["note"])
+    return rows
+
+
+def _add_location(body, index=None):
+    """RhinoData's + Location (`index` None) and a loc line's + Seen (body and location locked):
+    rs_ui/seenbox over the window; a save lands on the status line and redraws."""
+    register = _shown_register(_scan[0])
+
+    def saved(text):
+        _state["status"] = text
+        if index is not None:
+            _state["opened"].add((body, index))
+        _draw()
+
+    status = spotmark.read_status()
+    seenbox.show(_window, register.system, register.bodies(), body=body,
+                 location=index if index is not None else spotmark.location_index(status),
+                 sheet=_scan[1], here=spotmark.body_here(status), locked=index is not None,
+                 on_saved=saved)
 
 
 def _spot_mark(body, index):

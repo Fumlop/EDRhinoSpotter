@@ -210,7 +210,7 @@ def presses():
         widget.event_generate("<Button-1>")
         widget.event_generate("<Leave>")            # no release on it: its command stays out
     settle()
-    check("14 Share map and the thumbs do not fold", rows() == was and len(buttons) == 3,
+    check("14 Share map, + Seen and the thumbs do not fold", rows() == was and len(buttons) == 4,
           len(buttons))
     click(section.arrow)
     gone = 9 not in rows()

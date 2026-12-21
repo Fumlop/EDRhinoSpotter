@@ -56,10 +56,14 @@ No tkinter anywhere in here.
   `$XDG_DATA_HOME/RhinoSpotter`, old `~/RhinoSpotter` copied once by
   `adopt_legacy()`). `connect()` is a
   connection per piece of work, committed or rolled back and closed - three
-  threads write, none share one. Tables `bodies`, `bookmarks`, `maps`: the
+  threads write, none share one. Tables `bodies`, `bookmarks`, `maps`, `seen`: the
   columns a lookup needs plus the whole record as JSON (maps: gzipped).
   `PRAGMA user_version` is the schema version. `revision()` moves on every
   bookmark change. `backup()` at plugin_stop keeps the newest two copies.
+- **[seen.py](rs_core/seen.py)** - materials seen at a mining location
+  without a bookmark: table `seen`, one row per (system, body, location), the
+  materials as JSON and a note. `put()` replaces a location's set ([] deletes),
+  `for_system()`, `shown()` drops those bookmarked there. Local only.
 - **[migrate.py](rs_core/migrate.py)** - the JSON files of 4.1 into the
   database, once. `db\migrate.done` is written after the import and makes
   every later start return before listing a folder. Old files are never
@@ -309,6 +313,11 @@ Everything in here imports tkinter.
   click-through, hidden while Elite is not in front; closes and forgets the
   rigs when the SRV fix ends or the body changes. `placed()` is the one way in,
   for a journal event as well.
+- **[seenbox.py](rs_ui/seenbox.py)** - the Add location window of the panel's
+  and RhinoData's "+ Location" and a loc line's "+ Seen" (body and location
+  locked): body header with Change, Location, material chips A-Z (the ground's,
+  then All 38), note. Changing body or location loads what is
+  stored there; ticks made by hand stay when nothing is. Save: `seen.put()`.
 - **[clipboard.py](rs_ui/clipboard.py)** - text onto the clipboard with
   Win32 `SetClipboardData`: Tk's clipboard text is gone once EDMC exits.
 - **[scan.py](rs_ui/scan.py)** - the RhinoData window: three panes side by
