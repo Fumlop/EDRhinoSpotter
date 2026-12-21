@@ -19,7 +19,8 @@ from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons,
                      migrate, palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
-from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, seenbox, tracelog, uiscale, widgets
+from rs_ui import (hotkey, minimap, overlay, press, rigradar, scan, seenbox, tracelog, uiscale,
+                   widgets)
 import rs_core.upload
 import rs_ui.upload
 
@@ -1012,7 +1013,8 @@ def location_key():
     system = _register.system or _system
     landable = _register.bodies() if _register.system == system else []
     near = status.get("BodyName")
-    here = spotmark.body_here(status) or (near if any(b["name"] == near for b in landable) else None)
+    docked = near if any(b["name"] == near for b in landable) else None
+    here = spotmark.body_here(status) or docked
     body = _aimed_body(status, system, landable) or here or (_target[0] if _target else None)
     location = spotmark.location_index(status) or _int(_loc.get()) or _targeted(body)
 

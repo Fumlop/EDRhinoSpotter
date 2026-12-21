@@ -151,8 +151,7 @@ def pump(until=lambda: False, seconds=2.0):
 fired = []          # (key_id, thread name of the callback, thread ident of the Tk function)
 
 
-def callbacks(ids=(hotkey.CENTER, hotkey.BORDER, hotkey.SIZE, hotkey.SCAN,
-                   hotkey.TRACE, hotkey.PLACED, hotkey.MARK)):
+def callbacks(ids=tuple(key_id for key_id, *_ in hotkey.ACTIONS)):
     """As rs_ui/main.py builds them: the hotkey thread calls main._on_ui."""
     def make(key_id):
         def on_hotkey_thread():

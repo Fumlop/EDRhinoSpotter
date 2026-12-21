@@ -174,6 +174,7 @@ Borderless or windowed mode only.
 | Ctrl+Alt+R | Plan rigs: drive the deposit border once, back to where you started |
 | Ctrl+Alt+P | Next rig (skip the one the arrow points at) |
 | Ctrl+Alt+X | Bookmark window over the game: Location, Rigs, Material, Amount, Density, Terrain; Enter saves |
+| Ctrl+Alt+L | Add location window over the game: the materials seen at the targeted location, no bookmark; Enter saves |
 
 You can change the keys in Settings. A key another program already holds does nothing: RhinoSpotter says so once in a popup and on the panel; pick another key in Settings.
 

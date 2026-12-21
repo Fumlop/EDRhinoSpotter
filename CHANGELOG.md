@@ -2,43 +2,26 @@
 
 ## 8.7.2
 
-**Added**
-
-- Hotkey **Ctrl+Alt+L**: the Add location window over the game, on the planet of the mining location you target (Status.json Destination.Body), else the body you are at (also docked or in orbit), else the last targeted one; the location targeted now, else Loc. Set another key in Settings, Keys; off Windows `!rs location` in chat.
-
-**Changed**
-
-- Add location window: all 38 materials from the start, A-Z, with their Cr/t. Was: the body's ground only, the rest behind "All 38 materials".
-- Add location window: moved up into the screen when EDMC sits low; Save was out of sight below it.
-- Add location window: a body clicked in RhinoData's left list moves the open window to that body, with what is seen there. A + Seen window stays on its body and location.
-
-**Tests**
-
-- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body); 3a, 3b, 4c, 7b: all 38 chips, no link; 9e: EDMC at the screen bottom, Save inside the work area (fails without the fix: Save at 1470 px, work area ends at 1104 px); 12d: a rail click moves the window, not a + Seen one (fails without it); 9f: near one planet, a location on another targeted: the window on the targeted one, a target in another system ignored. 55/55, pytest 513.
-
-## 8.7.1
-
-**Changed**
-
-- "+ Location" is no longer in the EDMC panel: the panel is as narrow as in 8.6.0 again. It stays in RhinoData, above the list, with "+ Seen" on every location line; the window opens on the body RhinoData shows. Gone with the panel button: its pick of the targeted body, and "you are here" while docked at or orbiting the body (it shows when you are on it).
-
-**Tests**
-
-- `seen_e2e.py`: the panel head has no "+ Location" and is no wider than the fields with "22 landable"; Show (fields hidden) in column 2; the Add location window is opened from RhinoData. 48/48; header_e2e PASS, compact_e2e 45/45, fold_e2e 43/43, pytest 513.
-
-## 8.7.0
+Everything since 8.6.0 (8.7.0 and 8.7.1 were withdrawn).
 
 **Added**
 
-- "+ Location" in the panel (left of Hide) and in RhinoData (left of Fold all): a window to note what a mining location carries without prospecting it. The body in large type with "you are here" (Status.json BodyName, else the targeted body), Change lists the system's landable bodies; Location filled from the targeted one; materials as chips A-Z, only those the sheet has on the body's ground until "All 38 materials" shows the rest; an optional note. Enter saves, Esc closes. No coordinates, map or bookmark.
-- RhinoData: "+ Seen" on every loc line opens the same window on that body and location, the materials seen there ticked; untick all and Save removes them. Seen materials show as one row under the loc's deposits; a loc with nothing else reads "0 deposits · N seen". A material bookmarked at the same loc drops out of the row. The material filter lists a loc by its seen materials. A body neither scanned nor bookmarked is listed once it has seen materials.
-- Database table `seen` (schema 4; 3 was stamped on dev dbs by the unreleased 8.2.4 rigs cap and is skipped), one row per system, body and location; created on the first start after the update. Local only: never uploaded.
-- The Add location window stays on its own over the game: a click in it no longer brings RhinoData up over Elite.
-- "+ Location" takes the body Status.json names without coordinates too (docked, orbit) when it is a landable body of the system.
+- Note what a mining location carries without prospecting it: the Add location window. The body in large type ("you are here" when you are on it), Change lists the system's landable bodies; the location number; all 38 materials as chips A-Z with their Cr/t; an optional note. Enter saves, Esc closes. No coordinates, map or bookmark. Kept on your PC only, never uploaded.
+- RhinoData: "+ Location" above the list (left of Fold all) opens it on the body shown; "+ Seen" on every location line opens it on that body and location with what is seen there ticked; untick all and Save removes them. A body clicked in the left list moves an open Add location window to that body (a + Seen window stays).
+- RhinoData lists the seen materials as one row under the location's bookmarks; a location with nothing else reads "0 deposits · N seen". A material bookmarked at the same location drops out of the row. The material filter finds a location by its seen materials. A body neither scanned nor bookmarked is listed once it has seen materials.
+- Hotkey **Ctrl+Alt+L**: the Add location window over the game, on the planet of the mining location you target (Status.json Destination.Body), else the body you are at (also docked or in orbit), else the last targeted one; the location targeted now, else Loc. Another key in Settings, Keys; off Windows `!rs location` in chat.
+- Database table `seen` (schema 4; 3 was stamped on dev dbs by the unreleased 8.2.4 rigs cap and is skipped), one row per system, body and location; made on the first start after the update.
+
+**Changed**
+
+- The Add location window stays on its own over the game: a click in it does not bring RhinoData up over Elite. It is moved up into the screen when EDMC sits low, so Save stays in sight.
+- No button for it in the EDMC panel: the panel keeps its 8.6.0 width.
+- RhinoData: Fold all / Open all counts locations with only seen materials too.
+- A taken Ctrl+Alt+L (another program holds it) shows the usual one-time note; the other keys keep working.
 
 **Tests**
 
-- `seen_e2e.py` (premise `seen.md`): a db stamped 3 without table `seen` upgraded, BodyName without coordinates, the panel button, the popup's body, location, chips, Change, refusals, Save, reload and replace, Esc, no body, the RhinoData rows, a body with no bookmark, an unscanned body, + Seen, untick to remove, redraw after a panel Save, the material filter, nothing in `rs_api.bookmarks()`. `fold_e2e.py` check 14: 4 buttons on a loc line.
+- `seen_e2e.py` (premise `seen.md`) 55/55: a db stamped 3 without table `seen` upgraded; the panel head without "+ Location" and no wider than the fields with "22 landable"; the window from RhinoData and from Ctrl+Alt+L: body, "you are here", targeted planet (Destination.Body) ahead of the near one, a target in another system ignored, docked, no body, location, all 38 chips A-Z, Change, refusals, Save, reload and replace, Esc; EDMC at the screen bottom (Save inside the work area; fails without the fix); a rail click moves the window, not a + Seen one (fails without it); the RhinoData rows, a body without bookmarks, an unscanned body, + Seen, untick to remove, the material filter; nothing in `rs_api.bookmarks()`. `fold_e2e.py` 43/43 (4 buttons on a loc line), `header_e2e.py` PASS, `compact_e2e.py` 45/45, `rigcap_e2e.py` 8/8, `hotkey_e2e.py` 112/112 (every key of hotkey.ACTIONS registered, Ctrl+Alt+L included), `markkey_e2e.py` 36/36, `prefs_nb_e2e.py` 17/17, pytest 513. 9f fails on the 8.7.1 body pick (window on the near planet).
 
 ## 8.6.0
 
