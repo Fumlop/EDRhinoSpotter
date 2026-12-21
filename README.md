@@ -183,7 +183,7 @@ rig 1. Put the rig there; the arrow moves on to the next one.
   <img src="docs/planrigs.png?v=8.5.0" width="200" alt="The arrow to rig 2 of 5">
 </p>
 
-Each time you dock the SRV, a map picture is saved; **Share map** on a location line opens it.
+**Share map** on a location line draws the map picture, saves it and opens it.
 Gold circles mark the best 3 spots where 5+ rigs (4+ if there is no 5) fit within 1.25 km:
 one Rhino stop for all of them.
 
@@ -277,7 +277,7 @@ if you turned bookmark upload on.
 |---|---|
 | Bookmarks, bodies, maps | `%LOCALAPPDATA%\RhinoSpotter\db\rhinospotter.db` |
 | Backups (last 2) | `%LOCALAPPDATA%\RhinoSpotter\db\backups\` |
-| Map pictures | `%LOCALAPPDATA%\RhinoSpotter\coverage\<Body>\map N.png` |
+| Map pictures (Share map) | `%LOCALAPPDATA%\RhinoSpotter\coverage\<Body>\map N.png` |
 | What was uploaded | `%LOCALAPPDATA%\RhinoSpotter\upload_data.json` |
 | Material rates | `mining_sheet.json` in the plugin folder |
 

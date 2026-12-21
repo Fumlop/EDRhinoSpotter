@@ -12,6 +12,7 @@ TOP, BOTTOM = "#33485e", "#141d27"              # a button, upper and lower edge
 MAIN = ("#35708c", "#173a4f")                   # the one button of a form that saves
 PICKED = "#14222f"                              # upper edge of a pressed one: light from inside
 TINT = 0.27                                     # share of its colour at a pressed one's lower edge
+FILL_DARK = 0.2                                 # share of black at a filled one's lower edge
 HOVER = 1.25                                    # brightness under the pointer
 SS = 3                                          # the beam is drawn this much larger, then resized
 
@@ -34,16 +35,19 @@ def _fall(width, height, top, bottom):
 
 
 def face(width, height, border=palette.EDGE, look="plain", hover=False, icon=None,
-         at=None):
+         at=None, fill=None):
     """A button's face: a fall of light, `border`, a bright line under its upper edge.
 
-    `look`: "plain", "main", "off" without light, or "picked", lit from inside in the colour of
-    its border.
+    `look`: "plain", "main", "off" without light, "picked", lit from inside in the colour of
+    its border, or "filled", the whole face in `fill`, default the border's colour (a picked chip).
     `icon`: an RGBA picture, centred, or its left edge at px `at`.
     """
     top, bottom = (palette.rgb(colour) for colour in (MAIN if look == "main" else (TOP, BOTTOM)))
     if look == "picked":
         top, bottom = palette.rgb(PICKED), _mix(palette.rgb(PICKED), palette.rgb(border), TINT)
+    if look == "filled":
+        top = palette.rgb(fill or border)
+        bottom = _mix(top, (0, 0, 0), FILL_DARK)
     if look == "off":
         top = bottom = palette.rgb(palette.PANEL)
     if hover:

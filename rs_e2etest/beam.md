@@ -16,6 +16,7 @@ and the beam's pictures as `beam-*.png`.
 - The text beside it changes the window's width from count to count.
 - A greyed Bookmark still runs on a click, on Return or on `invoke()`; or stays dead once it is on again.
 - A greyed button cannot be read against its face (below 3:1).
+- A picked chip (filled in ACCENT or ALERT, issue #74) cannot be read: its BG word below 4.5:1.
 - A long location line, the note in Edit: Enter in the note saves the window instead of a new line.
 - A note changed in Edit is not saved; an empty one is not removed; one over 200 characters is kept whole.
 - The panel above the list runs out of a narrow pane, or stays in the narrow order in a wide one.

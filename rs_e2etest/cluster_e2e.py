@@ -89,7 +89,6 @@ def child():
         fails.append(f"seeds not most rigs first: {seeds}")
 
     # Golden groups on the saved map picture, HEAD against now.
-    import threading
     import tkinter as tk
     from rs_ui import hotkey, main, minimap
     sheet = grounds.Sheet()
@@ -125,7 +124,7 @@ def child():
         coverage.picture(cover.mask.copy(), marks, golden=golden).save(
             os.path.join(out, f"{tag}-after.png"))
 
-        # The card map and the dock picture must circle what Share map circles.
+        # The card map must circle what Share map circles.
         drawn = []
         real = coverage.picture
 
@@ -139,20 +138,12 @@ def child():
         try:
             on_body = {"name": body, "marks": [r for r in records if r.get("planet_name") == body]}
             scan._draw_location_map(root, sheet, on_body, name, dict(found_maps)[name])
-            minimap._coverage = coverage.Coverage.from_dict(body, dict(found_maps)[name], name)
-            minimap._docked(system)
-            for thread in threading.enumerate():
-                if thread.name == "rhinospotter-map-png":
-                    thread.join(10)
         finally:
             coverage.picture = real
-            minimap._coverage = None
-        card, dock = (drawn + [None, None])[:2]
-        print(f"  share {share}\n  card  {card}\n  dock  {dock}")
+        card = (drawn + [None])[0]
+        print(f"  share {share}\n  card  {card}")
         if card != share:
             fails.append(f"{tag}: card map circles differ from Share map")
-        if dock != share:
-            fails.append(f"{tag}: dock picture circles differ from Share map")
         return least
 
     check_map("densest", body, system, group[0]["latitude"], group[0]["longitude"])

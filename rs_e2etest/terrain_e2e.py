@@ -110,8 +110,8 @@ def buttons(parent):
 
 
 def lit(parent):
-    """The terrains drawn as picked under `parent`."""
-    return [name for name, button in buttons(parent).items() if button._own["look"] == "picked"]
+    """The terrains drawn as picked under `parent`: a filled chip (#74)."""
+    return [name for name, button in buttons(parent).items() if button._own["look"] == "filled"]
 
 
 def click(widget):

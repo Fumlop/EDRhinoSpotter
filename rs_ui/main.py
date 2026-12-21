@@ -117,7 +117,7 @@ _filter = None           # tk.StringVar - the material RhinoData filters to
 _density = None          # tk.StringVar - the deposit's HUD Density, or NOT_READ
 _amount = None           # tk.StringVar - the deposit's HUD Amount (starts High), or NOT_READ
 _terrain = None          # tk.StringVar - a cards.TERRAINS name, "" = not set; cleared by each save
-_terrain_icons = {}      # cards.TERRAINS name -> RGBA picture, or None when it did not load
+_terrain_icons = {}      # (cards.TERRAINS name, colour) -> RGBA picture, or None when it did not load
 _search = None           # tk.StringVar - bookmark search text, not used yet
 _menu = None             # the Material OptionMenu, refilled when the settings change
 _docked = {}             # the panel copy in RhinoData (_panel's dict) while that window has one
@@ -431,23 +431,26 @@ def density_chips(parent, variable):
 
 
 def terrain_chips(parent, variable):
-    """The Terrain chips, one per cards.TERRAINS name, with its icon and word."""
+    """The Terrain chips, one per cards.TERRAINS name, with its icon and word; the picked
+    chip's icon in BG on its filled face."""
     return widgets.chips(parent, variable, [
         (name, word, scan.terrain_colour(name), scan.TERRAIN_WORDS[name].capitalize(),
-         _terrain_icon(name))
+         _terrain_icon(name), _terrain_icon(name, palette.BG))
         for name, word in zip(cards.TERRAINS[1:], ("Flat", "Hills", "Rough"))])
 
 
-def _terrain_icon(name):
-    """icons.clear() in its colour; None, logged, when it does not load: the chip has its word."""
-    if name not in _terrain_icons:
+def _terrain_icon(name, colour=None):
+    """icons.clear() in `colour`, default its terrain_colour; None, logged, when it does not load:
+    the chip has its word."""
+    colour = colour or scan.terrain_colour(name)
+    if (name, colour) not in _terrain_icons:
         try:
-            _terrain_icons[name] = icons.clear(f"terrain-{name}", scan.terrain_colour(name),
-                                               uiscale.px(scan.ICON_PX))
+            _terrain_icons[name, colour] = icons.clear(f"terrain-{name}", colour,
+                                                       uiscale.px(scan.ICON_PX))
         except Exception:           # PIL / file: any raise must not cost the panel
             logger.exception(f"could not load the terrain icon {name}")
-            _terrain_icons[name] = None
-    return _terrain_icons[name]
+            _terrain_icons[name, colour] = None
+    return _terrain_icons[name, colour]
 
 
 def _show_fields():

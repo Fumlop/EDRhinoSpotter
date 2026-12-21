@@ -19,6 +19,7 @@ PLUGIN = os.path.dirname(HERE)
 
 def child():
     sys.path.insert(0, PLUGIN)
+    import math
     import tkinter as tk
     from rs_core import cards, coverage, coverstore, database, grounds, palette
     from rs_ui import scan, widgets
@@ -103,9 +104,62 @@ def child():
         frame.destroy()
 
     frame = tk.Frame(root)
-    nowhere = dict(picks[0], latitude=-picks[0]["latitude"], longitude=picks[0]["longitude"] + 90)
+    nowhere = dict(picks[0], latitude=-picks[0]["latitude"], longitude=picks[0]["longitude"] + 90,
+                   team=False)
     scan._location_map(frame, sheet, body, nowhere, maps)
-    check("no saved map: no canvas", not frame.winfo_children())
+    check("own bookmark, no saved map: no canvas", not frame.winfo_children())
+    frame.destroy()
+
+    # A team bookmark no saved map reaches and a second team one 600 m east of it: the card map
+    # with nothing driven, centred on the first.
+    radius = next(r["planet_radius"] for r in body["marks"] if r.get("planet_radius"))
+    team_at = dict(nowhere, team=True, planet_radius=radius)
+    # degrees of longitude per metre east at this latitude
+    east = 180 / (math.pi * radius * max(0.05, math.cos(math.radians(team_at["latitude"]))))
+    mate = dict(team_at, id=-2, longitude=team_at["longitude"] + 600 * east)
+    team_body = {"name": body_name, "marks": body["marks"] + [team_at, mate],
+                 "ground": "rock 80%+ [metallic magma]"}
+    frame = tk.Frame(root)
+    scan._location_map(frame, sheet, team_body, team_at, maps)
+    canvases = [w for w in frame.winfo_children() if isinstance(w, tk.Canvas)]
+    check("team bookmark, no saved map: a card map", len(canvases) == 1)
+    if canvases:
+        canvas = canvases[0]
+        side = int(canvas.cget("width"))
+        item = canvas.find_withtag("picked")
+        xs = canvas.coords(item[0]) if item else []
+        x, y = (sum(xs[0::2]) / 4, sum(xs[1::2]) / 4) if xs else (None, None)
+        check("team map: diamond in the middle", xs and abs(x - side / 2) < 1 and abs(y - side / 2) < 1,
+              f"{x},{y} of {side}")
+        mate_x = side / 2 + 600 * side / (2 * coverage.REACH_M)
+        check(f"team map: the mate's dot 600 m east, x {mate_x:.1f}",
+              near_dot(canvas.image, mate_x, side / 2),
+              f"pixel {canvas.image.get(round(mate_x), side // 2)}")
+        # The same distance west holds no bookmark: a dot there means the marks are misplaced.
+        west_x = side - mate_x
+        check(f"team map: no dot 600 m west, x {west_x:.1f}",
+              not near_dot(canvas.image, west_x, side / 2),
+              f"pixel {canvas.image.get(round(west_x), side // 2)}")
+        # DRIVEN #14bfa6 and its shades: R under 40, G and B 10+ over R (BG #0f1419: B 10 over,
+        # G 5; FG_SOFT dots and codes: R 184). Every 2nd pixel; the premise on the saved map's
+        # picture from the picks above.
+        def teal(image):
+            return sum(1 for px in range(0, side, 2) for py in range(0, side, 2)
+                       for r, g, b in [image.get(px, py)] if r < 40 and g - r >= 10 and b - r >= 10)
+        driven = teal(photo) if photo is not None else 0
+        check("premise: the saved map's card picture has teal", driven > 50, driven)
+        check("team map: nothing driven (no teal pixels)", teal(canvas.image) == 0,
+              teal(canvas.image))
+        canvas.image.write(os.path.join(os.environ["LOCALAPPDATA"], "team_map.png"), format="png")
+        print("     team_map.png written")
+    frame.destroy()
+
+    no_radius = [dict(r, planet_radius=None) for r in team_body["marks"]]
+    frame = tk.Frame(root)
+    scan._location_map(frame, sheet, dict(team_body, marks=no_radius),
+                       dict(team_at, planet_radius=None), maps)
+    check("team bookmark, no planet_radius anywhere: frame left empty", not frame.winfo_children(),
+          frame.winfo_children())
 
     scan._window.destroy()
     scan._window = None

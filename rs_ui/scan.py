@@ -1796,19 +1796,27 @@ MAPS_KEPT = 12
 def _location_map(parent, sheet, body, record, maps):
     """Above the card: the saved map nearest the bookmark (coverage.map_at), no title or legend.
 
-    Nothing at all when no saved map reaches it.
+    A team bookmark no saved map reaches: the same picture with nothing driven, centred on it.
+    Nothing at all for any other bookmark no saved map reaches, or a team one without planet_radius.
     """
     lat, lon = record.get("latitude"), record.get("longitude")
-    if not maps or lat is None or lon is None:
+    if lat is None or lon is None:
         return
     try:
-        name = coverage.map_at(maps, body["name"], float(lat), float(lon))
+        name = coverage.map_at(maps, body["name"], float(lat), float(lon)) if maps else None
     except (TypeError, ValueError):
         return
-    if not name:
+    if name:
+        data = dict(maps)[name]
+    elif record.get("team"):
+        radius = record.get("planet_radius") or next(
+            (mark["planet_radius"] for mark in body["marks"] if mark.get("planet_radius")), None)
+        if not radius:
+            return
+        data = {"origin": [float(lat), float(lon)], "radius": float(radius), "stamps": []}
+    else:
         return
     px = min(_grown(MAP_PX), int(_window_size()[1] * MAP_SHARE))
-    data = dict(maps)[name]
     # The name alone is not the map: it is saved again under it while it is driven.
     saved = (data.get("system_address"), len(data.get("stamps") or ()), str(data.get("drop")),
              data.get("border_m"), str(data.get("center") or data.get("origin")))

@@ -115,6 +115,12 @@ def button_checks():
         ratio = min(contrast((255, 255, 255), shade.face(90, 26, rim, look).getpixel((45, y)))
                     for y in range(3, 23))
         check(f"5 {look}: white 4.5:1 or more over the whole face", ratio >= 4.5, f"{ratio:.1f}:1")
+    # A picked chip (widgets.chips): filled in its colour, the word in BG. Every chip colour.
+    for rim in (palette.ACCENT, palette.ALERT):
+        ratio = min(contrast(palette.rgb(palette.BG),
+                             shade.face(90, 26, rim, "filled").getpixel((45, y)))
+                    for y in range(3, 23))
+        check(f"5 filled {rim}: BG 4.5:1 or more over the whole face", ratio >= 4.5, f"{ratio:.1f}:1")
     button.config(state="normal")
     button.invoke()
     key(button, "Return")

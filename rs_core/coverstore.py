@@ -120,8 +120,7 @@ def save_png(body, name, image, root=None):
         where = folder(body, root)
         os.makedirs(where, exist_ok=True)
         target = os.path.join(where, name + ".png")
-        # Through a temp file: EDMC closing mid-save or two
-        # docks close together must not leave half a picture.
+        # Through a temp file: EDMC closing mid-save must not leave half a picture.
         picture = io.BytesIO()
         image.save(picture, "PNG")
         atomic.write_bytes(target, picture.getvalue())
