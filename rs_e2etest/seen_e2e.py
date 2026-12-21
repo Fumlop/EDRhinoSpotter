@@ -471,6 +471,30 @@ def run(root):
     scan._draw()
     root.update()
 
+    # 12d. A body clicked in RhinoData's left rail (scan._pick_body, the row's click callback):
+    #      the open window follows; a + Seen window (locked) does not.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS)
+    main.location_key()
+    root.update()
+    scan._pick_body(B3)
+    root.update()
+    followed = header_texts(box())[0] if box() else None
+    key(box(), "<Escape>")
+    scan._pick_body(B2)
+    scan._state["opened"].add((B2, 7))
+    scan._draw()
+    root.update()
+    find(scan._sections[7].arrow.master, scan.SEEN_TEXT).invoke()
+    root.update()
+    scan._pick_body(B3)
+    root.update()
+    kept = header_texts(box())[0] if box() else None
+    check("12d rail click on body 3: the open window moves to 3; a + Seen window stays on 2",
+          followed == "3" and kept == "2", (followed, kept))
+    key(box(), "<Escape>")
+    scan._pick_body(B2)
+    root.update()
+
     # 13. Loc 14 seen Osmium only: under the Platinum filter it must stay out.
     seen.put(SYSTEM, B2, 14, ["Osmium"])
     scan._draw()

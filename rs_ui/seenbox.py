@@ -25,6 +25,15 @@ def is_open():
     return _box is not None and bool(_box.winfo_exists())
 
 
+def follow(system, body):
+    """RhinoData's body click: the open window, unless locked (+ Seen), moves to `body` of the
+    same system. Returns True when it did."""
+    if not is_open() or _box.follow is None or _box.system != system:
+        return False
+
+    return _box.follow(body)
+
+
 def show(parent, system, bodies, body=None, location=None, sheet=None, here=None, locked=False,
          on_saved=None):
     """The window over `parent`. `bodies`: bodies.Register.bodies() of `system`; `body`, `location`:
@@ -138,6 +147,15 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
         state["body"] = name
         draw_head()
         load()
+
+    def follow_body(name):
+        if name not in by_name or name == state["body"]:
+            return False
+
+        pick_body(name)
+        return True
+
+    box.system, box.follow = system, None if locked else follow_body
 
     def draw_head():
         name = state["body"]

@@ -27,6 +27,9 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
   ticked, then loc 7 typed, both stored).
 - Placement (8.7.2): centred on a low EDMC window, the window (about 650 px tall) runs below the
   screen and Save is out of sight. Check 9e.
+- Body follow (8.7.2): a body clicked in RhinoData's rail does not move the open window to it, or
+  moves a + Seen window (body and location locked). Check 12d; the click is the row's callback
+  (`scan._pick_body`), not a mouse event.
 - Chips (8.7.2): not all 38 from the start, not A-Z, or still collapsed to the ground's materials
   behind an "All 38 materials" link (checks 3a, 3b, 4c, 7b).
 - Save with no material: on a new location it must refuse and write nothing; on a location with
