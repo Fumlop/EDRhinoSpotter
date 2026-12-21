@@ -362,6 +362,26 @@ def run(root):
     key(popup, "<Escape>")
     root.update()
 
+    # 9f. Near body 2, a location on body 3 targeted (Destination.Body = its BodyID): the window on
+    #     body 3 and that loc; the same target in another system: ignored, body 2.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"System": ADDR, "Body": 3, "Name": "$SAA_Unknown_Signal:#index=5;"})
+    main.location_key()
+    root.update()
+    aimed = header_texts(box()) + (spin_of(box()).get(),)
+    key(box(), "<Escape>")
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"System": ADDR + 1, "Body": 3, "Name": "$SAA_Unknown_Signal:#index=5;"})
+    main.location_key()
+    root.update()
+    elsewhere = header_texts(box())[0]
+    key(box(), "<Escape>")
+    root.update()
+    check("9f near body 2, loc 5 on body 3 targeted: window on 3, loc 5, no 'you are here'; "
+          "a target in another system: body 2",
+          aimed[0] == "3" and not aimed[1] and aimed[3] == "5" and elsewhere == "2",
+          (aimed, elsewhere))
+
     # 9e. EDMC low on the screen (2026-12-21: Save went below it): the window is moved up,
     #     Save inside the monitor's work area.
     status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS)

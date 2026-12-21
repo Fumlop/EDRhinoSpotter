@@ -1002,9 +1002,10 @@ def _targeted(body):
 
 
 def location_key():
-    """The Add location hotkey: rs_ui/seenbox over the game on the body Status.json names, else the
-    targeted one. BodyName without Latitude (docked, orbit) counts when it is a landable body of the
-    register. Location: the one targeted now, else Loc, else the last targeted on that body."""
+    """The Add location hotkey: rs_ui/seenbox over the game on the planet of the targeted mining
+    location (_aimed_body), else the body Status.json names, else the last targeted one. BodyName
+    without Latitude (docked, orbit) counts when it is a landable body of the register. Location:
+    the one targeted now, else Loc, else the last targeted on that body."""
     if not _frame:
         return
     status = spotmark.read_status()
@@ -1012,7 +1013,7 @@ def location_key():
     landable = _register.bodies() if _register.system == system else []
     near = status.get("BodyName")
     here = spotmark.body_here(status) or (near if any(b["name"] == near for b in landable) else None)
-    body = here or (_target[0] if _target else None)
+    body = _aimed_body(status, system, landable) or here or (_target[0] if _target else None)
     location = spotmark.location_index(status) or _int(_loc.get()) or _targeted(body)
 
     def saved(text):
@@ -1021,6 +1022,22 @@ def location_key():
 
     seenbox.show(_frame, system, landable, body=body, location=location, sheet=_sheet, here=here,
                  on_saved=saved)
+
+
+def _aimed_body(status, system, landable):
+    """The landable body a targeted mining location is on: Status.json Destination.Body (journal
+    BodyID) matched in the register, Destination.System the register's address. None without a
+    targeted location, for another system, or a BodyID the register has not seen."""
+    destination = status.get("Destination") or {}
+    if spotmark.location_index(status) is None:
+        return None
+
+    if destination.get("System") not in (None, _register.system_address):
+        return None
+
+    aimed = destination.get("Body")
+    return next((b["name"] for b in landable
+                 if aimed is not None and _register.ids(system, b["name"])[1] == aimed), None)
 
 
 def mark_key():

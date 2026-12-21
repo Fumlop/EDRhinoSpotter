@@ -4,7 +4,7 @@
 
 **Added**
 
-- Hotkey **Ctrl+Alt+L**: the Add location window over the game, on the body you are at (also docked or in orbit), else the targeted one; the location targeted now, else Loc. Set another key in Settings, Keys; off Windows `!rs location` in chat.
+- Hotkey **Ctrl+Alt+L**: the Add location window over the game, on the planet of the mining location you target (Status.json Destination.Body), else the body you are at (also docked or in orbit), else the last targeted one; the location targeted now, else Loc. Set another key in Settings, Keys; off Windows `!rs location` in chat.
 
 **Changed**
 
@@ -14,7 +14,7 @@
 
 **Tests**
 
-- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body); 3a, 3b, 4c, 7b: all 38 chips, no link; 9e: EDMC at the screen bottom, Save inside the work area (fails without the fix: Save at 1470 px, work area ends at 1104 px); 12d: a rail click moves the window, not a + Seen one (fails without it). 54/54, pytest 513.
+- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body); 3a, 3b, 4c, 7b: all 38 chips, no link; 9e: EDMC at the screen bottom, Save inside the work area (fails without the fix: Save at 1470 px, work area ends at 1104 px); 12d: a rail click moves the window, not a + Seen one (fails without it); 9f: near one planet, a location on another targeted: the window on the targeted one, a target in another system ignored. 55/55, pytest 513.
 
 ## 8.7.1
 

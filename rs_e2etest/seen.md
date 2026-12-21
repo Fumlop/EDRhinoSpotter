@@ -25,6 +25,9 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
 - Location: the targeted location not filled in; 0 or empty saved; a typed loc not loading what is
   already seen there; ticks made before the loc was typed wiped by that typing (check 6a: Platinum
   ticked, then loc 7 typed, both stored).
+- Targeting (8.7.2): Ctrl+Alt+L near one planet with a mining location on another targeted opens on
+  the near one (user, 2026-12-21: saved on the wrong planet); a target in another system taken by
+  its BodyID alone. Check 9f.
 - Placement (8.7.2): centred on a low EDMC window, the window (about 650 px tall) runs below the
   screen and Save is out of sight. Check 9e.
 - Body follow (8.7.2): a body clicked in RhinoData's rail does not move the open window to it, or
