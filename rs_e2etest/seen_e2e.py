@@ -1,4 +1,4 @@
-"""E2E harness: manual location and seen materials (8.7.0). Checks and blind spots: seen.md.
+"""E2E harness: manual location and seen materials (8.7.0, 8.7.1). Checks and blind spots: seen.md.
 
 Run from the plugin folder:  py -3.13 rs_e2etest/seen_e2e.py
 Writes rs_e2etest/out/<harness>/report.txt, popup-*.png and list-*.png. Exit code 1 on a failure.
@@ -183,14 +183,14 @@ def run(root):
     panel.pack()
     root.update()
 
-    # 1. Panel: + Location left of Hide, stays while the fields are hidden.
-    add = find(panel, seenbox.ADD_TEXT)
+    # 1. Panel (8.7.1): no + Location, Hide back in column 2; the head no wider than the fields,
+    #    with the live count text of 2026-12-21.
     hide = find(panel, "Hide")
-    check("1a + Location in the panel head, left of Hide", add is not None and hide is not None
-          and add.grid_info()["row"] == hide.grid_info()["row"]
-          and add.winfo_rootx() < hide.winfo_rootx(),
-          f"{add and add.grid_info()}, {hide and hide.grid_info()}")
-    head = add.master
+    check("1a panel head: no + Location, Hide in column 2", find(panel, seenbox.ADD_TEXT) is None
+          and hide is not None and hide.grid_info()["column"] == 2, hide and hide.grid_info())
+    head = hide.master
+    main._scan_count.config(text="22 landable")
+    root.update()
     whole = panel.winfo_reqwidth()
     head.grid_remove()
     root.update()
@@ -201,16 +201,25 @@ def run(root):
           f"with head {whole} px, without {fields} px, count {main._scan_count.cget('text')!r}")
     main._toggle_fields()
     root.update()
-    check("1b + Location shown while the fields are hidden", add.winfo_ismapped()
-          and not main._card_button.winfo_ismapped(), "")
+    shown = find(panel, "Show")
+    check("1b fields hidden: Show in column 2, still no + Location", shown is not None
+          and shown.grid_info()["column"] == 2 and find(panel, seenbox.ADD_TEXT) is None
+          and not main._card_button.winfo_ismapped(), shown and shown.grid_info()["column"])
     main._toggle_fields()
     root.update()
 
-    # 2. Near body 2, location 7 targeted: the popup opens on them.
+    def add():
+        """RhinoData's + Location, on the body it shows."""
+        find(scan._panes["tab"], seenbox.ADD_TEXT).invoke()
+        root.update()
+
+    # 2. Near body 2, location 7 targeted: RhinoData on body 2, its + Location opens on them.
     status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
                 Destination={"Body": 2, "Name": "$SAA_Unknown_Signal:#index=7;"})
-    add.invoke()
+    main.open_scan()
+    scan._window.geometry("1500x700+0+0")
     root.update()
+    add()
     popup = box()
     check("2a popup open", popup is not None, "")
     name, here, kind = header_texts(popup)
@@ -277,12 +286,11 @@ def run(root):
     stored = sorted(["Platinum", off_ground], key=spotmark.MATERIALS.index)
     check("6a stored: body 2, loc 7, both materials, note", rows() == [(B2, 7, stored, "north rim")], rows())
     check("6b window closed on Save", not seenbox.is_open(), "")
-    check("6c panel line says what was saved", "loc 7" in main._status_text
-          and "seen" in main._status_text, main._status_text)
+    check("6c RhinoData status line says what was saved", "loc 7" in scan._state["status"]
+          and "seen" in scan._state["status"], scan._state["status"])
 
     # 7. Reopen: ticks and note loaded; the off-ground tick is in the collapsed grid.
-    add.invoke()
-    root.update()
+    add()
     popup = box()
     check("7a reopened on loc 7: both ticked", filled(popup) == set(stored), sorted(filled(popup)))
     check("7b off-ground tick shown without All 38", off_ground in popup.chips
@@ -293,8 +301,7 @@ def run(root):
     check("7c second Save replaces, one row", rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
 
     # 8. Typing a loc loads what is stored there; Esc closes without writing.
-    add.invoke()
-    root.update()
+    add()
     spin_of(box()).delete(0, "end")
     spin_of(box()).insert(0, "3")
     root.update()
@@ -310,49 +317,11 @@ def run(root):
     check("8b Esc closes, nothing written", not seenbox.is_open()
           and rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
 
-    # 9. Not near a body: the targeted one, with its location; none at all: what to do.
-    status_json(Flags=0)
-    main._target = (B3, 5)
-    add.invoke()
-    root.update()
-    name, here, _kind = header_texts(box())
-    check("9a no Status.json body: targeted body 3, its loc 5", name == "3" and not here
-          and spin_of(box()).get() == "5", (name, here, spin_of(box()).get()))
-    key(box(), "<Escape>")
-    root.update()
-    main._target = None
-    # 9c. Docked or in orbit: BodyName without Latitude, a landable body of the register.
-    status_json(Flags=0, BodyName=B1)
-    add.invoke()
-    root.update()
-    name, here, _kind = header_texts(box())
-    check("9c BodyName without Latitude, landable: body 1, 'you are here'", name == "1" and here,
-          (name, here))
-    key(box(), "<Escape>")
-    root.update()
-    status_json(Flags=0, BodyName=f"{SYSTEM} A")         # the star: not landable, not taken
-    add.invoke()
-    root.update()
-    popup = box()
-    name, _here, kind = header_texts(popup)
-    spin_of(popup).insert(0, "3")
-    popup.chips[next(iter(popup.chips))].invoke()
-    key(popup, "<Return>")
-    root.update()
-    check("9b no body: 'no body', what to do, nothing written", name == "no body"
-          and kind == seenbox.NO_BODY and status_text(popup) == seenbox.NO_BODY and len(rows()) == 1,
-          (name, kind, status_text(popup), rows()))
-    key(popup, "<Escape>")
-    root.update()
-
     # 10. RhinoData on body 2: loc 7 has a Monazite bookmark; seen Monazite + Platinum there,
     #     loc 9 seen only. The Monazite seen drops out (bookmarked).
     seen.put(SYSTEM, B2, 7, ["Monazite", "Platinum"], "north rim")
     seen.put(SYSTEM, B2, 9, ["Osmium", "Gold"])
     status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS)
-    main.open_scan()
-    scan._window.geometry("1500x700+0+0")
-    root.update()
     scan._state["opened"].update({(B2, 7), (B2, 9)})
     scan._draw()
     root.update()
@@ -436,15 +405,11 @@ def run(root):
     scan._draw()
     root.update()
 
-    # 13. Panel Save while RhinoData is open: list redrawn.
-    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
-                Destination={"Body": 2, "Name": "$SAA_Unknown_Signal:#index=14;"})
-    add.invoke()
+    # 13. Loc 14 seen Osmium only: under the Platinum filter it must stay out.
+    seen.put(SYSTEM, B2, 14, ["Osmium"])
+    scan._draw()
     root.update()
-    box().chips["Osmium"].invoke()
-    key(box(), "<Return>")
-    root.update()
-    check("13 panel Save with RhinoData open: loc 14 listed", 14 in scan._sections, list(scan._sections))
+    check("13 loc 14 (Osmium) listed", 14 in scan._sections, list(scan._sections))
 
     # 14. Material filter Platinum: loc 7 (seen only) and 12 listed, 14 (Osmium) not.
     main._filter.set("Platinum")

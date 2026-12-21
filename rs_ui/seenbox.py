@@ -1,7 +1,7 @@
 """The Add location window: body, location, materials seen there, note; Save writes rs_core.seen.
 
-Opened by the panel's "+ Location" (rs_ui/main.py), RhinoData's "+ Location" and a loc line's
-"+ Seen" (rs_ui/scan.py; body and location locked). One window at a time.
+Opened by RhinoData's "+ Location" and a loc line's "+ Seen" (rs_ui/scan.py; body and location
+locked). One window at a time.
 """
 
 import sqlite3
@@ -13,7 +13,7 @@ from rs_ui import uiscale, widgets
 
 BG, PANEL, FG, FG_SOFT, DIM, ACCENT = (palette.BG, palette.PANEL, palette.FG, palette.FG_SOFT,
                                        palette.MUTED, palette.ACCENT)
-ADD_TEXT = "+ Location"     # the panel's and RhinoData's button that opens it
+ADD_TEXT = "+ Location"     # RhinoData's button that opens it
 COLUMNS = 3                 # chips per row
 HINT = "Enter saves, Esc closes."
 NO_BODY = "Fly to a body or target one, then press + Location."

@@ -19,7 +19,7 @@ from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons,
                      migrate, palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
-from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, seenbox, tracelog, uiscale, widgets
+from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, tracelog, uiscale, widgets
 import rs_core.upload
 import rs_ui.upload
 
@@ -289,14 +289,10 @@ def _panel(parent, docked=False, wide=False):
         # and it was the only line in the panel that moved on its own.
         count = tk.Label(head, text="", anchor="w", fg=palette.MUTED)
         count.grid(row=0, column=1, sticky="w", padx=(8, 2), pady=(4, 2))
-        # Stays while the fields are hidden: it needs none of them.
-        add = widgets.button(head, seenbox.ADD_TEXT, add_location)
-        add.config(pady=uiscale.px(2))
-        add.grid(row=0, column=2, sticky="e", padx=2, pady=(4, 4))
         # Text set by _show_fields: "Hide" while the fields show, "Show" while hidden.
         toggle = widgets.button(head, "Hide", _toggle_fields)
         toggle.config(pady=uiscale.px(2))
-        toggle.grid(row=0, column=3, sticky="e", padx=2, pady=(4, 4))
+        toggle.grid(row=0, column=2, sticky="e", padx=2, pady=(4, 4))
 
     # Location, Material, then what the HUD says about the deposit, top to bottom; the same order in
     # the Bookmark and the Edit window. Neither Amount nor Density is in the journal: with the rigs
@@ -1074,27 +1070,6 @@ def mark_key():
     # handed on from there to Location while it is empty, else to Rigs: the first digit lands in it.
     box.bind("<FocusIn>", lambda event: event.widget is box and first.focus_set())
     box.focus_force()
-
-
-def add_location():
-    """The panel's + Location: rs_ui/seenbox on the body Status.json names, else the targeted one.
-    BodyName without Latitude (docked, orbit) counts when it is a landable body of the register.
-    Location: the one targeted now, else Loc, else the last targeted on that body."""
-    if not _frame:
-        return
-    status = spotmark.read_status()
-    system = _register.system or _system
-    landable = _register.bodies() if _register.system == system else []
-    near = status.get("BodyName")
-    here = spotmark.body_here(status) or (near if any(b["name"] == near for b in landable) else None)
-    body = here or (_target[0] if _target else None)
-    location = spotmark.location_index(status) or _int(_loc.get()) or _targeted(body)
-
-    def saved(text):
-        _note(text)
-        scan.refresh()
-
-    seenbox.show(_frame, system, landable, body=body, location=location, sheet=_sheet, here=here, on_saved=saved)
 
 
 def _focus_game():

@@ -1,4 +1,4 @@
-# E2E: manual location and seen materials (8.7.0)
+# E2E: manual location and seen materials (8.7.0, 8.7.1)
 
 Harness: `rs_e2etest/seen_e2e.py`. One process, LOCALAPPDATA at `out/<harness>/`, a made-up system with
 three made-up landable bodies (journal Scan events through `main.journal_entry`), made-up bookmarks, the
@@ -7,16 +7,16 @@ Clicks are `Button.invoke()`; keys are `event_generate`. Output: `report.txt`, `
 
 Run from the plugin folder: `py -3.13 rs_e2etest/seen_e2e.py` (Pillow, a clear screen for the grabs).
 Hands off keyboard and mouse for the run (about 30 s): the popup takes the focus for Enter and Esc,
-and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45", check 9a).
+and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45", the old check 9a).
 
 ## Ways it can fail
 
-- Panel: "+ Location" missing, not left of Hide, or gone while the fields are hidden.
-- Popup body: not the Status.json BodyName when near a body, or docked / in orbit (no Latitude) at a
-  landable body; a star's BodyName taken; not the targeted body without one;
+- Panel (8.7.1): "+ Location" still in the EDMC panel head, or the head wider than the fields with
+  the live count text ("22 landable"), so the EDMC window stays wide; Show (fields hidden) not in
+  column 2. Checks 1a-1c.
+- Popup body: not RhinoData's body, "you are here" missing when near it;
   Change does not list the system's landable bodies, or picking one does not change the header,
   the ground line or the chip order.
-- No body known at all: Save writes a row with no body instead of saying what to do.
 - Location: the targeted location not filled in; 0 or empty saved; a typed loc not loading what is
   already seen there; ticks made before the loc was typed wiped by that typing (check 6a: Platinum
   ticked, then loc 7 typed, both stored).
@@ -35,11 +35,9 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
   RhinoData over Elite (seen live 2026-12-21); body or loc not locked; existing seen not ticked; unticking all does not remove the row.
 - Material filter: a loc whose only match is a seen material not listed; a seen row listed under
   another material.
-- The list is not redrawn after a Save from the panel while RhinoData is open.
 - Upload: a seen row reaches `rs_api.bookmarks()` (it must not: local only). The upload reads
   only that (`rs_core/upload.py` `_get_new_bookmarks`, and the checksum loop over `rs_api.bookmarks()`).
 - A body neither scanned nor bookmarked: its seen materials saved but never listed.
-- Panel: the head with "+ Location" wider than the fields, so the EDMC panel grows.
 
 ## What the harness replaces, and what that hides
 

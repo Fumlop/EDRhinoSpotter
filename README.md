@@ -77,8 +77,6 @@ With a team server: where a team bookmark and your own are the same deposit, onl
 
 **Hide** on the top line folds the fields and Bookmark away; RhinoData has them too. **Show** brings them back.
 
-**+ Location** on the top line: note what a mining location carries without prospecting it. Body (where you are, or the targeted one), location number, the materials you saw as chips, a note if you like; **Save location**. No coordinates, no bookmark, kept on your PC only.
-
 ## RhinoData
 
 **RhinoData** button or **Ctrl+Alt+D**.
@@ -96,7 +94,7 @@ With a team server: where a team bookmark and your own are the same deposit, onl
   A set terrain is blue, too rough to land red, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries flat ground and hills, not too rough to land and not the note.
 - **Right:** how far away the bookmark is, the tons left and its rigs, then **Guide me there**, **Edit**, **Mark depleted**,
   **Delete**, **Share bookmark**, **Copy coords**, and the map around it.
-- **+ Location** above the list, **+ Seen** on each location line: the materials seen at a location without a bookmark. They show as one row under the location's bookmarks; untick all and Save to remove them.
+- **+ Location** above the list, **+ Seen** on each location line: note what a mining location carries without prospecting it, as chips, with a note if you like. No coordinates, no bookmark, kept on your PC only. They show as one row under the location's bookmarks; untick all and Save to remove them.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
   Shown on the body, on the location line and in the Rigs column. Depleted spots get none.
 - In the SRV, the bookmark you are standing at (within 175 m) is already picked: Mark depleted is one click.

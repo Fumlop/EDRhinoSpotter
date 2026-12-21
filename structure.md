@@ -313,8 +313,8 @@ Everything in here imports tkinter.
   click-through, hidden while Elite is not in front; closes and forgets the
   rigs when the SRV fix ends or the body changes. `placed()` is the one way in,
   for a journal event as well.
-- **[seenbox.py](rs_ui/seenbox.py)** - the Add location window of the panel's
-  and RhinoData's "+ Location" and a loc line's "+ Seen" (body and location
+- **[seenbox.py](rs_ui/seenbox.py)** - the Add location window of
+  RhinoData's "+ Location" and a loc line's "+ Seen" (body and location
   locked): body header with Change, Location, material chips A-Z (the ground's,
   then All 38), note. Changing body or location loads what is
   stored there; ticks made by hand stay when nothing is. Save: `seen.put()`.

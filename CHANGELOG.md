@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.7.1
+
+**Changed**
+
+- "+ Location" is no longer in the EDMC panel: the panel is as narrow as in 8.6.0 again. It stays in RhinoData, above the list, with "+ Seen" on every location line; the window opens on the body RhinoData shows. Gone with the panel button: its pick of the targeted body, and "you are here" while docked at or orbiting the body (it shows when you are on it).
+
+**Tests**
+
+- `seen_e2e.py`: the panel head has no "+ Location" and is no wider than the fields with "22 landable"; Show (fields hidden) in column 2; the Add location window is opened from RhinoData. 48/48; header_e2e PASS, compact_e2e 45/45, fold_e2e 43/43, pytest 513.
+
 ## 8.7.0
 
 **Added**
