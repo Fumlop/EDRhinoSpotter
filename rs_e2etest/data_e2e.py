@@ -737,10 +737,11 @@ def scenario_migrate():
     out = api(root, [["b", "bookmarks", {}]])
     key = lambda r: (r.get("planet_name"), r.get("location_index"), r.get("commodity"),
                      r.get("latitude"), r.get("longitude"))
-    seen = sorted((m["body"], m["location"], m["material"], m["latitude"], m["longitude"])
-                  for m in out["b"]["value"])
+    # key=str: a card without a location has None beside ints, which sorted() cannot order.
+    seen = sorted(((m["body"], m["location"], m["material"], m["latitude"], m["longitude"])
+                   for m in out["b"]["value"]), key=str)
     check("M2 rs_api reads every migrated bookmark",
-          seen == sorted(key(r) for r in want["cards"].values()), f"{len(seen)}")
+          seen == sorted((key(r) for r in want["cards"].values()), key=str), f"{len(seen)}")
 
     # M3 second start: migrate.done there, nothing looked at.
     late = os.path.join(base, "data", "E2E Late.json")
@@ -769,8 +770,9 @@ def scenario_migrate():
     execute(db, "DELETE FROM meta WHERE key = 'migrate.done'")
     kept = next(p for p in want["cards"] if p != gone[1])
     kept_row = rows(db, "SELECT id, system FROM bookmarks WHERE source = ?", (os.path.abspath(kept),))[0]
-    run("plugin", root, "deplete", kept_row[1], str(kept_row[0]), "2026-09-15T10:00:00+00:00",
-        name="plugin-deplete")
+    # A day ago, under yields.RETURN_DAYS (40 d): an older mark is taken off by the start's regrow().
+    when = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() - 86400))
+    run("plugin", root, "deplete", kept_row[1], str(kept_row[0]), when, name="plugin-deplete")
     run("start", root, name="start-no-record")
     text = read(marker) if os.path.isfile(marker) else ""
     check("M5 re-import: only the deleted bookmark comes back, the rest kept",
@@ -780,7 +782,7 @@ def scenario_migrate():
           rows(db, "SELECT count(*) FROM bookmarks")[0][0] == want["good_cards"])
     check("M5 re-import: depleted_at written after the first import kept",
           rows(db, "SELECT depleted_at FROM bookmarks WHERE id = ?", (kept_row[0],))[0][0]
-          == "2026-09-15T10:00:00+00:00")
+          == when)
 
     # M6 "Delete migrated JSON" in Settings.
     later = os.path.getmtime(marker) + 60
@@ -875,7 +877,7 @@ def scenario_nothing():
 
 def documented_keys():
     text = read(os.path.join(PLUGIN, "docs", "API.md"))
-    section = text.split("### `bookmarks", 1)[1].split("###", 1)[0]
+    section = text.split("### Bookmark keys", 1)[1].split("###", 1)[0]
     return {key for line in section.splitlines() if line.startswith("| `")
             for key in re.findall(r"`(\w+)`", line.split("|")[1])}
 
