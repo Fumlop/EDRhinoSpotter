@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.7.2
+
+**Added**
+
+- Hotkey **Ctrl+Alt+L**: the Add location window over the game, on the body you are at (also docked or in orbit), else the targeted one; the location targeted now, else Loc. Set another key in Settings, Keys; off Windows `!rs location` in chat.
+
+**Tests**
+
+- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body). 52/53; the miss is 10g, a foreign window over the screen grab. pytest 513.
+
 ## 8.7.1
 
 **Changed**

@@ -26,7 +26,7 @@ import tkinter.messagebox                                           # noqa: E402
 
 import rs_api                                                       # noqa: E402
 from rs_core import coverage, database, paths, seen, spotmark            # noqa: E402
-from rs_ui import main, minimap, scan, seenbox, widgets             # noqa: E402
+from rs_ui import hotkey, main, minimap, scan, seenbox, widgets     # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 
@@ -316,6 +316,54 @@ def run(root):
     root.update()
     check("8b Esc closes, nothing written", not seenbox.is_open()
           and rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
+
+    # 9. Ctrl+Alt+L (main.location_key, 8.7.2): registered; near body 2 it opens there; without a
+    #    Status.json body the targeted one; docked (BodyName, no Latitude) that body; a star: no body.
+    action = next((a for a in hotkey.ACTIONS if a[0] == hotkey.LOCATION), None)
+    check("9 hotkey Add location, default Ctrl+Alt+L, in Settings' list", action is not None
+          and action[1:3] == ("Add location", "Ctrl+Alt+L"), action)
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"Body": 2, "Name": "$SAA_Unknown_Signal:#index=7;"})
+    main.location_key()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9d key near body 2: body 2, 'you are here', loc 7, Platinum loaded",
+          name == "2" and here and spin_of(box()).get() == "7" and filled(box()) == {"Platinum"},
+          (name, here, spin_of(box()).get(), sorted(filled(box()))))
+    key(box(), "<Escape>")
+    root.update()
+    status_json(Flags=0)
+    main._target = (B3, 5)
+    main.location_key()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9a no Status.json body: targeted body 3, its loc 5", name == "3" and not here
+          and spin_of(box()).get() == "5", (name, here, spin_of(box()).get()))
+    key(box(), "<Escape>")
+    root.update()
+    main._target = None
+    status_json(Flags=0, BodyName=B1)
+    main.location_key()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9c BodyName without Latitude, landable: body 1, 'you are here'", name == "1" and here,
+          (name, here))
+    key(box(), "<Escape>")
+    root.update()
+    status_json(Flags=0, BodyName=f"{SYSTEM} A")         # the star: not landable, not taken
+    main.location_key()
+    root.update()
+    popup = box()
+    name, _here, kind = header_texts(popup)
+    spin_of(popup).insert(0, "3")
+    popup.chips[next(iter(popup.chips))].invoke()
+    key(popup, "<Return>")
+    root.update()
+    check("9b no body: 'no body', what to do, nothing written", name == "no body"
+          and kind == seenbox.NO_BODY and status_text(popup) == seenbox.NO_BODY and len(rows()) == 1,
+          (name, kind, status_text(popup), rows()))
+    key(popup, "<Escape>")
+    root.update()
 
     # 10. RhinoData on body 2: loc 7 has a Monazite bookmark; seen Monazite + Platinum there,
     #     loc 9 seen only. The Monazite seen drops out (bookmarked).

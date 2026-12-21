@@ -19,7 +19,7 @@ from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons,
                      migrate, palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
-from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, tracelog, uiscale, widgets
+from rs_ui import hotkey, minimap, overlay, press, rigradar, scan, seenbox, tracelog, uiscale, widgets
 import rs_core.upload
 import rs_ui.upload
 
@@ -254,7 +254,8 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
                   hotkey.SCAN: lambda: _on_ui(open_scan),
                   hotkey.TRACE: lambda: _on_ui(tracelog.toggle, _frame),
                   hotkey.PLACED: lambda: _on_ui(tracelog.placed),
-                  hotkey.MARK: lambda: _on_ui(mark_key)})
+                  hotkey.MARK: lambda: _on_ui(mark_key),
+                  hotkey.LOCATION: lambda: _on_ui(location_key)})
     _check_hotkeys()
     # winfo_toplevel() on the Tk thread, inside the posted call, not on the press thread.
     press.start(lambda *release: _on_ui(lambda: press.released(_frame.winfo_toplevel(), *release)))
@@ -998,6 +999,28 @@ def _targeted(body):
     if _target is not None and body and _target[0] == body:
         return _target[1]
     return None
+
+
+def location_key():
+    """The Add location hotkey: rs_ui/seenbox over the game on the body Status.json names, else the
+    targeted one. BodyName without Latitude (docked, orbit) counts when it is a landable body of the
+    register. Location: the one targeted now, else Loc, else the last targeted on that body."""
+    if not _frame:
+        return
+    status = spotmark.read_status()
+    system = _register.system or _system
+    landable = _register.bodies() if _register.system == system else []
+    near = status.get("BodyName")
+    here = spotmark.body_here(status) or (near if any(b["name"] == near for b in landable) else None)
+    body = here or (_target[0] if _target else None)
+    location = spotmark.location_index(status) or _int(_loc.get()) or _targeted(body)
+
+    def saved(text):
+        _note(text)
+        scan.refresh()
+
+    seenbox.show(_frame, system, landable, body=body, location=location, sheet=_sheet, here=here,
+                 on_saved=saved)
 
 
 def mark_key():

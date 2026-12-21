@@ -1,4 +1,4 @@
-# E2E: manual location and seen materials (8.7.0, 8.7.1)
+# E2E: manual location and seen materials (8.7.0 - 8.7.2)
 
 Harness: `rs_e2etest/seen_e2e.py`. One process, LOCALAPPDATA at `out/<harness>/`, a made-up system with
 three made-up landable bodies (journal Scan events through `main.journal_entry`), made-up bookmarks, the
@@ -14,6 +14,11 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
 - Panel (8.7.1): "+ Location" still in the EDMC panel head, or the head wider than the fields with
   the live count text ("22 landable"), so the EDMC window stays wide; Show (fields hidden) not in
   column 2. Checks 1a-1c.
+- Ctrl+Alt+L (8.7.2, `main.location_key`): not in hotkey.ACTIONS (Settings, the key thread); the
+  window not on the Status.json body near one, nor docked / in orbit (BodyName without Latitude) at a
+  landable body; a star's BodyName taken; not the targeted body without one; no body known at all
+  and Save writes a row instead of saying what to do. Checks 9, 9a-9d. The key press itself
+  (RegisterHotKey) is not sent: `location_key()` is called as the key thread's callback does.
 - Popup body: not RhinoData's body, "you are here" missing when near it;
   Change does not list the system's landable bodies, or picking one does not change the header,
   the ground line or the chip order.
