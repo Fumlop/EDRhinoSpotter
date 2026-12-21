@@ -9,10 +9,11 @@
 **Changed**
 
 - Add location window: all 38 materials from the start, A-Z, with their Cr/t. Was: the body's ground only, the rest behind "All 38 materials".
+- Add location window: moved up into the screen when EDMC sits low; Save was out of sight below it.
 
 **Tests**
 
-- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body); 3a, 3b, 4c, 7b: all 38 chips, no link. 52/52, pytest 513.
+- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body); 3a, 3b, 4c, 7b: all 38 chips, no link; 9e: EDMC at the screen bottom, Save inside the work area (fails without the fix: Save at 1470 px, work area ends at 1104 px). 53/53, pytest 513.
 
 ## 8.7.1
 

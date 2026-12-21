@@ -9,7 +9,7 @@ import tkinter as tk
 
 from rs_core import grounds, palette, seen, spotmark
 from rs_core.logging import logger
-from rs_ui import uiscale, widgets
+from rs_ui import minimap, uiscale, widgets
 
 BG, PANEL, FG, FG_SOFT, DIM, ACCENT = (palette.BG, palette.PANEL, palette.FG, palette.FG_SOFT,
                                        palette.MUTED, palette.ACCENT)
@@ -227,10 +227,27 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
     box.protocol("WM_DELETE_WINDOW", close)
     box.attributes("-topmost", True)
     widgets.centre_over(box, parent.winfo_toplevel())
+    _on_screen(box)
     box.lift()
     box.focus_force()
     (entry if locked else spin).focus_set()
     return box
+
+
+def _on_screen(box):
+    """Move `box` up / left into the work area of its monitor (taskbar excluded), title bar and
+    frame counted: 38 chips make it about 650 px tall, centred on a low EDMC window Save went
+    below the screen. Off Windows: the Tk screen."""
+    box.update_idletasks()
+    x, y = box.winfo_x(), box.winfo_y()
+    frame = box.winfo_rootx() - x
+    width = box.winfo_width() + 2 * frame
+    height = box.winfo_height() + (box.winfo_rooty() - y) + frame
+    left, top, right, bottom = (minimap._monitor_rect(x, y, width, height, work=True)
+                                or (0, 0, box.winfo_screenwidth(), box.winfo_screenheight()))
+    x = max(left, min(x, right - width))
+    y = max(top, min(y, bottom - height))
+    box.geometry(f"+{x}+{y}")
 
 
 def _number(text):

@@ -372,9 +372,10 @@ def free_xy(bounds, width, height, where):
     return x, y
 
 
-def _monitor_rect(x, y, width, height):
+def _monitor_rect(x, y, width, height, work=False):
     """(left, top, right, bottom) of the monitor nearest this
-    rectangle, or None off Windows. MonitorFromRect, MONITOR_DEFAULTTONEAREST."""
+    rectangle, or None off Windows. MonitorFromRect, MONITOR_DEFAULTTONEAREST.
+    `work`: its work area, without the taskbar."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -391,7 +392,7 @@ def _monitor_rect(x, y, width, height):
         info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
         if not monitor or not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
             return None
-        area = info.rcMonitor
+        area = info.rcWork if work else info.rcMonitor
         return area.left, area.top, area.right, area.bottom
     except (ImportError, AttributeError, OSError):
         return None

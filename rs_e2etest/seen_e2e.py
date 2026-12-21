@@ -362,6 +362,27 @@ def run(root):
     key(popup, "<Escape>")
     root.update()
 
+    # 9e. EDMC low on the screen (2026-12-21: Save went below it): the window is moved up,
+    #     Save inside the monitor's work area.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS)
+    place = root.geometry()
+    root.geometry(f"+40+{root.winfo_screenheight() - 120}")
+    root.update()
+    main.location_key()
+    root.update()
+    popup = box()
+    save_button = find(popup, "Save location")
+    area = minimap._monitor_rect(popup.winfo_rootx(), popup.winfo_rooty(), 10, 10, work=True) \
+        or (0, 0, root.winfo_screenwidth(), root.winfo_screenheight())
+    low = save_button.winfo_rooty() + save_button.winfo_height()
+    under = popup.winfo_rooty() + popup.winfo_height()
+    check("9e EDMC at the screen bottom: window and Save inside the work area",
+          low <= area[3] and under <= area[3] and popup.winfo_rooty() >= area[1],
+          f"Save bottom {low}, window bottom {under}, work area {area}")
+    key(popup, "<Escape>")
+    root.geometry(place)
+    root.update()
+
     # 10. RhinoData on body 2: loc 7 has a Monazite bookmark; seen Monazite + Platinum there,
     #     loc 9 seen only. The Monazite seen drops out (bookmarked).
     seen.put(SYSTEM, B2, 7, ["Monazite", "Platinum"], "north rim")
