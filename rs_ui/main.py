@@ -1078,21 +1078,23 @@ def mark_key():
 
 def add_location():
     """The panel's + Location: rs_ui/seenbox on the body Status.json names, else the targeted one.
+    BodyName without Latitude (docked, orbit) counts when it is a landable body of the register.
     Location: the one targeted now, else Loc, else the last targeted on that body."""
     if not _frame:
         return
     status = spotmark.read_status()
-    here = spotmark.body_here(status)
+    system = _register.system or _system
+    landable = _register.bodies() if _register.system == system else []
+    near = status.get("BodyName")
+    here = spotmark.body_here(status) or (near if any(b["name"] == near for b in landable) else None)
     body = here or (_target[0] if _target else None)
     location = spotmark.location_index(status) or _int(_loc.get()) or _targeted(body)
-    system = _register.system or _system
 
     def saved(text):
         _note(text)
         scan.refresh()
 
-    seenbox.show(_frame, system, _register.bodies() if _register.system == system else [],
-                 body=body, location=location, sheet=_sheet, here=here, on_saved=saved)
+    seenbox.show(_frame, system, landable, body=body, location=location, sheet=_sheet, here=here, on_saved=saved)
 
 
 def _focus_game():

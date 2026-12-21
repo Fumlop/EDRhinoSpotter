@@ -315,8 +315,8 @@ Everything in here imports tkinter.
   for a journal event as well.
 - **[seenbox.py](rs_ui/seenbox.py)** - the Add location window of the panel's
   and RhinoData's "+ Location" and a loc line's "+ Seen" (body and location
-  locked): body header with Change, Location, material chips (the ground's by
-  sheet rate, then All 38), note. Changing body or location loads what is
+  locked): body header with Change, Location, material chips A-Z (the ground's,
+  then All 38), note. Changing body or location loads what is
   stored there; ticks made by hand stay when nothing is. Save: `seen.put()`.
 - **[clipboard.py](rs_ui/clipboard.py)** - text onto the clipboard with
   Win32 `SetClipboardData`: Tk's clipboard text is gone once EDMC exits.

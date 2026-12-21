@@ -115,6 +115,25 @@ def filled(popup):
     return {name for name, chip in popup.chips.items() if chip.cget("look") == "filled"}
 
 
+def key(popup, name):
+    """`name` pressed in `popup`: Tk hands a key to the focus window, so the popup takes the focus
+    first; a key sent while another program is in front is lost (the earlier 7c/8a flake)."""
+    popup.focus_force()
+    popup.update()
+    (popup.focus_get() or popup).event_generate(name)
+    popup.update()
+
+
+def owner(popup):
+    """Win32 owner of the popup's frame window (GW_OWNER), 0 for none; None off Windows."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+    except (ImportError, AttributeError, OSError):
+        return None
+    return user32.GetWindow(user32.GetParent(popup.winfo_id()), 4) or 0
+
+
 def spin_of(popup):
     return next(w for w in popup.winfo_children()[1].winfo_children() if isinstance(w, tk.Spinbox))
 
@@ -154,8 +173,8 @@ def seen_row_text(index):
 
 def run(root):
     # 0. A schema-2 db from before 8.7.0 is upgraded in place on first open.
-    check("0a schema 3, table seen there", version() == 3 and "seen" in tables(), (version(), tables()))
-    check("0b the 8.6.0 bookmark survived the upgrade",
+    check("0a schema 4, table seen there", version() == 4 and "seen" in tables(), (version(), tables()))
+    check("0b the bookmark survived the upgrade",
           [r["material"] for r in rs_api.bookmarks()] == ["Monazite"],
           [r.get("material") for r in rs_api.bookmarks()])
 
@@ -202,10 +221,10 @@ def run(root):
 
     # 3. Chips: ground first, by sheet rate; All 38 adds the rest.
     ground = main._register.ground(SYSTEM, B2)
-    want = sorted((m for m in spotmark.MATERIALS if main._sheet.rate(ground, m)),
-                  key=lambda m: -main._sheet.rate(ground, m))
+    want = [m for m in spotmark.MATERIALS if main._sheet.rate(ground, m)]
     order = list(popup.chips)
-    check("3a ground materials first, highest sheet rate first", want and order == want,
+    check("3a collapsed: the ground's materials only, A-Z", want and order == want
+          and order == sorted(order),
           f"{order[:6]} vs {want[:6]}")
     more = find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label)
     check("3b 'All 38 materials' link under the chips", more is not None and more.winfo_ismapped(), "")
@@ -213,7 +232,8 @@ def run(root):
     check("3c grab popup-ground.png", not reason, reason)
     more.event_generate("<Button-1>")
     root.update()
-    check("3d after the link: all 38", len(popup.chips) == len(spotmark.MATERIALS), len(popup.chips))
+    check("3d after the link: all 38, A-Z", list(popup.chips) == sorted(spotmark.MATERIALS)
+          and len(popup.chips) == 38, len(popup.chips))
 
     # 4. Change: the system's three bodies; a pick changes header and chips.
     change = find(popup, "Change", tk.Menubutton)
@@ -226,22 +246,21 @@ def run(root):
     name3, here3, kind3 = header_texts(popup)
     check("4b body 3 picked: header 3, no 'you are here'", name3 == "3" and not here3, (name3, here3, kind3))
     ground3 = main._register.ground(SYSTEM, B3)
-    want3 = sorted((m for m in spotmark.MATERIALS if main._sheet.rate(ground3, m)),
-                   key=lambda m: -main._sheet.rate(ground3, m))
-    order3 = list(popup.chips)[:len(want3)]
-    check("4c body 3: chips in its ground's sheet-rate order", ground3 != ground and order3 == want3,
-          f"{ground3}: {order3[:5]} vs {want3[:5]}")
+    order3 = list(popup.chips)
+    check("4c body 3 (All 38 still open): another ground, every material, A-Z",
+          ground3 != ground and order3 == sorted(spotmark.MATERIALS),
+          f"{ground3}: {order3[:5]}")
     menu.invoke(1)
     root.update()
 
     # 5. Refusals: nothing ticked; no location.
-    popup.event_generate("<Return>")
+    key(popup, "<Return>")
     root.update()
     check("5a Save with no material: refused, no row", seenbox.is_open() and rows() == []
           and status_text(popup).startswith("Pick at least 1 material"), status_text(popup))
     spin_of(popup).delete(0, "end")
     popup.chips["Platinum"].invoke()
-    popup.event_generate("<Return>")
+    key(popup, "<Return>")
     root.update()
     check("5b Save with no location: refused, no row", seenbox.is_open() and rows() == []
           and "Set the location" in status_text(popup), status_text(popup))
@@ -253,7 +272,7 @@ def run(root):
     popup.chips[off_ground].invoke()
     note = next(w for w in popup.winfo_children()[1].winfo_children() if isinstance(w, tk.Entry))
     note.insert(0, "north rim")
-    popup.event_generate("<Return>")
+    key(popup, "<Return>")
     root.update()
     stored = sorted(["Platinum", off_ground], key=spotmark.MATERIALS.index)
     check("6a stored: body 2, loc 7, both materials, note", rows() == [(B2, 7, stored, "north rim")], rows())
@@ -269,7 +288,7 @@ def run(root):
     check("7b off-ground tick shown without All 38", off_ground in popup.chips
           and len(popup.chips) < len(spotmark.MATERIALS), len(popup.chips))
     popup.chips[off_ground].invoke()
-    popup.event_generate("<Return>")
+    key(popup, "<Return>")
     root.update()
     check("7c second Save replaces, one row", rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
 
@@ -286,7 +305,7 @@ def run(root):
     check("8a typed loc 3: nothing ticked; typed loc 7: Platinum loaded",
           empty == set() and filled(box()) == {"Platinum"}, (sorted(empty), sorted(filled(box()))))
     box().chips["Osmium"].invoke()
-    box().event_generate("<Escape>")
+    key(box(), "<Escape>")
     root.update()
     check("8b Esc closes, nothing written", not seenbox.is_open()
           and rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
@@ -299,21 +318,31 @@ def run(root):
     name, here, _kind = header_texts(box())
     check("9a no Status.json body: targeted body 3, its loc 5", name == "3" and not here
           and spin_of(box()).get() == "5", (name, here, spin_of(box()).get()))
-    box().event_generate("<Escape>")
+    key(box(), "<Escape>")
     root.update()
     main._target = None
+    # 9c. Docked or in orbit: BodyName without Latitude, a landable body of the register.
+    status_json(Flags=0, BodyName=B1)
+    add.invoke()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9c BodyName without Latitude, landable: body 1, 'you are here'", name == "1" and here,
+          (name, here))
+    key(box(), "<Escape>")
+    root.update()
+    status_json(Flags=0, BodyName=f"{SYSTEM} A")         # the star: not landable, not taken
     add.invoke()
     root.update()
     popup = box()
     name, _here, kind = header_texts(popup)
     spin_of(popup).insert(0, "3")
     popup.chips[next(iter(popup.chips))].invoke()
-    popup.event_generate("<Return>")
+    key(popup, "<Return>")
     root.update()
     check("9b no body: 'no body', what to do, nothing written", name == "no body"
           and kind == seenbox.NO_BODY and status_text(popup) == seenbox.NO_BODY and len(rows()) == 1,
           (name, kind, status_text(popup), rows()))
-    popup.event_generate("<Escape>")
+    key(popup, "<Escape>")
     root.update()
 
     # 10. RhinoData on body 2: loc 7 has a Monazite bookmark; seen Monazite + Platinum there,
@@ -352,13 +381,15 @@ def run(root):
     check("11a + Seen: body 2, loc 9 locked, no Change", name == "2" and spin_of(popup).get() == "9"
           and str(spin_of(popup).cget("state")) == "disabled"
           and find(popup, "Change", tk.Menubutton) is None, (name, spin_of(popup).get()))
+    check("11f + Seen popup: no owner window, so a click in it does not raise RhinoData",
+          popup.wm_transient() == "" and owner(popup) in (0, None), (popup.wm_transient(), owner(popup)))
     check("11b + Seen: Gold and Osmium ticked", filled(popup) == {"Gold", "Osmium"}, sorted(filled(popup)))
     reason = grab(root, popup, "popup-seen.png")
     check("11c grab popup-seen.png", not reason, reason)
     for name in ("Gold", "Osmium"):
         popup.chips[name].invoke()
     check("11d none ticked: Save says it removes", "Save removes" in status_text(popup), status_text(popup))
-    popup.event_generate("<Return>")
+    key(popup, "<Return>")
     root.update()
     check("11e loc 9 gone from table and list", all(loc != 9 for _b, loc, _m, _n in rows())
           and 9 not in scan._sections, (rows(), list(scan._sections)))
@@ -371,7 +402,7 @@ def run(root):
     spin_of(popup).delete(0, "end")
     spin_of(popup).insert(0, "12")
     popup.chips["Platinum"].invoke()
-    popup.event_generate("<Return>")
+    key(popup, "<Return>")
     root.update()
     check("12 RhinoData + Location: loc 12 listed after Save", 12 in scan._sections
           and (section_line(12) or "").startswith("0 deposits  ·  1 seen"),
@@ -389,7 +420,7 @@ def run(root):
     check("12b body 1, no bookmark: + Location listed, popup on body 1", plus is not None and name == "1",
           name)
     if box():
-        box().event_generate("<Escape>")
+        key(box(), "<Escape>")
     # 12c. A body neither scanned nor bookmarked, seen materials only: listed with them.
     ghost = f"{SYSTEM} 9"
     seen.put(SYSTEM, ghost, 4, ["Gold"])
@@ -411,7 +442,7 @@ def run(root):
     add.invoke()
     root.update()
     box().chips["Osmium"].invoke()
-    box().event_generate("<Return>")
+    key(box(), "<Return>")
     root.update()
     check("13 panel Save with RhinoData open: loc 14 listed", 14 in scan._sections, list(scan._sections))
 
@@ -445,11 +476,12 @@ def tables():
         return sorted(r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'"))
 
 
-# An 8.6.0 db: schema 2, no table seen, one bookmark at loc 7 of body 2.
+# A dev db stamped 3 by the unreleased 8.2.4 rigs cap (345ad43): no table seen, one bookmark at
+# loc 7 of body 2. A released 8.6.0 db is 2; both are under 4 and take the same path.
 with sqlite3.connect(database.PATH) as conn:
     conn.executescript(database.SCHEMA)
     conn.execute("DROP TABLE seen")
-    conn.execute("PRAGMA user_version = 2")
+    conn.execute("PRAGMA user_version = 3")
 with sqlite3.connect(database.PATH) as conn:
     record = {"system": SYSTEM, "planet_name": B2, "location_index": 7, "commodity": "Monazite",
               "rigs": 3, "amount": "High", "latitude": 1.0, "longitude": 2.0, "planet_radius": RADIUS,

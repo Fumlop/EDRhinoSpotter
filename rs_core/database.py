@@ -43,9 +43,10 @@ LEGACY_ROOT = os.path.join(os.path.expanduser("~"), "RhinoSpotter")
 DIR = os.path.join(ROOT, "db")
 PATH = os.path.join(DIR, "rhinospotter.db")
 
-# PRAGMA user_version. 2 added meta, 3 seen. Every table is CREATE ... IF NOT EXISTS,
-# so an older file is upgraded by running the schema again.
-SCHEMA_VERSION = 3
+# PRAGMA user_version. 2 added meta, 4 seen. 3 skipped: the unreleased 8.2.4 rigs cap (345ad43)
+# stamped dev dbs 3. Every table is CREATE ... IF NOT EXISTS, so an older file is upgraded by
+# running the schema again.
+SCHEMA_VERSION = 4
 TIMEOUT_S = 5.0
 BACKUPS_KEPT = 2
 

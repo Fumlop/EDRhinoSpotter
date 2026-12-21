@@ -36,7 +36,8 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
     box = _box = tk.Toplevel(parent, bg=BG)
     box.title("Add location")
     box.resizable(False, False)
-    box.transient(parent.winfo_toplevel())
+    # No transient: Windows raises an owner with its owned window, so a click in the box moved
+    # over the game brought RhinoData up over Elite. Topmost alone keeps it above the game.
     prefix = (system or "") + " "
     by_name = {entry["name"]: entry for entry in bodies}
     if body and body not in by_name:
@@ -152,25 +153,24 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
                           fg=DIM if name else palette.WARN)
 
     def ordered():
-        """(on the ground by sheet rate, the rest) in spotmark.MATERIALS spelling."""
+        """(those with a sheet rate on the body's ground, the ground) in spotmark.MATERIALS order."""
         ground = (by_name.get(state["body"]) or {}).get("ground")
         rated = []
         if sheet is not None and ground:
-            rated = sorted((name for name in spotmark.MATERIALS if sheet.rate(ground, name)),
-                           key=lambda name: -sheet.rate(ground, name))
-        rest = [name for name in spotmark.MATERIALS if name not in rated]
-        return rated, rest, ground
+            rated = [name for name in spotmark.MATERIALS if sheet.rate(ground, name)]
+        return rated, ground
 
     def draw_chips():
         for child in grid.winfo_children():
             child.destroy()
         box.chips.clear()
-        rated, rest, ground = ordered()
+        rated, ground = ordered()
         # Collapsed: the ground's materials and every ticked one, so Save never drops a tick.
-        shown = rated + [name for name in rest if state["all"] or name in picked] \
-            if rated else spotmark.MATERIALS
-        ground_line.config(text=f"On this ground ({grounds.label(ground)}), highest rate first"
-                           if rated else "All materials")
+        # A-Z either way (spotmark.MATERIALS order).
+        shown = [name for name in spotmark.MATERIALS
+                 if not rated or state["all"] or name in rated or name in picked]
+        ground_line.config(text=f"On this ground ({grounds.label(ground)}), A-Z" if rated
+                           else "All materials, A-Z")
         values = sheet.values() if sheet is not None else {}
         for at, name in enumerate(shown):
             price = values.get(name.lower())

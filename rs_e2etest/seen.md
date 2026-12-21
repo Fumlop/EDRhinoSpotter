@@ -6,28 +6,33 @@ real `main.start` + `main.build` panel, `main.open_scan` and the popup `rs_ui/se
 Clicks are `Button.invoke()`; keys are `event_generate`. Output: `report.txt`, `popup-*.png`, `list-*.png`.
 
 Run from the plugin folder: `py -3.13 rs_e2etest/seen_e2e.py` (Pillow, a clear screen for the grabs).
+Hands off keyboard and mouse for the run (about 30 s): the popup takes the focus for Enter and Esc,
+and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45", check 9a).
 
 ## Ways it can fail
 
 - Panel: "+ Location" missing, not left of Hide, or gone while the fields are hidden.
-- Popup body: not the Status.json BodyName when near a body; not the targeted body without one;
+- Popup body: not the Status.json BodyName when near a body, or docked / in orbit (no Latitude) at a
+  landable body; a star's BodyName taken; not the targeted body without one;
   Change does not list the system's landable bodies, or picking one does not change the header,
   the ground line or the chip order.
 - No body known at all: Save writes a row with no body instead of saying what to do.
 - Location: the targeted location not filled in; 0 or empty saved; a typed loc not loading what is
   already seen there; ticks made before the loc was typed wiped by that typing (check 6a: Platinum
   ticked, then loc 7 typed, both stored).
-- Chips: ground materials not first / not by sheet rate; "All 38" missing or not adding the rest;
+- Chips: not A-Z; collapsed, not the ground's materials (sheet rate > 0); "All 38" missing or not adding the rest;
   a seen material outside the ground hidden in the collapsed grid (it would be dropped on Save).
 - Save with no material: on a new location it must refuse and write nothing; on a location with
   seen materials it must delete that row (checks 5a, 11d, 11e).
 - Enter does not save, Esc does not close, Save does not close.
-- Storage: schema not 3 after open; a schema-2 db not upgraded; a second Save on the same loc adds
+- Storage: schema not 4 after open; a db stamped 3 by the unreleased 8.2.4 (345ad43) not upgraded,
+  so `seen` is missing and RhinoData fails "no such table: seen" (seen live 2026-12-21); a second Save on the same loc adds
   a second row instead of replacing; another body's or system's row changed.
 - RhinoData: "+ Location" missing left of Fold all, or missing on a body with no bookmarks;
   "+ Seen" missing on a loc line; seen row not under that loc only; a seen-only loc not listed;
   summary without "N seen"; a material bookmarked at the same loc still in the seen row.
-- "+ Seen": body or loc not locked; existing seen not ticked; unticking all does not remove the row.
+- "+ Seen": the popup owned by RhinoData (transient): a click in it, moved over the game, raises
+  RhinoData over Elite (seen live 2026-12-21); body or loc not locked; existing seen not ticked; unticking all does not remove the row.
 - Material filter: a loc whose only match is a seen material not listed; a seen row listed under
   another material.
 - The list is not redrawn after a Save from the panel while RhinoData is open.
