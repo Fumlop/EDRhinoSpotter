@@ -1,5 +1,20 @@
 # Changelog
 
+## 8.6.0
+
+**Added**
+
+- Minimap, in the Rhino: a cargo row under the map. "Rhino 12/72 t" over an orange bar, "Ship 1065 t free" over the hold's bar: the same width for every ship, the fill is the hold used, the Rhino's load hatched after it. Yellow when the Rhino is full, "Ship only N t free" when its load does not fit. Read from the journal (`Cargo`, `CargoTransfer`, `Loadout` CargoCapacity); the hold is kept in config for a login in the SRV, "Ship: dock once" until it was read, and unread again after a ship swap. Droppoint moves into the header and km² onto the map's corner; the window is one row (10 px at 1080p) higher. Not in the ship view, not in another SRV.
+- RhinoData: AMOUNT FILTER under MATERIAL FILTER: All, Hot (Amount High, Medium), Cold (Low, not read), Depleted. The list, the rail counts and "Bookmarks N of M" follow it; the maps keep every dot. A bookmark it hides is not picked by standing at it. With every bookmark of a body hidden the card says to set the filters to All.
+
+**Changed**
+
+- RhinoData: no description line under MATERIAL FILTER; Hot and Cold are explained in the AMOUNT FILTER tooltip.
+
+**Tests**
+
+- `cargo_e2e.py` (premise `cargo.md`): the real 171 t journal replayed, the hold saved and read back, a ship swap, the row at 3 map sizes, bar widths and fills, WARN, the ship view and another SRV. `hotcold_e2e.py` (premise `hotcold.md`): each pick through the dropdown's menu, with the material filter, every bookmark hidden, the SRV at a hidden bookmark, the tooltip.
+
 ## 8.5.3
 
 **Added**
