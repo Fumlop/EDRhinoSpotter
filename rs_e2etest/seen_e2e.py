@@ -26,7 +26,7 @@ import tkinter.messagebox                                           # noqa: E402
 
 import rs_api                                                       # noqa: E402
 from rs_core import coverage, database, paths, seen, spotmark            # noqa: E402
-from rs_ui import main, minimap, scan, seenbox, widgets             # noqa: E402
+from rs_ui import hotkey, main, minimap, scan, seenbox, widgets     # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
 
@@ -228,21 +228,18 @@ def run(root):
     check("2c location 7 from Status.json Destination", spin_of(popup).get() == "7", spin_of(popup).get())
     check("2d window title Add location", popup.title() == "Add location", popup.title())
 
-    # 3. Chips: ground first, by sheet rate; All 38 adds the rest.
+    # 3. Chips (8.7.2): all 38 from the start, A-Z, whatever the ground; no link to expand.
     ground = main._register.ground(SYSTEM, B2)
     want = [m for m in spotmark.MATERIALS if main._sheet.rate(ground, m)]
     order = list(popup.chips)
-    check("3a collapsed: the ground's materials only, A-Z", want and order == want
-          and order == sorted(order),
-          f"{order[:6]} vs {want[:6]}")
-    more = find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label)
-    check("3b 'All 38 materials' link under the chips", more is not None and more.winfo_ismapped(), "")
-    reason = grab(root, popup, "popup-ground.png")
-    check("3c grab popup-ground.png", not reason, reason)
-    more.event_generate("<Button-1>")
-    root.update()
-    check("3d after the link: all 38, A-Z", list(popup.chips) == sorted(spotmark.MATERIALS)
-          and len(popup.chips) == 38, len(popup.chips))
+    check("3a all 38 materials from the start, A-Z, though the ground rates fewer",
+          order == sorted(spotmark.MATERIALS) and len(order) == 38 and 0 < len(want) < 38,
+          f"{len(order)} chips, ground rates {len(want)}")
+    check("3b no 'All 38 materials' link; ground line 'All materials, A-Z'",
+          find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label) is None
+          and find(popup, "All materials, A-Z", tk.Label) is not None, "")
+    reason = grab(root, popup, "popup-all.png")
+    check("3c grab popup-all.png", not reason, reason)
 
     # 4. Change: the system's three bodies; a pick changes header and chips.
     change = find(popup, "Change", tk.Menubutton)
@@ -256,7 +253,7 @@ def run(root):
     check("4b body 3 picked: header 3, no 'you are here'", name3 == "3" and not here3, (name3, here3, kind3))
     ground3 = main._register.ground(SYSTEM, B3)
     order3 = list(popup.chips)
-    check("4c body 3 (All 38 still open): another ground, every material, A-Z",
+    check("4c body 3: another ground, still every material, A-Z",
           ground3 != ground and order3 == sorted(spotmark.MATERIALS),
           f"{ground3}: {order3[:5]}")
     menu.invoke(1)
@@ -293,8 +290,8 @@ def run(root):
     add()
     popup = box()
     check("7a reopened on loc 7: both ticked", filled(popup) == set(stored), sorted(filled(popup)))
-    check("7b off-ground tick shown without All 38", off_ground in popup.chips
-          and len(popup.chips) < len(spotmark.MATERIALS), len(popup.chips))
+    check("7b off-ground tick shown, all 38 chips", off_ground in popup.chips
+          and len(popup.chips) == len(spotmark.MATERIALS), len(popup.chips))
     popup.chips[off_ground].invoke()
     key(popup, "<Return>")
     root.update()
@@ -316,6 +313,95 @@ def run(root):
     root.update()
     check("8b Esc closes, nothing written", not seenbox.is_open()
           and rows() == [(B2, 7, ["Platinum"], "north rim")], rows())
+
+    # 9. Ctrl+Alt+L (main.location_key, 8.7.2): registered; near body 2 it opens there; without a
+    #    Status.json body the targeted one; docked (BodyName, no Latitude) that body; a star: no body.
+    action = next((a for a in hotkey.ACTIONS if a[0] == hotkey.LOCATION), None)
+    check("9 hotkey Add location, default Ctrl+Alt+L, in Settings' list", action is not None
+          and action[1:3] == ("Add location", "Ctrl+Alt+L"), action)
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"Body": 2, "Name": "$SAA_Unknown_Signal:#index=7;"})
+    main.location_key()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9d key near body 2: body 2, 'you are here', loc 7, Platinum loaded",
+          name == "2" and here and spin_of(box()).get() == "7" and filled(box()) == {"Platinum"},
+          (name, here, spin_of(box()).get(), sorted(filled(box()))))
+    key(box(), "<Escape>")
+    root.update()
+    status_json(Flags=0)
+    main._target = (B3, 5)
+    main.location_key()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9a no Status.json body: targeted body 3, its loc 5", name == "3" and not here
+          and spin_of(box()).get() == "5", (name, here, spin_of(box()).get()))
+    key(box(), "<Escape>")
+    root.update()
+    main._target = None
+    status_json(Flags=0, BodyName=B1)
+    main.location_key()
+    root.update()
+    name, here, _kind = header_texts(box())
+    check("9c BodyName without Latitude, landable: body 1, 'you are here'", name == "1" and here,
+          (name, here))
+    key(box(), "<Escape>")
+    root.update()
+    status_json(Flags=0, BodyName=f"{SYSTEM} A")         # the star: not landable, not taken
+    main.location_key()
+    root.update()
+    popup = box()
+    name, _here, kind = header_texts(popup)
+    spin_of(popup).insert(0, "3")
+    popup.chips[next(iter(popup.chips))].invoke()
+    key(popup, "<Return>")
+    root.update()
+    check("9b no body: 'no body', what to do, nothing written", name == "no body"
+          and kind == seenbox.NO_BODY and status_text(popup) == seenbox.NO_BODY and len(rows()) == 1,
+          (name, kind, status_text(popup), rows()))
+    key(popup, "<Escape>")
+    root.update()
+
+    # 9f. Near body 2, a location on body 3 targeted (Destination.Body = its BodyID): the window on
+    #     body 3 and that loc; the same target in another system: ignored, body 2.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"System": ADDR, "Body": 3, "Name": "$SAA_Unknown_Signal:#index=5;"})
+    main.location_key()
+    root.update()
+    aimed = header_texts(box()) + (spin_of(box()).get(),)
+    key(box(), "<Escape>")
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS,
+                Destination={"System": ADDR + 1, "Body": 3, "Name": "$SAA_Unknown_Signal:#index=5;"})
+    main.location_key()
+    root.update()
+    elsewhere = header_texts(box())[0]
+    key(box(), "<Escape>")
+    root.update()
+    check("9f near body 2, loc 5 on body 3 targeted: window on 3, loc 5, no 'you are here'; "
+          "a target in another system: body 2",
+          aimed[0] == "3" and not aimed[1] and aimed[3] == "5" and elsewhere == "2",
+          (aimed, elsewhere))
+
+    # 9e. EDMC low on the screen (2026-12-21: Save went below it): the window is moved up,
+    #     Save inside the monitor's work area.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS)
+    place = root.geometry()
+    root.geometry(f"+40+{root.winfo_screenheight() - 120}")
+    root.update()
+    main.location_key()
+    root.update()
+    popup = box()
+    save_button = find(popup, "Save location")
+    area = minimap._monitor_rect(popup.winfo_rootx(), popup.winfo_rooty(), 10, 10, work=True) \
+        or (0, 0, root.winfo_screenwidth(), root.winfo_screenheight())
+    low = save_button.winfo_rooty() + save_button.winfo_height()
+    under = popup.winfo_rooty() + popup.winfo_height()
+    check("9e EDMC at the screen bottom: window and Save inside the work area",
+          low <= area[3] and under <= area[3] and popup.winfo_rooty() >= area[1],
+          f"Save bottom {low}, window bottom {under}, work area {area}")
+    key(popup, "<Escape>")
+    root.geometry(place)
+    root.update()
 
     # 10. RhinoData on body 2: loc 7 has a Monazite bookmark; seen Monazite + Platinum there,
     #     loc 9 seen only. The Monazite seen drops out (bookmarked).
@@ -403,6 +489,30 @@ def run(root):
     seen.put(SYSTEM, ghost, 4, [])
     scan._state["body"] = B2
     scan._draw()
+    root.update()
+
+    # 12d. A body clicked in RhinoData's left rail (scan._pick_body, the row's click callback):
+    #      the open window follows; a + Seen window (locked) does not.
+    status_json(Flags=0, BodyName=B2, Latitude=1.0, Longitude=2.0, PlanetRadius=RADIUS)
+    main.location_key()
+    root.update()
+    scan._pick_body(B3)
+    root.update()
+    followed = header_texts(box())[0] if box() else None
+    key(box(), "<Escape>")
+    scan._pick_body(B2)
+    scan._state["opened"].add((B2, 7))
+    scan._draw()
+    root.update()
+    find(scan._sections[7].arrow.master, scan.SEEN_TEXT).invoke()
+    root.update()
+    scan._pick_body(B3)
+    root.update()
+    kept = header_texts(box())[0] if box() else None
+    check("12d rail click on body 3: the open window moves to 3; a + Seen window stays on 2",
+          followed == "3" and kept == "2", (followed, kept))
+    key(box(), "<Escape>")
+    scan._pick_body(B2)
     root.update()
 
     # 13. Loc 14 seen Osmium only: under the Platinum filter it must stay out.

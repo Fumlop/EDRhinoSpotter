@@ -2019,6 +2019,8 @@ def _rates(parent, sheet, body, focus, materials=()):
 
 def _pick_body(name):
     _state["body"] = name
+    if _scan:
+        seenbox.follow(_shown_register(_scan[0]).system, name)
     _state["selected"] = None
     _state["map"] = None
     _state["view"] = "bookmarks"

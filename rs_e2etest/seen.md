@@ -1,4 +1,4 @@
-# E2E: manual location and seen materials (8.7.0, 8.7.1)
+# E2E: manual location and seen materials (8.7.0 - 8.7.2)
 
 Harness: `rs_e2etest/seen_e2e.py`. One process, LOCALAPPDATA at `out/<harness>/`, a made-up system with
 three made-up landable bodies (journal Scan events through `main.journal_entry`), made-up bookmarks, the
@@ -14,14 +14,27 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
 - Panel (8.7.1): "+ Location" still in the EDMC panel head, or the head wider than the fields with
   the live count text ("22 landable"), so the EDMC window stays wide; Show (fields hidden) not in
   column 2. Checks 1a-1c.
+- Ctrl+Alt+L (8.7.2, `main.location_key`): not in hotkey.ACTIONS (Settings, the key thread); the
+  window not on the Status.json body near one, nor docked / in orbit (BodyName without Latitude) at a
+  landable body; a star's BodyName taken; not the targeted body without one; no body known at all
+  and Save writes a row instead of saying what to do. Checks 9, 9a-9d. The key press itself
+  (RegisterHotKey) is not sent: `location_key()` is called as the key thread's callback does.
 - Popup body: not RhinoData's body, "you are here" missing when near it;
   Change does not list the system's landable bodies, or picking one does not change the header,
   the ground line or the chip order.
 - Location: the targeted location not filled in; 0 or empty saved; a typed loc not loading what is
   already seen there; ticks made before the loc was typed wiped by that typing (check 6a: Platinum
   ticked, then loc 7 typed, both stored).
-- Chips: not A-Z; collapsed, not the ground's materials (sheet rate > 0); "All 38" missing or not adding the rest;
-  a seen material outside the ground hidden in the collapsed grid (it would be dropped on Save).
+- Targeting (8.7.2): Ctrl+Alt+L near one planet with a mining location on another targeted opens on
+  the near one (user, 2026-12-21: saved on the wrong planet); a target in another system taken by
+  its BodyID alone. Check 9f.
+- Placement (8.7.2): centred on a low EDMC window, the window (about 650 px tall) runs below the
+  screen and Save is out of sight. Check 9e.
+- Body follow (8.7.2): a body clicked in RhinoData's rail does not move the open window to it, or
+  moves a + Seen window (body and location locked). Check 12d; the click is the row's callback
+  (`scan._pick_body`), not a mouse event.
+- Chips (8.7.2): not all 38 from the start, not A-Z, or still collapsed to the ground's materials
+  behind an "All 38 materials" link (checks 3a, 3b, 4c, 7b).
 - Save with no material: on a new location it must refuse and write nothing; on a location with
   seen materials it must delete that row (checks 5a, 11d, 11e).
 - Enter does not save, Esc does not close, Save does not close.

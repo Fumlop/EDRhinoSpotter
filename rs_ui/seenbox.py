@@ -9,7 +9,7 @@ import tkinter as tk
 
 from rs_core import grounds, palette, seen, spotmark
 from rs_core.logging import logger
-from rs_ui import uiscale, widgets
+from rs_ui import minimap, uiscale, widgets
 
 BG, PANEL, FG, FG_SOFT, DIM, ACCENT = (palette.BG, palette.PANEL, palette.FG, palette.FG_SOFT,
                                        palette.MUTED, palette.ACCENT)
@@ -23,6 +23,15 @@ _box = None                 # the open window, or None
 
 def is_open():
     return _box is not None and bool(_box.winfo_exists())
+
+
+def follow(system, body):
+    """RhinoData's body click: the open window, unless locked (+ Seen), moves to `body` of the
+    same system. Returns True when it did."""
+    if not is_open() or _box.follow is None or _box.system != system:
+        return False
+
+    return _box.follow(body)
 
 
 def show(parent, system, bodies, body=None, location=None, sheet=None, here=None, locked=False,
@@ -42,7 +51,7 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
     by_name = {entry["name"]: entry for entry in bodies}
     if body and body not in by_name:
         by_name[body] = {"name": body, "ground": None, "distance": None, "locations": None}
-    state = {"body": body, "all": False, "loaded": set(), "note": ""}
+    state = {"body": body, "loaded": set(), "note": ""}
     loc = tk.StringVar(master=box, value=str(location) if location else "")
     note = tk.StringVar(master=box)
     picked = set()
@@ -97,8 +106,6 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
     ground_line.pack(fill="x")
     grid = tk.Frame(right, bg=BG)
     grid.pack(fill="x", pady=(4, 2))
-    more = tk.Label(right, bg=BG, fg=ACCENT, cursor="hand2", anchor="w", font=("Segoe UI", 8, "underline"))
-    more.pack(fill="x")
     tk.Label(form, text="Note", bg=BG, fg=FG_SOFT, anchor="w",
              font=("Segoe UI", 9)).grid(row=2, column=0, sticky="w", padx=(0, 8), pady=(10, 0))
     entry = tk.Entry(form, textvariable=note, width=34)
@@ -141,6 +148,15 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
         draw_head()
         load()
 
+    def follow_body(name):
+        if name not in by_name or name == state["body"]:
+            return False
+
+        pick_body(name)
+        return True
+
+    box.system, box.follow = system, None if locked else follow_body
+
     def draw_head():
         name = state["body"]
         known = by_name.get(name) or {}
@@ -152,25 +168,13 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
         kind_label.config(text=_about(known) if name else NO_BODY,
                           fg=DIM if name else palette.WARN)
 
-    def ordered():
-        """(those with a sheet rate on the body's ground, the ground) in spotmark.MATERIALS order."""
-        ground = (by_name.get(state["body"]) or {}).get("ground")
-        rated = []
-        if sheet is not None and ground:
-            rated = [name for name in spotmark.MATERIALS if sheet.rate(ground, name)]
-        return rated, ground
-
     def draw_chips():
         for child in grid.winfo_children():
             child.destroy()
         box.chips.clear()
-        rated, ground = ordered()
-        # Collapsed: the ground's materials and every ticked one, so Save never drops a tick.
-        # A-Z either way (spotmark.MATERIALS order).
-        shown = [name for name in spotmark.MATERIALS
-                 if not rated or state["all"] or name in rated or name in picked]
-        ground_line.config(text=f"On this ground ({grounds.label(ground)}), A-Z" if rated
-                           else "All materials, A-Z")
+        # Every material, A-Z (spotmark.MATERIALS order), whatever the ground (8.7.2).
+        shown = list(spotmark.MATERIALS)
+        ground_line.config(text="All materials, A-Z")
         values = sheet.values() if sheet is not None else {}
         for at, name in enumerate(shown):
             price = values.get(name.lower())
@@ -180,18 +184,7 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
             chip.grid(row=at // COLUMNS, column=at % COLUMNS, sticky="we", padx=(0, 4), pady=2)
             box.chips[name] = chip
             paint(name)
-        hidden = len(spotmark.MATERIALS) - len(shown)
-        if rated and hidden:
-            more.config(text=f"All {len(spotmark.MATERIALS)} materials")
-            more.bind("<Button-1>", lambda _: expand())
-            more.pack(fill="x")
-        else:
-            more.pack_forget()
         say()
-
-    def expand():
-        state["all"] = True
-        draw_chips()
 
     def paint(name):
         on = name in picked
@@ -252,10 +245,27 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
     box.protocol("WM_DELETE_WINDOW", close)
     box.attributes("-topmost", True)
     widgets.centre_over(box, parent.winfo_toplevel())
+    _on_screen(box)
     box.lift()
     box.focus_force()
     (entry if locked else spin).focus_set()
     return box
+
+
+def _on_screen(box):
+    """Move `box` up / left into the work area of its monitor (taskbar excluded), title bar and
+    frame counted: 38 chips make it about 650 px tall, centred on a low EDMC window Save went
+    below the screen. Off Windows: the Tk screen."""
+    box.update_idletasks()
+    x, y = box.winfo_x(), box.winfo_y()
+    frame = box.winfo_rootx() - x
+    width = box.winfo_width() + 2 * frame
+    height = box.winfo_height() + (box.winfo_rooty() - y) + frame
+    left, top, right, bottom = (minimap._monitor_rect(x, y, width, height, work=True)
+                                or (0, 0, box.winfo_screenwidth(), box.winfo_screenheight()))
+    x = max(left, min(x, right - width))
+    y = max(top, min(y, bottom - height))
+    box.geometry(f"+{x}+{y}")
 
 
 def _number(text):
