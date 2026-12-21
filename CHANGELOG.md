@@ -6,9 +6,13 @@
 
 - Hotkey **Ctrl+Alt+L**: the Add location window over the game, on the body you are at (also docked or in orbit), else the targeted one; the location targeted now, else Loc. Set another key in Settings, Keys; off Windows `!rs location` in chat.
 
+**Changed**
+
+- Add location window: all 38 materials from the start, A-Z, with their Cr/t. Was: the body's ground only, the rest behind "All 38 materials".
+
 **Tests**
 
-- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body). 52/53; the miss is 10g, a foreign window over the screen grab. pytest 513.
+- `seen_e2e.py` checks 9, 9a-9d: the key in Settings' list, near body 2, targeted body, docked at body 1, a star (no body); 3a, 3b, 4c, 7b: all 38 chips, no link. 52/52, pytest 513.
 
 ## 8.7.1
 

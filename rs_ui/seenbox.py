@@ -42,7 +42,7 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
     by_name = {entry["name"]: entry for entry in bodies}
     if body and body not in by_name:
         by_name[body] = {"name": body, "ground": None, "distance": None, "locations": None}
-    state = {"body": body, "all": False, "loaded": set(), "note": ""}
+    state = {"body": body, "loaded": set(), "note": ""}
     loc = tk.StringVar(master=box, value=str(location) if location else "")
     note = tk.StringVar(master=box)
     picked = set()
@@ -97,8 +97,6 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
     ground_line.pack(fill="x")
     grid = tk.Frame(right, bg=BG)
     grid.pack(fill="x", pady=(4, 2))
-    more = tk.Label(right, bg=BG, fg=ACCENT, cursor="hand2", anchor="w", font=("Segoe UI", 8, "underline"))
-    more.pack(fill="x")
     tk.Label(form, text="Note", bg=BG, fg=FG_SOFT, anchor="w",
              font=("Segoe UI", 9)).grid(row=2, column=0, sticky="w", padx=(0, 8), pady=(10, 0))
     entry = tk.Entry(form, textvariable=note, width=34)
@@ -152,25 +150,13 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
         kind_label.config(text=_about(known) if name else NO_BODY,
                           fg=DIM if name else palette.WARN)
 
-    def ordered():
-        """(those with a sheet rate on the body's ground, the ground) in spotmark.MATERIALS order."""
-        ground = (by_name.get(state["body"]) or {}).get("ground")
-        rated = []
-        if sheet is not None and ground:
-            rated = [name for name in spotmark.MATERIALS if sheet.rate(ground, name)]
-        return rated, ground
-
     def draw_chips():
         for child in grid.winfo_children():
             child.destroy()
         box.chips.clear()
-        rated, ground = ordered()
-        # Collapsed: the ground's materials and every ticked one, so Save never drops a tick.
-        # A-Z either way (spotmark.MATERIALS order).
-        shown = [name for name in spotmark.MATERIALS
-                 if not rated or state["all"] or name in rated or name in picked]
-        ground_line.config(text=f"On this ground ({grounds.label(ground)}), A-Z" if rated
-                           else "All materials, A-Z")
+        # Every material, A-Z (spotmark.MATERIALS order), whatever the ground (8.7.2).
+        shown = list(spotmark.MATERIALS)
+        ground_line.config(text="All materials, A-Z")
         values = sheet.values() if sheet is not None else {}
         for at, name in enumerate(shown):
             price = values.get(name.lower())
@@ -180,18 +166,7 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
             chip.grid(row=at // COLUMNS, column=at % COLUMNS, sticky="we", padx=(0, 4), pady=2)
             box.chips[name] = chip
             paint(name)
-        hidden = len(spotmark.MATERIALS) - len(shown)
-        if rated and hidden:
-            more.config(text=f"All {len(spotmark.MATERIALS)} materials")
-            more.bind("<Button-1>", lambda _: expand())
-            more.pack(fill="x")
-        else:
-            more.pack_forget()
         say()
-
-    def expand():
-        state["all"] = True
-        draw_chips()
 
     def paint(name):
         on = name in picked

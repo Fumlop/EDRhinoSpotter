@@ -25,8 +25,8 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
 - Location: the targeted location not filled in; 0 or empty saved; a typed loc not loading what is
   already seen there; ticks made before the loc was typed wiped by that typing (check 6a: Platinum
   ticked, then loc 7 typed, both stored).
-- Chips: not A-Z; collapsed, not the ground's materials (sheet rate > 0); "All 38" missing or not adding the rest;
-  a seen material outside the ground hidden in the collapsed grid (it would be dropped on Save).
+- Chips (8.7.2): not all 38 from the start, not A-Z, or still collapsed to the ground's materials
+  behind an "All 38 materials" link (checks 3a, 3b, 4c, 7b).
 - Save with no material: on a new location it must refuse and write nothing; on a location with
   seen materials it must delete that row (checks 5a, 11d, 11e).
 - Enter does not save, Esc does not close, Save does not close.

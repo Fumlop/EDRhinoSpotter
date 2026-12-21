@@ -228,21 +228,18 @@ def run(root):
     check("2c location 7 from Status.json Destination", spin_of(popup).get() == "7", spin_of(popup).get())
     check("2d window title Add location", popup.title() == "Add location", popup.title())
 
-    # 3. Chips: ground first, by sheet rate; All 38 adds the rest.
+    # 3. Chips (8.7.2): all 38 from the start, A-Z, whatever the ground; no link to expand.
     ground = main._register.ground(SYSTEM, B2)
     want = [m for m in spotmark.MATERIALS if main._sheet.rate(ground, m)]
     order = list(popup.chips)
-    check("3a collapsed: the ground's materials only, A-Z", want and order == want
-          and order == sorted(order),
-          f"{order[:6]} vs {want[:6]}")
-    more = find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label)
-    check("3b 'All 38 materials' link under the chips", more is not None and more.winfo_ismapped(), "")
-    reason = grab(root, popup, "popup-ground.png")
-    check("3c grab popup-ground.png", not reason, reason)
-    more.event_generate("<Button-1>")
-    root.update()
-    check("3d after the link: all 38, A-Z", list(popup.chips) == sorted(spotmark.MATERIALS)
-          and len(popup.chips) == 38, len(popup.chips))
+    check("3a all 38 materials from the start, A-Z, though the ground rates fewer",
+          order == sorted(spotmark.MATERIALS) and len(order) == 38 and 0 < len(want) < 38,
+          f"{len(order)} chips, ground rates {len(want)}")
+    check("3b no 'All 38 materials' link; ground line 'All materials, A-Z'",
+          find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label) is None
+          and find(popup, "All materials, A-Z", tk.Label) is not None, "")
+    reason = grab(root, popup, "popup-all.png")
+    check("3c grab popup-all.png", not reason, reason)
 
     # 4. Change: the system's three bodies; a pick changes header and chips.
     change = find(popup, "Change", tk.Menubutton)
@@ -256,7 +253,7 @@ def run(root):
     check("4b body 3 picked: header 3, no 'you are here'", name3 == "3" and not here3, (name3, here3, kind3))
     ground3 = main._register.ground(SYSTEM, B3)
     order3 = list(popup.chips)
-    check("4c body 3 (All 38 still open): another ground, every material, A-Z",
+    check("4c body 3: another ground, still every material, A-Z",
           ground3 != ground and order3 == sorted(spotmark.MATERIALS),
           f"{ground3}: {order3[:5]}")
     menu.invoke(1)
@@ -293,8 +290,8 @@ def run(root):
     add()
     popup = box()
     check("7a reopened on loc 7: both ticked", filled(popup) == set(stored), sorted(filled(popup)))
-    check("7b off-ground tick shown without All 38", off_ground in popup.chips
-          and len(popup.chips) < len(spotmark.MATERIALS), len(popup.chips))
+    check("7b off-ground tick shown, all 38 chips", off_ground in popup.chips
+          and len(popup.chips) == len(spotmark.MATERIALS), len(popup.chips))
     popup.chips[off_ground].invoke()
     key(popup, "<Return>")
     root.update()
