@@ -207,5 +207,4 @@ class TestMaterialList:
         kept = grounds.Sheet().worth(spotmark.MATERIALS)
         assert "Palladium" in kept
         assert "Copper" not in kept and "Gold" not in kept
-        # No rows anywhere, so its market average decides it like any price.
-        assert "Bromellite" not in kept
+        assert "Bromellite" not in spotmark.MATERIALS       # rings only, out since 8.7.3

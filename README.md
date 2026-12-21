@@ -252,7 +252,7 @@ Pick a section in the list at the left:
   with **Move it...** (any monitor). **Golden circles:** 500-2500 m in 250 m steps, default 1250.
 - **Rig radar:** on or off, and which button places a rig.
 - **Keys:** modifier + key for each. **Back to the defaults** resets them all.
-- **RhinoData:** **Materials > Choose...** picks which of the 38 materials the dropdowns offer.
+- **RhinoData:** **Materials > Choose...** picks which of the 37 materials the dropdowns offer.
   At first: the 18 worth over 50,000 Cr/t, plus any you have a bookmark for.
 - **Team:** **Share my bookmarks with my team's server** (off), only if your team runs one; the admin gives you
   the address and key. [docs/UPLOAD.md](docs/UPLOAD.md).

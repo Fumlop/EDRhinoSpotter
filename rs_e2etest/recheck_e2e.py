@@ -299,7 +299,7 @@ try:
 
     # 10. a ton at a still-marked bookmark: from REGEN_DAYS it lifts the mark, under it is leftover
     late = seed("Monazite", east(5000), 20)
-    early = seed("Bromellite", east(5300), 10)
+    early = seed("Grandidierite", east(5300), 10)
     was = {id: row(id)["depleted_at"] for id in (late, early)}
     refine("Monazite", east(5000), 3)
     r = row(late)
@@ -316,7 +316,7 @@ try:
           (r.get("depleted_at"), r.get("rechecks")))
     check("10 status says marked depleted", scan._state["status"].endswith("marked depleted."),
           scan._state["status"])
-    refine("Bromellite", east(5300), 3)
+    refine("Grandidierite", east(5300), 3)
     r = row(early)
     check("11 10 d mark, 3 t: mark stays, tons are leftovers in the closed cycle",
           (r.get("depleted_at"), [(c.get("ended"), sum(c["tons"].values())) for c in yields.cycles(r)])

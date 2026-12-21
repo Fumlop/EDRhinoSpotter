@@ -191,7 +191,7 @@ def run():
              and int(w.getvar(w.cget("variable")))}
     check("dialog ticks = materials offered now", ticks == before,
           f"{len(ticks)} ticked, {len(before)} offered")
-    want = ["Bromellite", "Osmium", "Platinum"]
+    want = ["Alexandrite", "Osmium", "Platinum"]
     main._filter.set(main.ALL_MATERIALS)
     main._material.set(main.NO_MATERIAL)
     press_ok(box, want)

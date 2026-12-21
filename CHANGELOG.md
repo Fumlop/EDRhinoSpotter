@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.7.3
+
+**Fixed**
+
+- RhinoData, material filter: the planet you had open stays in the left list no more when it does not carry the material. It drops out, nothing is picked until you click one ("Pick a body on the left"); back to All and it is open again. A planet with only seen materials is listed when one of them is the material.
+
+**Changed**
+
+- RhinoData opens faster: it is built off screen when you arrive in a system (jump, carrier jump, or EDMC started with the game running), and Open only shows it. First open of a 67-bookmark system: 843 ms before, about 300 ms now (lab/opentime/phases.py, 2026-12-21). It is drawn again on Open only when something changed since (a new bookmark, the filter, the planet you are on). Closed, the next Open builds it from nothing again until the next jump; a settings change drops the hidden one the same way. The hidden build holds the EDMC window (not the game) for about 0.5 s right after arrival.
+- Bromellite is gone from every list (Material, filter, Materials > Choose..., Add location): no planetary mining location carries it, it is a ring material. 37 materials.
+
+**Tests**
+
+- `prebuild_e2e.py` (new) 17/17: hidden after FSDJump and StartUp, not mapped, not topmost; Open with no draw, same texts as a cold open; drawn again for a new bookmark, the filter, the planet under the ship; a second jump redraws it hidden; an open window is not raised; none in the standalone host; a body of the old system left picked under a filter does not empty the next open (11); a settings change drops the hidden build (12). On 8.7.2 code: 5/11 and an exception; 11 and 12 fail without their fix.
+- `seen_e2e.py` 14c-14e: the filter drops the open planet, picks none, lists a seen-only planet, All brings it back (14c and 14d fail on 8.7.2); 3a: 37 chips, no Bromellite.
+
 ## 8.7.2
 
 Everything since 8.6.0 (8.7.0 and 8.7.1 were withdrawn).

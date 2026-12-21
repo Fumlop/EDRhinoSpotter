@@ -15,16 +15,16 @@ import re
 from rs_core import paths
 from datetime import datetime, timezone
 
-# Every material the sheet has rows for, plus bromellite, which is minable on
-# ice and simply has no rows yet. Hardcoded rather than read off the sheet, so
-# the dropdown fills even when mining_sheet.json is missing.
+# Every material the sheet has rows for. Bromellite out since 8.7.3: no planetary mining
+# location carries it (rings only), none was ever bookmarked or seen. Hardcoded rather than
+# read off the sheet, so the dropdown fills even when mining_sheet.json is missing.
 #
 # The whole list, cheap half included: what the panel offers is this run
 # through Sheet.worth(), and the settings tab decides whether that filter is
 # applied. Palladium pays 53k and was missing from the short list this used to
 # be, which is the bug that made the list the sheet's rather than a copy of it.
 MATERIALS = (
-    "Alexandrite", "Bastnasite", "Bromellite", "Copper", "Deuterium",
+    "Alexandrite", "Bastnasite", "Copper", "Deuterium",
     "Diamond", "Gold", "Grandidierite", "Haematite", "Helium", "Helium-3",
     "Iridium", "Jadeite", "Lithium", "Low Temp Diamonds", "Magnesite",
     "Methanol Monohydrate Crystals", "Monazite", "Olivine", "Osmium",

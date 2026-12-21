@@ -254,7 +254,7 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
 
 def _on_screen(box):
     """Move `box` up / left into the work area of its monitor (taskbar excluded), title bar and
-    frame counted: 38 chips make it about 650 px tall, centred on a low EDMC window Save went
+    frame counted: 37 chips make it about 650 px tall, centred on a low EDMC window Save went
     below the screen. Off Windows: the Tk screen."""
     box.update_idletasks()
     x, y = box.winfo_x(), box.winfo_y()
