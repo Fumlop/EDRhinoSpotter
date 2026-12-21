@@ -197,7 +197,7 @@ try:
     check("3 Location typed in the copy reaches main._loc", main._loc.get() == "7", repr(main._loc.get()))
     check("3 Rigs pressed in the copy reaches main._rigs", main._rigs.get() == "4", repr(main._rigs.get()))
     check("3 EDMC-side Amount shows in the copy", amount_copy is not None
-          and amount_copy.buttons["Low"].cget("look") == "picked", amount_copy)
+          and amount_copy.buttons["Low"].cget("look") == "filled", amount_copy)
     check("3 Density picked in the copy reaches main._density", main._density.get() == "High",
           repr(main._density.get()))
 

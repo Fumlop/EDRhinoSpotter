@@ -25,7 +25,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 import tkinter as tk                                     # noqa: E402
 
-from rs_core import cards, coverage, database, paths     # noqa: E402
+from rs_core import cards, coverage, database, palette, paths  # noqa: E402
 from rs_ui import main                                   # noqa: E402
 import uipress  # noqa: E402
 
@@ -81,7 +81,60 @@ try:
     row = uipress.chips(main._frame, "Low", "Med", "High", "Empty")
     check("3 buttons Low, Med, High, Depleted, High pressed",
           row is not None and [b.cget("look") for b in row.buttons.values()]
-          == ["plain", "plain", "picked", "plain"], row)
+          == ["plain", "plain", "filled", "plain"], row)
+
+    # 3b. the picked chip as drawn (#74): its word in BG, the rest FG_SOFT; BG 4.5:1 or more on
+    # every pixel of the real face's middle line; a pick moves the fill; the terrain icon goes BG.
+    def luminance(rgb):
+        lin = [c / 255 / 12.92 if c / 255 <= 0.03928 else ((c / 255 + 0.055) / 1.055) ** 2.4
+               for c in rgb[:3]]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    def worst(button):
+        """Least contrast of the button's word colour over the middle line of its face."""
+        face, word = button._face, palette.rgb(button.cget("fg"))
+        y = face.height() // 2
+        ratios = []
+        for x in range(3, face.width() - 3):
+            high, low = sorted((luminance(word), luminance(face.get(x, y))), reverse=True)
+            ratios.append((high + 0.05) / (low + 0.05))
+        return min(ratios)
+
+    if row is not None:
+        words = [str(b.cget("fg")) for b in row.buttons.values()]
+        check("3b words: BG on the picked, FG_SOFT on the rest",
+              words == [palette.FG_SOFT, palette.FG_SOFT, palette.BG, palette.FG_SOFT], words)
+        for value in ("High", "Depleted"):
+            main._amount.set(value)
+            root.update()
+            ratio = worst(row.buttons[value])
+            check(f"3b {value} picked: its word 4.5:1 or more on its face", ratio >= 4.5,
+                  f"{ratio:.1f}:1")
+        check("3b fill moved: only Depleted filled",
+              [b.cget("look") for b in row.buttons.values()] == ["plain", "plain", "plain", "filled"])
+        # Keyboard on the picked chip: the fill keeps its colour, the border goes BG.
+        empty = row.buttons["Depleted"]
+        empty._mark("_keyboard", True)
+        middle = empty._face.get(empty._face.width() // 2, 4)
+        edge = empty._face.get(0, empty._face.height() // 2)
+        empty._mark("_keyboard", False)
+        check("3b focused filled chip: fill still ALERT, border BG",
+              all(abs(a - b) <= 40 for a, b in zip(middle, palette.rgb(palette.ALERT)))
+              and tuple(edge) == palette.rgb(palette.BG), f"fill {middle}, border {edge}")
+        main._amount.set("High")
+    terrain = uipress.chips(main._frame, "Flat", "Hills", "Rough")
+    if terrain is not None:
+        main._terrain.set("rough")
+        root.update()
+        rough = terrain.buttons["rough"]
+        check("3b Rough picked: the BG icon, Flat keeps its own",
+              rough.cget("icon") is rough.icons[1] is not None
+              and terrain.buttons["flat"].cget("icon") is terrain.buttons["flat"].icons[0])
+        main._terrain.set("")
+        root.update()
+        check("3b Rough cleared: its own icon back", rough.cget("icon") is rough.icons[0])
+    else:
+        check("3b Terrain chips found", False)
 
     # 2. untouched panel, material picked, pressed
     material = main._materials()[0]

@@ -13,8 +13,7 @@ it. Tk's own deiconify took the foreground in testing even with the
 no-activate style already set.
 
 The painted area is saved through rs_core.coverstore: the points, two seconds
-after new ground at most, and a picture of the whole map each time the SRV
-goes back into the ship. A launch within reach of a saved map carries it on.
+after new ground at most. A launch within reach of a saved map carries it on.
 """
 
 import base64
@@ -23,7 +22,6 @@ import math
 import os
 import pathlib
 import string
-import threading
 import time
 import tkinter as tk
 import webbrowser
@@ -755,34 +753,9 @@ def bookmarked(spot):
 
 
 def _docked(system):
-    """The SRV is back in the ship: the points written now, and the picture
-    drawn off the Tk thread - 70 to 160 ms measured, and nothing waits for it."""
+    """The SRV is back in the ship: the points written now. No picture: Share map in RhinoData
+    draws and saves it."""
     _writes.flush_later()
-    if _coverage is None or _coverage.name is None:
-        return
-    body, name = _coverage.body, _coverage.name
-    mask = _coverage.mask.copy()
-    # Only what this map reaches: golden_groups' 4-rig fallback depends on every
-    # spot it is given (as scan._map_marks for Share map).
-    marks = [(*_coverage.xy(lat, lon), code, depleted, value, rigs)
-             for lat, lon, code, depleted, value, rigs in _bookmarks(system, body)
-             if _coverage.reaches(lat, lon)]
-    # The best coverage.GOLDEN_SHOWN by Cr/h, not every group that qualifies.
-    spots = [(x, y, rigs, value or 0) for x, y, _, depleted, value, rigs in marks
-             if not depleted]
-    golden = coverage.golden_best(coverage.golden_groups(spots), spots)
-    title, legend = picture_text(_coverage, system)
-    border_m = _coverage.border_m
-    ground = _coverage.ground
-
-    def draw():
-        try:
-            coverstore.save_png(body, name, coverage.picture(mask, marks, title, legend, border_m,
-                                                             golden, ground, body))
-        except Exception:
-            logger.exception(f"minimap: could not draw the picture of {name} on {body}")
-
-    threading.Thread(target=draw, name="rhinospotter-map-png", daemon=True).start()
 
 
 def picture_text(cover, system, when=None):

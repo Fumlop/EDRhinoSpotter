@@ -112,7 +112,7 @@ No tkinter anywhere in here.
   merges. The points that painted new ground, and the center once one is set,
   lat/lon to six decimals, gzipped: an hour's drive is about 2.4 KB. A row
   that will not parse is skipped and logged. `coverage\<Body>\map N.png` is
-  written, never read; `next_name()` counts those too, so no picture is
+  written by Share map in RhinoData, never read back; `next_name()` counts those too, so no picture is
   overwritten.
 - **[replay.py](rs_core/replay.py)** - recent journals through the same
   Register the live plugin uses, and a score for what they found. Every
@@ -352,8 +352,7 @@ Everything in here imports tkinter.
   the foreground, because it comes up mid-game on its own. A draw that raises
   keeps it down until the next launch. Saves through `coverstore`: new ground
   goes to a two-second `store.Debounced`, flushed when the map changes, when
-  the SRV docks and at plugin_stop; docking also draws `coverage.picture` on a
-  thread. The settings tab counts the saved maps and opens their folder.
+  the SRV docks and at plugin_stop. The settings tab counts the saved maps and opens their folder.
   Bookmarks on the body are drawn as dots, read again when `database.revision()`
   moves - it is bumped on every committed bookmark write, and nothing else
   changes one, so nothing else re-reads.

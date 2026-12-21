@@ -1,5 +1,20 @@
 # Changelog
 
+## 8.5.3
+
+**Added**
+
+- RhinoData: a team bookmark on ground you have not driven gets the card map too: the body's ground, the bookmarks within 10 km and the gold circles, centred on it, nothing driven. Was: no map. Needs the body's radius on one of its bookmarks.
+
+**Changed**
+
+- Amount, Density and Terrain: the picked chip is filled in its colour, blue, red for Empty and Rough, the word and icon dark on it (#74). Was: only its border in the colour. In the panel, RhinoData and the Edit window.
+- Map pictures in `coverage\<Body>\` are written only by Share map. Was: also each time the SRV went back into the ship, 99 files and 15 MB on one install. Open the picture on the Mapped tab opens one once Share map has saved it.
+
+**Tests**
+
+- `diamond_e2e.py` (premise `diamond.md`): the team bookmark's card map, its diamond, a second dot 600 m east, no driven ground. `cluster_e2e.py`: the check on the ship-return picture removed. `beam_e2e.py`: the dark word on a filled chip, 4.5:1 or more in blue and red. `amount_e2e.py`: High reads filled.
+
 ## 8.5.2
 
 8.5.1 was a prerelease only; its changes are in here.

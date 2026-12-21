@@ -113,15 +113,18 @@ class Button(tk.Button):
 
         own, icon = self._own, self._own["icon"]
         off = own["state"] == "disabled"
-        rim = FG if self._keyboard else RULE if off else own["rim"]
         look = "off" if off else own["look"]
+        # Keyboard: an FG border, BG on a filled face (FG on ACCENT is 1.5:1); the fill stays.
+        focus = BG if look == "filled" else FG
+        rim = focus if self._keyboard else RULE if off else own["rim"]
+        fill = own["rim"] if look == "filled" else None
         at = (width - self._block) // 2 if icon and own["text"] else None
-        drawn = (width, height, rim, look, self._over and not off, icon and id(icon), at)
+        drawn = (width, height, rim, look, self._over and not off, icon and id(icon), at, fill)
         if drawn == self._drawn:
             return
 
         self._drawn = drawn
-        self._face = photo(self, shade.face, width, height, rim, look, drawn[4], icon, at)
+        self._face = photo(self, shade.face, width, height, rim, look, drawn[4], icon, at, fill)
         super().configure(image=self._face)
 
 
@@ -188,17 +191,19 @@ CHIP_GAP = uiscale.px(8)        # px between two chips
 def chips(parent, variable, choices):
     """One button per choice, one click each; a click on the picked one clears `variable` to "".
 
-    `choices`: (value, text, colour, tip), and as a fifth an RGBA icon. Left / Right move
-    between them. Returns the frame; its `buttons` by value.
+    `choices`: (value, text, colour, tip), and as a fifth an RGBA icon, as a sixth that icon for
+    the picked chip (drawn on `colour`). The picked chip is filled in `colour`, its text in BG.
+    Left / Right move between them. Returns the frame; its `buttons` by value.
     """
     row = tk.Frame(parent)
     row.buttons = {}
-    for value, text, colour, tip, *icon in choices:
+    for value, text, colour, tip, *icons in choices:
         button = Button(row, text=text, fg=palette.FG_SOFT, padx=uiscale.px(9), pady=uiscale.px(3),
-                        icon=icon[0] if icon else None,
+                        icon=icons[0] if icons else None,
                         command=lambda pick=value: variable.set(
                             "" if variable.get() == pick else pick))
         button.lit = colour
+        button.icons = (icons + [None, None])[:2]
         button.pack(side="left", padx=(0, CHIP_GAP))
         row.buttons[value] = button
         tooltip(button, tip)
@@ -212,8 +217,11 @@ def chips(parent, variable, choices):
     def show(*_):
         for value, button in row.buttons.items():
             on = variable.get() == value
-            button.config(look="picked" if on else "plain", rim=button.lit if on else EDGE,
-                          fg="#ffffff" if on else palette.FG_SOFT)
+            plain, picked = button.icons
+            text = palette.BG if on else palette.FG_SOFT
+            button.config(look="filled" if on else "plain", rim=button.lit if on else EDGE,
+                          fg=text, activeforeground=text,
+                          icon=picked if on else plain)
 
     follow(row, variable, show)
 
