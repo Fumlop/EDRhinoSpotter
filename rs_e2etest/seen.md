@@ -28,6 +28,10 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
 - Targeting (8.7.2): Ctrl+Alt+L near one planet with a mining location on another targeted opens on
   the near one (user, 2026-12-21: saved on the wrong planet); a target in another system taken by
   its BodyID alone. Check 9f.
+- Filter (8.7.3): under a material filter the planet picked before stays listed and shown though its
+  ground has no row for it (user, 2026-12-21); or another planet jumps in instead of none being
+  picked; a planet with only seen materials of that material is not listed; back to All does not
+  bring the picked one back. Checks 14c-14e.
 - Placement (8.7.2): centred on a low EDMC window, the window (about 650 px tall) runs below the
   screen and Save is out of sight. Check 9e.
 - Body follow (8.7.2): a body clicked in RhinoData's rail does not move the open window to it, or

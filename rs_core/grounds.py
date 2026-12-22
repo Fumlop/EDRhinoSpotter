@@ -64,13 +64,6 @@ LEGACY = {
 MAGMA = 'rock 80%+ [magma]'
 MAGMA_SPLIT = ('rock 80%+ [metallic magma]', 'rock 80%+ [rocky magma]')
 
-# Fallback price in Cr/t for materials with no rows in mining_sheet.json.
-# Bromellite: no location read so far has carried it, so values() gave it 0 and
-# codes() skipped it. 33,396 Cr is its galaxy-wide average sell price - a market
-# average, not the sheet's per-ground median, and the only figure available for
-# a material with no locations.
-UNSHEETED = {'bromellite': 33396}
-
 # Minimap codes pinned regardless of price rank; codes() assigns the rest around them.
 FIXED_CODES = {'helium': 'H', 'helium-3': 'H3'}
 
@@ -259,15 +252,12 @@ class Sheet:
     def values(self):
         """{lowercased material: Cr/t} - the median price, best across grounds.
 
-        0 for a material the sheet carries with median 0 or null. Seeded from
-        UNSHEETED when .loaded; a sheet row always overrides the seed. Not
-        seeded on an unloaded sheet, where it would be the only price and would
-        invert worth().
+        0 for a material the sheet carries with median 0 or null; empty on an unloaded sheet.
 
         The single value ranking: codes(), worth() and the minimap's
         next-material-down join all read it.
         """
-        price = dict(UNSHEETED) if self.loaded else {}
+        price = {}
         for rows in self.grounds.values():
             for row in rows:
                 name = row['material'].lower()

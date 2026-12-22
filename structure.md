@@ -62,8 +62,11 @@ No tkinter anywhere in here.
   bookmark change. `backup()` at plugin_stop keeps the newest two copies.
 - **[seen.py](rs_core/seen.py)** - materials seen at a mining location
   without a bookmark: table `seen`, one row per (system, body, location), the
-  materials as JSON and a note. `put()` replaces a location's set ([] deletes),
-  `for_system()`, `shown()` drops those bookmarked there. Local only.
+  materials as JSON, a note (local only) and `seen_by` (a teammate owner, NULL
+  own; schema 5). `put()` replaces a location's set ([] deletes, the row becomes
+  own), `for_system()`, `shown()` drops those bookmarked there. Team sync:
+  `own_sets()` for upload.py, `apply()` writes a download, a location's set
+  replaced as a whole.
 - **[migrate.py](rs_core/migrate.py)** - the JSON files of 4.1 into the
   database, once. `db\migrate.done` is written after the import and makes
   every later start return before listing a folder. Old files are never
@@ -72,8 +75,7 @@ No tkinter anywhere in here.
 - **[grounds.py](rs_core/grounds.py)** - what a body is, and what that kind of
   body holds. `classify()` turns a journal Scan into one of ten grounds;
   `Sheet` reads `mining_sheet.json`. `Sheet.worth()` drops everything under
-  `HIGH_VALUE_MIN` (50,000 Cr a tonne, measured on `values()`); `UNSHEETED`
-  prices what the sheet has no rows for, and only when a sheet was read. The classifier mirrors the CASE in
+  `HIGH_VALUE_MIN` (50,000 Cr a tonne, measured on `values()`). The classifier mirrors the CASE in
   the classifier the sheet was measured with, so a body lands in the bucket its percentages
   were measured on.
 - **[spansh.py](rs_core/spansh.py)** - on the honk (FSSDiscoveryScan), with a
@@ -315,7 +317,7 @@ Everything in here imports tkinter.
   for a journal event as well.
 - **[seenbox.py](rs_ui/seenbox.py)** - the Add location window of
   RhinoData's "+ Location" and a loc line's "+ Seen" (body and location
-  locked): body header with Change, Location, material chips A-Z (all 38), note. Changing body or location loads what is
+  locked): body header with Change, Location, material chips A-Z (all 37), note. Changing body or location loads what is
   stored there; ticks made by hand stay when nothing is. Save: `seen.put()`.
 - **[clipboard.py](rs_ui/clipboard.py)** - text onto the clipboard with
   Win32 `SetClipboardData`: Tk's clipboard text is gone once EDMC exits.

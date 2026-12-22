@@ -245,7 +245,7 @@ try:
           f"{len(panel()) - 1} entries")
     config.set(minimap.LOW_VALUE_KEY, True)
     main._fill_menu()
-    check("16 old switch on: all 38", len(panel()) - 1 == 38, len(panel()) - 1)
+    check("16 old switch on: all 37", len(panel()) - 1 == 37, len(panel()) - 1)
     config.values.pop(minimap.LOW_VALUE_KEY)
     main._fill_menu()
 
@@ -257,7 +257,7 @@ try:
 
     # The commander's run: None, tick Monazite, OK, Settings OK.
     frame, box, boxes, buttons = dialog()
-    check("17 dialog: 38 boxes", len(boxes) == 38, len(boxes))
+    check("17 dialog: 37 boxes", len(boxes) == 37, len(boxes))
     check("17 dialog opens with the list's ticks", ticked(boxes) == set(worth),
           sorted(ticked(boxes) ^ set(worth)))
     buttons["None"].invoke()

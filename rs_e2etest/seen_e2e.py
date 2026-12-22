@@ -1,4 +1,4 @@
-"""E2E harness: manual location and seen materials (8.7.0, 8.7.1). Checks and blind spots: seen.md.
+"""E2E harness: manual location and seen materials (8.7.0-8.7.3). Checks and blind spots: seen.md.
 
 Run from the plugin folder:  py -3.13 rs_e2etest/seen_e2e.py
 Writes rs_e2etest/out/<harness>/report.txt, popup-*.png and list-*.png. Exit code 1 on a failure.
@@ -173,7 +173,8 @@ def seen_row_text(index):
 
 def run(root):
     # 0. A schema-2 db from before 8.7.0 is upgraded in place on first open.
-    check("0a schema 4, table seen there", version() == 4 and "seen" in tables(), (version(), tables()))
+    check("0a schema 5 (8.7.3), table seen there", version() == 5 and "seen" in tables(),
+          (version(), tables()))
     check("0b the bookmark survived the upgrade",
           [r["material"] for r in rs_api.bookmarks()] == ["Monazite"],
           [r.get("material") for r in rs_api.bookmarks()])
@@ -228,12 +229,13 @@ def run(root):
     check("2c location 7 from Status.json Destination", spin_of(popup).get() == "7", spin_of(popup).get())
     check("2d window title Add location", popup.title() == "Add location", popup.title())
 
-    # 3. Chips (8.7.2): all 38 from the start, A-Z, whatever the ground; no link to expand.
+    # 3. Chips (8.7.2): all 37 (8.7.3: no Bromellite) from the start, A-Z, whatever the ground; no link to expand.
     ground = main._register.ground(SYSTEM, B2)
     want = [m for m in spotmark.MATERIALS if main._sheet.rate(ground, m)]
     order = list(popup.chips)
-    check("3a all 38 materials from the start, A-Z, though the ground rates fewer",
-          order == sorted(spotmark.MATERIALS) and len(order) == 38 and 0 < len(want) < 38,
+    check("3a all 37 materials from the start, A-Z, no Bromellite, though the ground rates fewer",
+          order == sorted(spotmark.MATERIALS) and len(order) == 37 and "Bromellite" not in order
+          and 0 < len(want) < 37,
           f"{len(order)} chips, ground rates {len(want)}")
     check("3b no 'All 38 materials' link; ground line 'All materials, A-Z'",
           find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label) is None
@@ -529,6 +531,31 @@ def run(root):
     check("14b loc 7 under Platinum: 0 deposits, 1 seen",
           (section_line(7) or "").startswith("0 deposits  ·  1 seen"), section_line(7))
     main._filter.set(main.ALL_MATERIALS)
+    root.update()
+
+    # 14c. 8.7.3 (2026-12-21: the picked planet stayed under a filter it does not carry): a material
+    #      body 2's ground lacks, carried by another listed ground. Body 2 leaves the rail, nothing
+    #      is picked, no other body jumps in; a seen-only body with it is listed; All brings 2 back.
+    register, sheet = scan._shown_register(scan._scan[0]), main._sheet
+    grounds = {e["name"]: e["ground"] for e in scan._bodies(register, sheet, None)}
+    lacking = next(m for m in spotmark.MATERIALS if sheet.rate(grounds[B2], m) is None
+                   and any(sheet.rate(g, m) for n, g in grounds.items() if g and n != B2))
+    seen.put(SYSTEM, ghost, 4, [lacking])
+    main._filter.set(lacking)
+    root.update()
+    names = [e["name"] for e in scan._bodies(register, sheet, lacking)]
+    middle = texts(scan._panes["middle"])
+    check(f"14c filter {lacking}: body 2 off the rail, nothing picked, 'Pick a body on the left'",
+          B2 not in names and names and scan._panes["body"] is None
+          and scan._state["body"] == B2 and "Pick a body on the left" in middle,
+          (names, scan._panes["body"] and scan._panes["body"]["name"], middle[:3]))
+    check(f"14d seen-only body with {lacking} listed under the filter", ghost in names, names)
+    main._filter.set(main.ALL_MATERIALS)
+    root.update()
+    check("14e filter All: body 2 picked again",
+          scan._panes["body"] is not None and scan._panes["body"]["name"] == B2,
+          scan._panes["body"] and scan._panes["body"]["name"])
+    seen.put(SYSTEM, ghost, 4, [])
     root.update()
 
     # 15. Local only: no seen material reaches the bookmarks the upload reads.

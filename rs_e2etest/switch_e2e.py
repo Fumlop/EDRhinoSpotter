@@ -121,8 +121,10 @@ def kept():
     """What no switch may build again, as Tk paths."""
     entry = next(w for w in scan._panes["middle"].winfo_children()
                  if any(isinstance(c, tk.Entry) for c in w.winfo_children()))
-    return {str(w) for w in (scan._panes["rail"], scan._panes["card"], scan._panes["head"],
-                             scan._panes["tab"], scan._status_label, entry)}
+    # head and tab: none while a filter leaves nothing picked (8.7.3).
+    parts = (scan._panes["rail"], scan._panes["card"], scan._panes.get("head"),
+             scan._panes.get("tab"), scan._status_label, entry)
+    return {str(w) for w in parts if w is not None}
 
 
 def label(top, text):
@@ -157,7 +159,8 @@ def gold():
 
 def painting():
     """Windows paints every part of the window: no WM_SETREDRAW left off."""
-    parts = [scan._window, *(scan._panes[name] for name in ("rail", "card", "head", "tab"))]
+    parts = [scan._window, *(scan._panes[name] for name in ("rail", "card", "head", "tab")
+                             if name in scan._panes)]
     if not system.WINDOWS:
         return True
     return all(ctypes.windll.user32.IsWindowVisible(part.winfo_id()) for part in parts)

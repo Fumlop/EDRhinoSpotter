@@ -183,7 +183,9 @@ SEARCH_HITS = 3
 
 
 def is_open():
-    return _window is not None and bool(_window.winfo_exists())
+    """On screen: a window built hidden (show(hidden=True)) is not open."""
+    return (_window is not None and bool(_window.winfo_exists())
+            and _window.state() != "withdrawn")
 
 
 def host(window, dock):
@@ -215,12 +217,16 @@ def _fetch_dock():
 
 
 def show(parent, register, sheet, focus=None, variable=None, materials=(), here=None,
-         location=None, on_select=None):
+         location=None, on_select=None, hidden=False):
     """Open the window, or redraw and raise the open one.
 
+    `hidden` (8.7.3, on a jump or Location): built or redrawn withdrawn, as a fresh open would
+    draw it; the next show() only maps it, drawing again only when _stamp() moved since.
+
     `focus`: one material; only grounds that carried it are listed, only its
-    bookmarks counted. `here`: Status.json body, picked and listed whatever the
-    filter. `variable`: the panel's filter StringVar itself, not the Material box.
+    bookmarks counted. `here`: Status.json body, picked; a filter its ground has no row for
+    drops it, as any picked body (8.7.3). `variable`: the panel's filter StringVar itself, not
+    the Material box.
     `location`: the panel's Location on `here`; unfolded on open with those of
     _mark_here and _unfold_near. `on_select(parent)`: the gear beside MATERIAL FILTER.
     """
@@ -229,6 +235,10 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
     # First, so the draw below reads the material that was just picked.
     _scan = (register, sheet, focus, variable, materials)
     _on_select = on_select
+
+    if _window is not None and _window.winfo_exists() and _window.state() == "withdrawn":
+        _unhide(here, location, hidden)
+        return _window
 
     if _window is not None and _window.winfo_exists():
         logger.debug(f"scan: redraw, system={register.system!r} focus={focus!r}")
@@ -242,8 +252,10 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
         _raise()
         return _window
 
-    logger.debug(f"scan: open, system={register.system!r} focus={focus!r}")
+    logger.debug(f"scan: open, system={register.system!r} focus={focus!r} hidden={hidden}")
     _window = _host if _host is not None else tk.Toplevel(parent)
+    if hidden and _host is None:
+        _window.withdraw()
     _window.configure(bg=BG)
     # Debug: Tk can destroy the window with no Python frame to trace.
     _window.bind("<Destroy>", _log_destroy, add="+")
@@ -254,10 +266,19 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
                         ("<Return>", lambda: _with_picked(_toggle_guide)),
                         ("<F2>", lambda: _with_picked(_edit_bookmark))):
         _window.bind(key, lambda event, run=action: _typing(event) or run(), add="+")
-    _raise()
+    if not hidden:
+        _raise()
     _size(_window)
     _window.bind("<Configure>", _on_resize, add="+")
 
+    _open_setup(here, location)
+    _draw()
+    return _window
+
+
+def _open_setup(here, location):
+    """_state as an open sets it: bookmarks view, `here` picked, `location` on it unfolded; the
+    dock fetched, near bookmarks unfolded, the one under the SRV picked."""
     _reset(view="bookmarks", here=None, here_picked=None, systems=False,
            opened={(here, location)} if here and location is not None else set())
     _scroll.clear()
@@ -266,8 +287,47 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
     _fetch_dock()
     _unfold_near()
     _mark_here()
-    _draw()
-    return _window
+
+
+def drop_hidden():
+    """Destroy a window built hidden: a settings change (dock, scale, materials) is not in
+    _stamp(); the next open builds anew."""
+    if _window is not None and _window.winfo_exists() and _window.state() == "withdrawn" \
+            and _host is None:
+        _window.destroy()
+
+
+def _stamp():
+    """What a draw shows besides _state: system shown, its bodies, filter, offered materials,
+    db revision."""
+    live, _sheet, focus, _variable, materials = _scan
+    register = _shown_register(live)
+    return register.system, len(register), focus, tuple(materials), database.revision()
+
+
+def _picked_state():
+    """_state with the body _current() would pick, sets copied: compared across an _unhide.
+    Without ground and grounds_for, which _rail derives from the body as it draws."""
+    live, sheet, focus = _scan[:3]
+    _current(_bodies(_shown_register(live), sheet, focus), focus)
+    return {name: set(value) if isinstance(value, set) else value
+            for name, value in _state.items() if name not in ("ground", "grounds_for")}
+
+
+def _unhide(here, location, hidden):
+    """The window built hidden: set as a fresh open would, drawn again only when that or
+    _stamp() differs from the hidden draw; mapped and raised unless `hidden`."""
+    drawn = _panes.get("stamp"), _panes.get("state")
+    _open_setup(here, location)
+    again = (_stamp(), _picked_state()) != drawn
+    logger.debug(f"scan: unhide, system={_scan[0].system!r} hidden={hidden} drawn again={again}")
+    if again:
+        _draw()
+    if hidden:
+        return
+
+    _window.deiconify()
+    _raise()
 
 
 def _typing(event):
@@ -500,14 +560,16 @@ def _draw():
     if _window is None or not _window.winfo_exists() or _scan is None:
         return
 
+    _panes.update(stamp=None, state=None)  # a draw that raises leaves none for _unhide to trust
     live, sheet, focus, variable, materials = _scan
     register = _shown_register(live)
     revision = database.revision()      # before the reads: _refold compares it
+    stamp = _stamp()
     _spots.clear()
     _spots.update(cards.spot_marks())
 
     listed = _bodies(register, sheet, focus)
-    body = _current(listed)
+    body = _current(listed, focus)
     records = list(body["shown"]) if body else []
     _seen.clear()
     _seen.update(_seen_rows(register.system, body, focus))
@@ -526,10 +588,12 @@ def _draw():
             drawn.clear()
         _draw_rail(register, listed, body)
         picked = _middle(_panes["middle"], register, sheet, focus, body, records, groups, maps,
-                         materials)
+                         materials, others=bool(listed))
         _panes.update(register=register, sheet=sheet, body=body, maps=maps)
         _show_card(picked)
         _panes["look"] = look           # last: after an error above, the next draw starts anew
+    if _window.state() == "withdrawn":      # what _unhide compares; ~5 ms, hidden draws only
+        _panes.update(stamp=stamp, state=_picked_state())
 
 
 def _frames(body):
@@ -595,9 +659,8 @@ def _bodies(register, sheet, focus):
         by_ground.sort(key=lambda item: (sheet.rate(item[0], focus) is None,
                                          -(sheet.rate(item[0], focus) or 0)))
     for ground, found in by_ground:
-        # The picked body stays listed whatever the filter.
-        if focus and sheet.rate(ground, focus) is None \
-                and not any(body["name"] == _state["body"] for body in found):
+        # 8.7.3: the picked body goes too; _current then picks none until a click.
+        if focus and sheet.rate(ground, focus) is None:
             continue
         for body in found:
             row = dict(body)
@@ -613,25 +676,35 @@ def _bodies(register, sheet, focus):
     # Bookmarked bodies the register lacks (issue 23), and those with seen materials only:
     # listed last, ground None.
     known = {body["name"] for _, found in by_ground for body in found}
-    sighted = set(seen.for_system(register.system)) if register.system else set()
-    for name in sorted((set(marked) | sighted) - known - {None}):
+    sighted = seen.for_system(register.system) if register.system else {}
+    for name in sorted((set(marked) | set(sighted)) - known - {None}):
         marks = marked.get(name) or []
         shown = [r for r in marks if _amount_keeps(r)
                  and (not focus or (r.get("commodity") or "").lower() == focus.lower())]
-        if focus and not shown and name != _state["body"]:
+        saw = any(seen.shown(entry, [], focus) for entry in sighted.get(name, {}).values())
+        if focus and not shown and not saw:
             continue
         listed.append({"name": name, "ground": None, "marks": marks, "shown": shown,
                        "short": name[len(prefix):] if name.startswith(prefix) else name})
     return listed
 
 
-def _current(listed):
-    """The picked body, else the first with a `shown` bookmark, else the first; sets _state["body"]."""
+def _current(listed, focus):
+    """The picked body, else the first with a `shown` bookmark, else the first; sets _state["body"].
+
+    None when `focus` filtered the picked body away: nothing picked until a click (8.7.3);
+    _state["body"] is kept, so setting the filter back to All shows it again.
+    """
     if not listed:
         return None
+
     for entry in listed:
         if entry["name"] == _state["body"]:
             return entry
+
+    if focus and _state["body"]:
+        return None
+
     for entry in listed:
         if entry["shown"]:
             _state["body"] = entry["name"]
@@ -760,13 +833,15 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
 def arrived():
     """Redraw an open window for the system just jumped to, without raising it.
 
-    Drops the picked body, bookmark and map of the old system. A browsed system
-    stays shown.
+    Drops the picked body, bookmark and map of the old system, also with no window open or a
+    hidden one (8.7.3: under a filter an old body made the next open pick none). A browsed
+    system stays shown.
     """
-    if not is_open():
-        return
     if not _state["system"]:
         _reset(body=None, opened=set())
+    if not is_open():
+        return
+
     _draw()
 
 
@@ -1104,14 +1179,16 @@ def _amount_picker(box):
 # ----------------------------------------------------------------- the middle
 
 
-def _middle(parent, register, sheet, focus, body, records, groups, maps, materials=()):
+def _middle(parent, register, sheet, focus, body, records, groups, maps, materials=(),
+            others=False):
     """Body heading, its two tabs, the panel, the open tab's list, the status line, the import box.
 
-    Returns what the card shows: a bookmark, a map row or None.
+    `others`: bodies are listed though none is picked. Returns what the card shows: a bookmark,
+    a map row or None.
     """
     if body is None:
         _pack_dock(parent)
-        _empty(parent, register, focus)
+        _empty(parent, register, focus, others)
         _status_line(parent, "")
         _import_strip(parent)
         return None
@@ -1589,9 +1666,13 @@ def _mapped_row(parent, row, lit):
     widgets.clickable(frame, lambda: _pick_map(row["key"]))
 
 
-def _empty(parent, register, focus):
+def _empty(parent, register, focus, others=False):
     """The empty middle pane: what to do in bold, then why."""
-    if register.system and focus:
+    if others:
+        action = "Pick a body on the left"
+        why = (f"The one you had open has no {_short(focus)}. "
+               "Set the material back to All and it is back.")
+    elif register.system and focus:
         action = f"No ground here carries {_short(focus)}"
         why = ("Set the material back to All to see what this system does have, "
                "or try the next one.")
@@ -2440,7 +2521,7 @@ def refresh_rail():
     live, sheet, focus = _scan[:3]
     register = _shown_register(live)
     listed = _bodies(register, sheet, focus)
-    body = _current(listed)
+    body = _current(listed, focus)
     if (rail is None or not rail.winfo_exists() or shown is None or body is None
             or body["name"] != shown["name"]):
         _draw()

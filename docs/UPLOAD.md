@@ -27,6 +27,7 @@ EDMC > File > Settings > RhinoSpotter, **Team** in the list at the left:
 | `N bookmarks uploaded` | nothing |
 | `N team bookmarks received` | nothing; they are on the map and cards, spotter as commander |
 | `N bookmarks uploaded, M team bookmarks received` | nothing |
+| `N seen locations uploaded`, `N team seen locations received` | nothing; they show under the location in RhinoData |
 | `Team bookmarks not saved - details in the EDMC log` | send the log to the plugin author |
 | `Set the upload server URL and access key in Settings` | enter both; nothing runs until then |
 | `Set the upload server URL in Settings` | enter the URL |
@@ -69,6 +70,23 @@ to an older server goes up again only after an edit. A downloaded terrain the pl
 the bookmark is taken.
 From 8.2.2 it goes up only when you mined there after a Depleted mark, or set the Depleted mark
 yourself. Not when the plugin takes a mark off after 40 days: team server 2.0.0 does that itself.
+
+## Seen materials (8.7.3)
+
+What you note in the Add location window (+ Location, + Seen, Ctrl+Alt+L) goes up with the same
+check, once the server lists `"seen_owner"` in `"features"` (team server 2.5.2; 2.5.0 and 2.5.1
+get no seen materials): system, body, location, materials, `saved_at`. The note stays on your PC. A location whose materials you untick all goes up
+as `materials: []` and is removed on the server.
+
+The first commander to share a location owns it (team server 2.5.2). Another commander's set there
+is skipped by the server; their plugin then downloads the owner's set and shows it in place of its
+own. A wrong set: tell the server admin. The owner's `[]` frees the location for the next one.
+A teammate's location you untick all is gone here until the owner changes it or "Load team
+bookmarks again". Only a location of yours unticked all in the window goes up as `[]` (db `meta` row
+`seen_removed` until sent); one missing from a new or restored database deletes nothing.
+
+Checksum: materials and `saved_at`, per system, body and location, in `upload_data.json`
+`uploaded_seen_checksums`; `seen_rev` is the last seen rev downloaded.
 
 ## Server contract
 
@@ -122,6 +140,19 @@ its deposit is not downloaded again. Settings "Load team bookmarks again" emptie
 from rev 0. After the update to 8.1.0 the plugin downloads from rev 0 once (`upload_data.json` version 2)
 to fill `server_id`, `terrain` and `depleted_by` on bookmarks it has. No `"rev"`: no download requests. With nothing to upload and no
 `"rev"` seen yet, the plugin sends one empty batch per EDMC start to ask.
+
+Seen materials (8.7.3): with `"seen_owner"` in the last 200's `"features"`, own sets (db `seen`, `seen_by`
+NULL) go up after the download, 50 per POST, `deposits` empty:
+`{"seen": [{"system", "body", "location", "materials", "saved_at"}]}`; the answer's `seen_counts`
+counts them like deposits. The download POSTs carry `"seen_after": <seen rev>` beside `"after"`
+once a 200 had `"seen_rev"`, and page on while `"more"` or `"seen_more"` is true. The rows of all
+pages (`system`, `body`, `location`, `material`, `seen_by`, `saved_at`, `deleted`, `mine`, `rev`) are
+written at the end (a pull cut short holds back its last location and asks from the rev before
+it): `mine` skipped; per location the newest row per material decides; the live ones replace
+the local row (`seen_by` = their owner, note kept): server 2.5.2 sends a location's whole live set
+again on every change; only deleted rows remove the local row when its owner is theirs. A `skipped` count in `seen_counts` sets the seen rev to 0 and
+downloads again at once: the owner's full set replaces the local one. Reload ("Load team bookmarks
+again") and a change of Server URL or Access Key download the seen rows from 0 too.
 
 | Answer | Plugin |
 |---|---|

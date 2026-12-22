@@ -589,11 +589,12 @@ def _on_ui(function, *args):
         pass
 
 
-def open_scan():
+def open_scan(hidden=False):
     """The RhinoData window for the system the journal last named, opened on
     the bookmarks of the body under the ship when there is one.
 
     Only on the first open: a window already up is redrawn where it stands.
+    `hidden`: built off screen, see _prebuild.
 
     The window gets `_filter`, not `_material`: the picker it draws under the
     system name writes the filter, and the panel's Material box goes on saying
@@ -608,10 +609,23 @@ def open_scan():
                   materials=(ALL_MATERIALS,) + _materials(),
                   here=spotmark.body_here(spotmark.read_status()),
                   location=_int(_loc.get()) if _loc is not None else None,
-                  on_select=_pick_materials if minimap.config is not None else None)
+                  on_select=_pick_materials if minimap.config is not None else None,
+                  hidden=hidden)
     except Exception as err:                       # a broken window must not
         logger.exception("RhinoData failed")       # take the card flow with it
-        _set_status(f"no scan window: {err}", "bad")
+        if not hidden:                             # not asked for: the log only
+            _set_status(f"no scan window: {err}", "bad")
+
+
+def _prebuild():
+    """8.7.3: RhinoData built hidden for the system just arrived in (FSDJump, CarrierJump,
+    Location, EDMC's StartUp with the game running), so Open only maps it: 843 ms to the first
+    open of a 67-bookmark system before, 2026-12-21. An open window is redrawn by
+    scan.arrived(); none in the standalone host. After the journal line, on the UI thread."""
+    if not _frame or scan.hosted() or scan.is_open():
+        return
+
+    _frame.after_idle(lambda: open_scan(hidden=True))
 
 
 def _on_filter_changed(*_):
@@ -800,6 +814,7 @@ def prefs_changed():
     # The pick may have taken materials out of the list or put them back, and
     # _on_material_changed only fires when the picked one moves.
     _fill_menu()
+    scan.drop_hidden()
     if _frame is not None and scan.is_open():
         _frame.after_idle(open_scan)
 
@@ -855,6 +870,7 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
         if _register.system != before:
             yields.regrow()     # a session can outlast RETURN_DAYS
             scan.arrived()
+            _prebuild()
 
     # The honk: ask Spansh for the bodies the journal will not describe until
     # they are scanned - once a session per system, see spansh.should_ask. Off

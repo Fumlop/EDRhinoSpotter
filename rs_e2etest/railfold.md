@@ -38,7 +38,8 @@ group of the body under the ship open (in space: of the picked body).
 1. Open with `here` = a body: only its ground is open.
 2. Open with `here` None: only the picked body's ground is open.
 3. All materials: header order == GROUND_ORDER order.
-4. Material picked: header order == sheet rate descending, None last.
+4. Material picked: header order == sheet rate descending; the here body's ground has no row, so it
+   and the body are gone and nothing is picked (8.7.3; before: listed last).
 5. Header click unfolds a ground and folds the one that was open: exactly it open;
    nothing rebuilt, the search box and the picker neither.
 6. Header click again folds it: none open.

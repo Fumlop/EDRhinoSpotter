@@ -233,7 +233,7 @@ def materials_shown(worth):
     """The materials the lists offer, in spotmark.MATERIALS order.
 
     Picked on the settings tab (MATERIALS_KEY). Never picked, or picked
-    empty: `worth` (the ones over grounds.HIGH_VALUE_MIN), or all 38 when
+    empty: `worth` (the ones over grounds.HIGH_VALUE_MIN), or all 37 when
     LOW_VALUE_KEY was on. Empty is never picked: EDMC's get_list returns []
     for a missing key.
     """

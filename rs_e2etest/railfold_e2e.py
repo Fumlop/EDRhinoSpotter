@@ -204,9 +204,10 @@ try:
     rates = [(label, right) for _, label, right in headers()]
     pcts = [float(right.split("%")[0]) if "%" in right else None for _, right in rates]
     rated = [p for p in pcts if p is not None]
-    check("4 material: rates descending, no-row ground last",
-          rated == sorted(rated, reverse=True) and pcts[-1] is None
-          and pcts.count(None) == 1 and len(rated) >= 2, repr(rates))
+    # 8.7.3: the here body's no-row ground is dropped with it, nothing picked.
+    check("4 material: rates descending, the here body's no-row ground gone, nothing picked",
+          rated == sorted(rated, reverse=True) and None not in pcts and len(rated) >= 2
+          and scan._panes.get("body") is None, repr(rates))
 
     # 5 + 6: click a folded header
     target = next(label.rsplit(" (", 1)[0] for arrow, label, _ in headers() if arrow == "▶")

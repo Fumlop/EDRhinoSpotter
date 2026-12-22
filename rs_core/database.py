@@ -43,10 +43,10 @@ LEGACY_ROOT = os.path.join(os.path.expanduser("~"), "RhinoSpotter")
 DIR = os.path.join(ROOT, "db")
 PATH = os.path.join(DIR, "rhinospotter.db")
 
-# PRAGMA user_version. 2 added meta, 4 seen. 3 skipped: the unreleased 8.2.4 rigs cap (345ad43)
-# stamped dev dbs 3. Every table is CREATE ... IF NOT EXISTS, so an older file is upgraded by
-# running the schema again.
-SCHEMA_VERSION = 4
+# PRAGMA user_version. 2 added meta, 4 seen, 5 seen.seen_by. 3 skipped: the unreleased 8.2.4 rigs
+# cap (345ad43) stamped dev dbs 3. Every table is CREATE ... IF NOT EXISTS, so an older file is
+# upgraded by running the schema again; a column added later takes an ALTER TABLE (_stamp).
+SCHEMA_VERSION = 5
 TIMEOUT_S = 5.0
 BACKUPS_KEPT = 2
 
@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS seen (
     materials TEXT NOT NULL,
     note TEXT,
     saved_at TEXT,
+    seen_by TEXT,
     PRIMARY KEY (system, body, location));
 """
 
@@ -118,9 +119,21 @@ def _prepare(conn, path):
         if version == 0:
             conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
-        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        _stamp(conn)
     elif version > SCHEMA_VERSION:
         logger.warning(f"{path} is schema {version}, this plugin knows {SCHEMA_VERSION}")
+
+
+def _stamp(conn):
+    """Columns added since schema 4, and user_version = SCHEMA_VERSION, in one BEGIN IMMEDIATE:
+    a stop between them, or a second connection upgrading at once, adds no column twice."""
+    with conn:                              # COMMIT, or ROLLBACK on an exception
+        conn.execute("BEGIN IMMEDIATE")
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        # Schema 4 made seen without seen_by (8.7.3); below 4 the SCHEMA script makes it with it.
+        if version == 4:
+            conn.execute("ALTER TABLE seen ADD COLUMN seen_by TEXT")
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def changed():

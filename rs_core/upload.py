@@ -8,7 +8,7 @@ import pathlib
 import threading
 import urllib.parse
 
-from rs_core import atomic, database, team
+from rs_core import atomic, database, seen, team
 from rs_core.logging import logger
 import rs_api
 
@@ -68,6 +68,7 @@ BOOKMARK_CHECKSUM_FIELDS = [
 # Team bookmarks (downloaded): only these count; the server ignores a teammate's position, rigs, density, terrain.
 TEAM_CHECKSUM_FIELDS = ['amount', 'depleted', 'depleted_at', 'mined_again_at']
 FEATURES = ['deleted']          # download: deleted deposits come with "deleted": true (team server 1.2.0)
+SEEN_FEATURE = 'seen_owner'     # in a 200's "features": seen sync with owners (team server 2.5.2)
 
 
 def missing_settings() -> str:
@@ -100,6 +101,9 @@ class UploadCore():
         self._owner_id = None
         self._upload_token = None          # {'token', 'expires' (ISO 8601)} from a 200, or None
         self._download_rev = None          # int once a 200 carried "rev" (server has downloads)
+        self._seen_rev = None              # int once a 200 carried "seen_rev" (team server 2.5.0)
+        self._features = []                # the last 200's "features"
+        self._uploaded_seen_checksums = {}  # "system\tbody\tlocation" -> seen_checksum()
         self._probed = False               # empty POST sent this run for _owner_id
         self._upload_thread = None
         self._stop = threading.Event()
@@ -112,7 +116,8 @@ class UploadCore():
         """Checksums and upload token from UPLOAD_DATA_FILEPATH; {} and None on any read error."""
         self._uploaded_bookmarks_checksums = {}
         self._legacy_checksums = {}         # version 1-2 file: coordinate keys, until _get_new_bookmarks
-        self._owner_id = self._upload_token = self._download_rev = None
+        self._owner_id = self._upload_token = self._download_rev = self._seen_rev = None
+        self._features, self._uploaded_seen_checksums = [], {}
         if not UPLOAD_DATA_FILEPATH.exists():
             return
         try:
@@ -135,6 +140,12 @@ class UploadCore():
             self._upload_token = token
         if isinstance(data.get('download_rev'), int):
             self._download_rev = data['download_rev'] if version >= 2 else 0
+        if isinstance(data.get('seen_rev'), int):
+            self._seen_rev = data['seen_rev']
+        if isinstance(data.get('features'), list):
+            self._features = data['features']
+        if isinstance(data.get('uploaded_seen_checksums'), dict):
+            self._uploaded_seen_checksums = data['uploaded_seen_checksums']
 
     def _save_upload_data(self) -> None:
         """Checksums to UPLOAD_DATA_FILEPATH; version 2 with the coordinate keys while not migrated."""
@@ -146,6 +157,9 @@ class UploadCore():
             'owner': self._owner_id,
             'upload_token': self._upload_token,
             'download_rev': self._download_rev,
+            'seen_rev': self._seen_rev,
+            'features': self._features,
+            'uploaded_seen_checksums': self._uploaded_seen_checksums,
         }
         os.makedirs(UPLOAD_DATA_FILEPATH.parent, exist_ok=True)
         atomic.write_text(str(UPLOAD_DATA_FILEPATH), json.dumps(data, indent=4))
@@ -222,6 +236,7 @@ class UploadCore():
             if self._owner_id is not None:
                 team.unhide_all()
             self._owner_id, self._upload_token, self._download_rev, self._probed = owner, None, None, False
+            self._seen_rev, self._features = None, []
 
     def _valid_token(self):
         """The stored upload token, unexpired, or None."""
@@ -253,9 +268,15 @@ class UploadCore():
         if 'rev' in body and self._download_rev is None:
             self._download_rev = 0
             logger.info('Upload: server has team downloads')
+        features = body.get('features') if isinstance(body.get('features'), list) else []
+        self._features = [name for name in features if isinstance(name, str)]
+        if 'seen_rev' in body and self._seen_rev is None and SEEN_FEATURE in self._features:
+            self._seen_rev = 0
+            logger.info('Upload: server has seen downloads')
 
-    def _send_to_server(self, data, after=None) -> dict:
-        """One POST; `after`: ask for team deposits changed after that rev. Returns the 200 body
+    def _send_to_server(self, data, after=None, seen_sets=None, seen_after=None) -> dict:
+        """One POST; `after`: ask for team deposits changed after that rev; `seen_sets`: seen sets
+        to store; `seen_after`: ask for seen rows changed after that seen rev. Returns the 200 body
         ({} when not a JSON object). Raises UploadError or requests' ConnectionError / Timeout."""
         upload_url, access_key, owner = self._settings()
 
@@ -272,6 +293,10 @@ class UploadCore():
         if after is not None:
             json_data['after'] = after
             json_data['features'] = FEATURES
+        if seen_sets is not None:
+            json_data['seen'] = seen_sets
+        if seen_after is not None:
+            json_data['seen_after'] = seen_after
 
         host = urllib.parse.urlsplit(upload_url).hostname
         if not upload_url.lower().startswith('https://') and host not in LOOPBACK_HOSTS:
@@ -307,7 +332,7 @@ class UploadCore():
         if response.status_code == 401 and token:
             logger.info('Upload: upload token refused, sending the access key instead')
             self._upload_token = None
-            return self._send_to_server(data, after)
+            return self._send_to_server(data, after, seen_sets, seen_after)
 
         logger.error(f'Upload: HTTP {response.status_code} {bytes(content[:200])!r}')
         if response.status_code == 401:
@@ -335,11 +360,11 @@ class UploadCore():
         self.progress = None
         return True
 
-    def _send_batch(self, batch, stop, after=None):
+    def _send_batch(self, batch, stop, after=None, seen_sets=None, seen_after=None):
         """The 200 body once sent, None on failure. Retries connect errors and timeouts only."""
         for attempt in range(1, MAX_UPLOAD_ATTEMPTS + 1):
             try:
-                body = self._send_to_server(batch, after)
+                body = self._send_to_server(batch, after, seen_sets, seen_after)
                 self._save_upload_data()
                 return body
             except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
@@ -369,19 +394,23 @@ class UploadCore():
                 self._uploaded_bookmarks_checksums[key] = self._get_bookmark_checksum(bookmark)
 
     def _pull(self, stop):
-        """Team deposits changed since the stored rev, MAX_DOWNLOAD_PAGES POSTs with an empty batch
-        at most. Only once a 200 carried "rev". Returns (new bookmarks, failed); on a failure
-        status_msg says what to do."""
-        received = 0
+        """Team deposits changed since the stored rev, and seen rows since the stored seen rev,
+        MAX_DOWNLOAD_PAGES POSTs with an empty batch at most. Only once a 200 carried "rev".
+        The seen rows of all pages are written at the end (a location can span two pages).
+        Returns (new bookmarks, seen locations written (a set), failed); on a failure status_msg
+        says what to do."""
+        received, seen_rows, pulled, seen_more = 0, [], None, False
         if self._reload.is_set() and self._download_rev is not None:
             self._reload.clear()
             self._download_rev = 0
+            self._seen_rev = 0 if self._seen_rev is not None else None
         for _ in range(MAX_DOWNLOAD_PAGES if self._download_rev is not None else 0):
             if stop.is_set():
                 break
-            answer = self._send_batch([], stop, after=self._download_rev)
+            seen_after = self._next_seen_after(pulled)
+            answer = self._send_batch([], stop, after=self._download_rev, seen_after=seen_after)
             if answer is None:
-                return received, True
+                return received, set(), True
             rev = answer.get('rev')
             if not isinstance(rev, int) or isinstance(rev, bool):
                 logger.error('Download: answer without "rev", stopped')
@@ -391,16 +420,171 @@ class UploadCore():
             except Exception as exc:
                 self.status_msg = 'Team bookmarks not saved - details in the EDMC log'
                 logger.error(f'Download: saving team deposits failed: {exc!r}')
-                return received, True
+                return received, set(), True
             self._mark_uploaded(ids)
             received += new
             self._download_rev = rev
             if ids:
                 logger.info(f'Download: {len(ids)} bookmarks written, {new} new, rev {rev}')
-            if answer.get('more') is not True:
+            seen_more, pulled = self._take_seen(answer, seen_after, seen_rows, pulled)
+            if answer.get('more') is not True and not seen_more:
                 break
+        if seen_more:                       # cut short: the last location may go on next pull
+            seen_rows, pulled = self._hold_tail(seen_rows, pulled)
+        written = self._apply_seen(seen_rows, pulled)
+        if written is None:
+            return received, set(), True
         self._save_upload_data()            # the next page's POST saves the ones before
-        return received, False
+        return received, written, False
+
+    def _next_seen_after(self, pulled):
+        """`seen_after` of the next download POST: the seen rev of the last page, else the stored
+        one; None without SEEN_FEATURE or before a 200 carried "seen_rev"."""
+        if SEEN_FEATURE not in self._features:
+            return None
+
+        return pulled if pulled is not None else self._seen_rev
+
+    def _take_seen(self, answer, seen_after, rows, pulled):
+        """The seen part of one download page: its rows appended to `rows`. Returns (another page
+        wanted, seen rev pulled so far)."""
+        if seen_after is None:
+            return self._next_seen_after(None) is not None, pulled     # learned on this page
+
+        seen_rev = answer.get('seen_rev')
+        if not isinstance(seen_rev, int) or isinstance(seen_rev, bool):
+            return False, pulled
+
+        if isinstance(answer.get('seen'), list):
+            rows.extend(answer['seen'])
+
+        return answer.get('seen_more') is True, seen_rev
+
+    def _hold_tail(self, rows, pulled):
+        """`rows` without the trailing run of one location, and the seen rev before it (the
+        stored one when nothing is left): the next pull asks from there and gets it whole."""
+        if not rows or not isinstance(rows[-1], dict):
+            return rows, pulled
+
+        def where(entry):
+            return (entry.get('system'), entry.get('body'), entry.get('location'))
+
+        cut = len(rows)
+        while cut and isinstance(rows[cut - 1], dict) and where(rows[cut - 1]) == where(rows[-1]):
+            cut -= 1
+        rev = rows[cut - 1].get('rev') if cut else None
+        if not isinstance(rev, int) or isinstance(rev, bool):
+            return [], None
+
+        return rows[:cut], rev
+
+    def _apply_seen(self, rows, pulled):
+        """seen.apply the rows of one _pull and keep `pulled` as the seen rev. Returns the
+        locations written (a set), None when the write failed (status_msg says so)."""
+        if pulled is None:
+            return set()
+
+        try:
+            written = seen.apply(rows)
+        except Exception as exc:
+            self.status_msg = 'Team bookmarks not saved - details in the EDMC log'
+            logger.error(f'Download: saving team seen materials failed: {exc!r}')
+            return None
+
+        self._seen_rev = pulled
+        if written:
+            logger.info(f'Download: {len(written)} seen locations written, seen rev {pulled}')
+
+        return written
+
+    @staticmethod
+    def _seen_key(entry) -> str:
+        """Seen checksum key: system, body, location joined by tabs."""
+        return f"{entry['system']}\t{entry['body']}\t{entry['location']}"
+
+    @staticmethod
+    def _seen_checksum(entry) -> str:
+        """MD5 hex of a seen set's materials and saved_at."""
+        text = json.dumps([entry['materials'], entry['saved_at']])
+        return hashlib.md5(text.encode('utf-8')).hexdigest()
+
+    def _get_new_seen(self) -> list:
+        """Own seen sets new or changed since their last upload, and the `[]` sets of own locations
+        unticked all (seen.removed). A checksum whose row is gone otherwise (a teammate's now, a
+        new or restored db) is dropped unsent. Raises sqlite3.Error on a failed read (nothing is
+        sent then)."""
+        own = seen.own_sets()
+        uploaded = self._uploaded_seen_checksums
+        sets = [entry for entry in own
+                if uploaded.get(self._seen_key(entry)) != self._seen_checksum(entry)]
+        for key in uploaded.keys() - {self._seen_key(entry) for entry in own}:
+            del uploaded[key]
+
+        return sets + seen.removed()
+
+    def _note_seen_sent(self, batch) -> None:
+        """Checksums of a sent seen `batch`; its `[]` sets taken off seen.removed."""
+        for entry in batch:
+            if entry['materials']:
+                self._uploaded_seen_checksums[self._seen_key(entry)] = self._seen_checksum(entry)
+        seen.clear_removed([entry for entry in batch if not entry['materials']])
+        self._save_upload_data()
+
+    def _push_seen(self, stop):
+        """Own seen sets to the server, UPLOAD_BATCH per POST, once a 200 listed SEEN_FEATURE.
+        Returns (sets the server took, failed, skipped: its `seen_counts` skipped any)."""
+        if SEEN_FEATURE not in self._features:
+            return 0, False, False
+
+        sets, taken, skipped = self._get_new_seen(), 0, 0
+        for start in range(0, len(sets), UPLOAD_BATCH):
+            batch = sets[start:start + UPLOAD_BATCH]
+            answer = self._send_batch([], stop, seen_sets=batch)
+            if answer is None:
+                return taken, True, bool(skipped)
+
+            self._note_seen_sent(batch)
+            counts = answer.get('seen_counts')
+            counts = counts if isinstance(counts, dict) else {}
+            logger.info(f'Upload: {len(batch)} seen sets sent, server {counts}')
+            refused = counts.get('skipped') if isinstance(counts.get('skipped'), int) else 0
+            skipped += refused
+            taken += len(batch) - refused
+
+        return taken, False, bool(skipped)
+
+    def _sync_seen(self, stop):
+        """_push_seen; a skipped set (a teammate owns the location, team server 2.5.2) sets the
+        seen rev to 0 and pulls again: the owner's full set replaces the local one.
+        Returns (sets sent, seen locations written (a set), failed)."""
+        sent, failed, skipped = self._push_seen(stop)
+        if not skipped or self._seen_rev is None:
+            return sent, set(), failed
+
+        self._seen_rev = 0
+        self._save_upload_data()
+        _, written, pulled_failed = self._pull(stop)
+
+        return sent, written, failed or pulled_failed
+
+    def _download_and_seen(self, uploaded, stop) -> None:
+        """_pull, then _sync_seen; status_msg from the counts when neither failed."""
+        received, seen_written, failed = self._pull(stop)
+        if failed:
+            return
+
+        seen_sent, again, seen_failed = self._sync_seen(stop)
+        if not seen_failed:
+            self._report(uploaded, received, seen_sent, len(seen_written | again))
+
+    def _report(self, uploaded, received, seen_sent, seen_received) -> None:
+        """status_msg from one check's counts; left as it is when all are 0."""
+        parts = [f'{uploaded} bookmarks uploaded' if uploaded else '',
+                 f'{received} team bookmarks received' if received else '',
+                 f'{seen_sent} seen locations uploaded' if seen_sent else '',
+                 f'{seen_received} team seen locations received' if seen_received else '']
+        if any(parts):
+            self.status_msg = ', '.join(part for part in parts if part)
 
     def _upload_worker(self, stop) -> None:
         """Every NEW_BOOKMARKS_CHECK_INTERVAL s until `stop`: upload new or changed bookmarks."""
@@ -419,14 +603,7 @@ class UploadCore():
                 else:
                     ok = True
                 if ok:
-                    received, failed = self._pull(stop)
-                    parts = []
-                    if bookmarks:
-                        parts.append(f'{len(bookmarks)} bookmarks uploaded')
-                    if received:
-                        parts.append(f'{received} team bookmarks received')
-                    if parts and not failed:
-                        self.status_msg = ', '.join(parts)
+                    self._download_and_seen(len(bookmarks), stop)
             except Exception as exc:
                 logger.error(f'Upload check failed: {exc!r}')
             self._wake.wait(NEW_BOOKMARKS_CHECK_INTERVAL)
@@ -443,6 +620,7 @@ class UploadCore():
             self._wake.set()
         elif self._download_rev is not None:
             self._download_rev = 0
+            self._seen_rev = 0 if self._seen_rev is not None else None
             self._save_upload_data()
 
     def running(self) -> bool:
