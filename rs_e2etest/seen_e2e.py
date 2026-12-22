@@ -173,7 +173,8 @@ def seen_row_text(index):
 
 def run(root):
     # 0. A schema-2 db from before 8.7.0 is upgraded in place on first open.
-    check("0a schema 4, table seen there", version() == 4 and "seen" in tables(), (version(), tables()))
+    check("0a schema 5 (8.7.3), table seen there", version() == 5 and "seen" in tables(),
+          (version(), tables()))
     check("0b the bookmark survived the upgrade",
           [r["material"] for r in rs_api.bookmarks()] == ["Monazite"],
           [r.get("material") for r in rs_api.bookmarks()])

@@ -62,8 +62,11 @@ No tkinter anywhere in here.
   bookmark change. `backup()` at plugin_stop keeps the newest two copies.
 - **[seen.py](rs_core/seen.py)** - materials seen at a mining location
   without a bookmark: table `seen`, one row per (system, body, location), the
-  materials as JSON and a note. `put()` replaces a location's set ([] deletes),
-  `for_system()`, `shown()` drops those bookmarked there. Local only.
+  materials as JSON, a note (local only) and `seen_by` (a teammate owner, NULL
+  own; schema 5). `put()` replaces a location's set ([] deletes, the row becomes
+  own), `for_system()`, `shown()` drops those bookmarked there. Team sync:
+  `own_sets()` for upload.py, `apply()` writes a download, a location's set
+  replaced as a whole.
 - **[migrate.py](rs_core/migrate.py)** - the JSON files of 4.1 into the
   database, once. `db\migrate.done` is written after the import and makes
   every later start return before listing a folder. Old files are never
