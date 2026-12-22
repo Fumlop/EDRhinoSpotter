@@ -1,4 +1,4 @@
-"""E2E harness: manual location and seen materials (8.7.0-8.7.3). Checks and blind spots: seen.md.
+"""E2E harness: manual location and seen materials (8.7.0-9.0.0). Checks and blind spots: seen.md.
 
 Run from the plugin folder:  py -3.13 rs_e2etest/seen_e2e.py
 Writes rs_e2etest/out/<harness>/report.txt, popup-*.png and list-*.png. Exit code 1 on a failure.
@@ -272,6 +272,20 @@ def run(root):
     root.update()
     check("5b Save with no location: refused, no row", seenbox.is_open() and rows() == []
           and "Set the location" in status_text(popup), status_text(popup))
+    spin_of(popup).insert(0, "0")
+    key(popup, "<Return>")
+    root.update()
+    check("5c Save with location 0: refused, no row", seenbox.is_open() and rows() == []
+          and "Set the location" in status_text(popup), status_text(popup))
+    # 5d. 9.0.0: a loc typed digit by digit ("1", "12"), nothing stored at either, keeps the hand
+    #     ticks; on 8.7.3 the second digit cleared them (the first marked them as loaded).
+    spin_of(popup).delete(0, "end")
+    spin_of(popup).insert("end", "1")
+    spin_of(popup).insert("end", "2")
+    root.update()
+    check("5d loc typed '1' then '12': Platinum still ticked", filled(popup) == {"Platinum"},
+          sorted(filled(popup)))
+    spin_of(popup).delete(0, "end")
     spin_of(popup).insert(0, "7")
     root.update()
 
@@ -530,8 +544,27 @@ def run(root):
     check("14a filter Platinum: loc 7 and 12 by their seen rows, not 14", shown == {7, 12}, sorted(shown))
     check("14b loc 7 under Platinum: 0 deposits, 1 seen",
           (section_line(7) or "").startswith("0 deposits  ·  1 seen"), section_line(7))
+
+    # 14f. 9.0.0 (user, 2026-12-22: Grandidierite, 1 a clicked, its seen-only loc 4 folded): a body
+    #      clicked under a filter unfolds every listed location, the seen-only one included.
+    scan._state["opened"] -= {(B2, index) for index in (7, 12)}
+    scan._pick_body(B3)
+    scan._pick_body(B2)
+    root.update()
+    arrows = {i: str(scan._sections[i].arrow.cget("text")) for i in scan._sections}
+    check("14f click body 2 under Platinum: loc 7 (seen only) and 12 unfolded, Platinum row shown",
+          arrows == {7: "▼", 12: "▼"} and seen_row_text(7) == ["seen", "Platinum", "north rim"],
+          (arrows, seen_row_text(7)))
     main._filter.set(main.ALL_MATERIALS)
     root.update()
+
+    # 14g. Without a filter a click unfolds nothing: a hand fold stays.
+    scan._state["opened"] -= {(B2, index) for index in scan._sections}
+    scan._pick_body(B3)
+    scan._pick_body(B2)
+    root.update()
+    unfolded = sorted(i for i in scan._sections if scan._unfolded(B2, i))
+    check("14g click body 2 under All: nothing unfolded", unfolded == [], unfolded)
 
     # 14c. 8.7.3 (2026-12-21: the picked planet stayed under a filter it does not carry): a material
     #      body 2's ground lacks, carried by another listed ground. Body 2 leaves the rail, nothing

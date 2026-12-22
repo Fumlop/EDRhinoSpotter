@@ -28,7 +28,7 @@ import webbrowser
 from tkinter import font as tkfont, messagebox
 
 from rs_core import (arrow, cards, cargo, coverage, coverstore, database, grounds, guide, migrate,
-                     palette, rigplan, shade, spansh, spotmark, store, trail)
+                     palette, rigplan, shade, spansh, spotmark, store, teammaps, trail)
 from rs_core.logging import logger
 from rs_ui import framed, hotkey, overlay, pages, rigradar, uiscale
 
@@ -519,7 +519,7 @@ def update(root, status, system=None, ids=None, ground=None):
         address, body_id = ids(system, fix[0]) if ids else (None, None)
         _coverage = coverage.follow(
             _coverage, fix, _in_srv, system_address=address,
-            saved=lambda body: coverstore.maps(body, system_address=address))
+            saved=lambda body: teammaps.maps(body, system_address=address))
         if _coverage.system_address is None:
             _coverage.system_address = address
         if _coverage.body_id is None:
@@ -557,8 +557,8 @@ def _over_map(root, status, system, ids, ground=None):
     ship, shown with the ship on it - only with a centre or a drop (saved or
     live); the grid sits on the centre, else the drop (Coverage.anchor).
     With none, an empty map around a bookmark (_around_bookmark). Nothing
-    painted or saved. True when shown. A miss reads coverstore.maps, ~7 ms for
-    3 maps."""
+    painted or saved. True when shown. A miss reads teammaps.maps: 1 ms
+    without team maps, 2-10 ms with (measured 2026-12-22)."""
     global _coverage, _unmapped
     fix = ship_fix(status)
     if fix is None:
@@ -567,7 +567,7 @@ def _over_map(root, status, system, ids, ground=None):
     address = ids(system, body)[0] if ids else None
     found = coverage.over(None if _is_unmapped() else _coverage, body, lat, lon,
                           system_address=address,
-                          saved=lambda name: coverstore.maps(name, system_address=address))
+                          saved=lambda name: teammaps.maps(name, system_address=address))
     if found is not None and (found.centered or found.dropped):
         _unmapped = None
     else:

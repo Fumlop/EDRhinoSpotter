@@ -163,6 +163,7 @@ Borderless or windowed mode only.
 - No saved map there, but a bookmark within 10 km (yours or a teammate's): an empty map with the dots, and the way to the nearest active one.
 - At 2x zoom: a solid line to the nearest bookmark of the same material, a dotted one to the next cheaper one.
 - Saved per body. Come back within 10 km and it continues the same map.
+- With Team upload on (team server 2.6.0): your teammates' driven ground is painted in too, one teal, after the next 30-min check. The first to share a location's center and border sets them for everyone; your own stay saved. A body only a teammate drove shows as "team map N" in RhinoData.
 - "Painted" means you drove within 2 km of it, not that the game confirms a scan.
 
 | Key | Does |

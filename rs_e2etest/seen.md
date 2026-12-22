@@ -22,9 +22,10 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
 - Popup body: not RhinoData's body, "you are here" missing when near it;
   Change does not list the system's landable bodies, or picking one does not change the header,
   the ground line or the chip order.
-- Location: the targeted location not filled in; 0 or empty saved; a typed loc not loading what is
+- Location: the targeted location not filled in; 0 or empty saved (5b, 5c); a typed loc not loading what is
   already seen there; ticks made before the loc was typed wiped by that typing (check 6a: Platinum
-  ticked, then loc 7 typed, both stored).
+  ticked, then loc 7 typed, both stored); ticks cleared by the second digit of a
+  loc typed by hand, nothing stored at the first (9.0.0, check 5d: '1' then '12').
 - Targeting (8.7.2): Ctrl+Alt+L near one planet with a mining location on another targeted opens on
   the near one (user, 2026-12-21: saved on the wrong planet); a target in another system taken by
   its BodyID alone. Check 9f.
@@ -32,6 +33,8 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
   ground has no row for it (user, 2026-12-21); or another planet jumps in instead of none being
   picked; a planet with only seen materials of that material is not listed; back to All does not
   bring the picked one back. Checks 14c-14e.
+- Filter unfold (9.0.0): a body clicked under a filter leaves a seen-only location folded (user,
+  2026-12-22: Grandidierite on 1 a, loc 4); under All a click unfolds. Checks 14f, 14g.
 - Placement (8.7.2): centred on a low EDMC window, the window (about 650 px tall) runs below the
   screen and Save is out of sight. Check 9e.
 - Body follow (8.7.2): a body clicked in RhinoData's rail does not move the open window to it, or

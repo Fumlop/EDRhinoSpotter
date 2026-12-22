@@ -13,8 +13,10 @@ uvicorn on a copy of a Lightsail db (`SEEN_SYNC_SERVER_DB`, default the newest
       <plugin>/lab/seen-sync/lightsail-<YYYYMMDD>.db
     ssh -i LightsailDefaultKey-eu-west-1.pem ec2-user@<LIGHTSAIL_IP> "sudo rm -f /tmp/rs_copy.db"
 
+The copy is upgraded (`deposits_cli.py upgrade`) to the checkout's db version first.
 Commanders: A = `Grumlop` (the live db's own commander, his key from the copy), with a copy of the live
-db and of the live `upload_data.json` (deposit checksums kept: an existing user updating);
+db and of the live `upload_data.json` (deposit checksums kept: an existing user updating; seen
+and map revs and checksums taken out, as before 8.7.3);
 B = `E2E Bob` (made by `deposits_cli.py add`), with a copy of the oldest db backup (schema 2, no
 `seen` table) and no `upload_data.json`.
 Each plugin round is a child process (`--child`) with `LOCALAPPDATA` on its own folder, running one
@@ -26,8 +28,8 @@ Writes `report.txt`, `server.log`, one plugin log per round.
 
 ## Ways it can fail, each checked
 
-- Schema: the live db (4) not given `seen_by`, rows lost; the schema 2 backup not given table
-  `seen` with `seen_by` (1).
+- Schema: the live db not at 6 with `seen_by`, rows lost; the schema 2 backup not given table
+  `seen` with `seen_by` at 6 (1).
 - A's first round: seen not sent (no `"seen_owner"` feature, wrong order), not every set, rows on
   the server other than the db's materials; bookmarks sent again (checksums kept) (2).
 - B's first round: A's sets not downloaded, wrong materials, `seen_by` not `Grumlop`; B's own set
