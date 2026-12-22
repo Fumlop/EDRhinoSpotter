@@ -101,8 +101,9 @@ bookmark there; none without one); once you drive there it is saved as your own 
 that paint ground no teammate covered before you go up; they all stay on your PC.
 
 The first commander to share a centre at a body + location owns it (team server 2.6.0); another
-commander's centre there is dropped by the server and the owner's is used. The owner's `[]` or a set
-without that centre frees the location. An owner the admin disables or deletes keeps their centre
+commander's centre there is dropped by the server and the owner's is used. The owner's set without
+that centre, or the admin deleting the owner's set (team server 3.0.0, admin page Maps), frees the
+location. An owner the admin disables or deletes keeps their centre
 on your map: the server sends no change for it (team server 2.6.0).
 
 Pictures (`coverage\<Body>\map N.png`) and the map name are never sent.
