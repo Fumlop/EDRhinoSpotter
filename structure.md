@@ -67,6 +67,15 @@ No tkinter anywhere in here.
   own), `for_system()`, `shown()` drops those bookmarked there. Team sync:
   `own_sets()` for upload.py, `apply()` writes a download, a location's set
   replaced as a whole.
+- **[teammaps.py](rs_core/teammaps.py)** - teammates' driven ground (team
+  server 2.6.0 maps): table `team_maps`, one row per (system, body, commander);
+  own sets (`mine`) keep only `first_rev` (schema 6). `apply()` writes a
+  download page; `maps()` is coverstore.maps with the team's points as "team"
+  and an owner's centre and border, plus "team map N" for ground no own map
+  reaches (radius from an own map or a bookmark); the minimap and RhinoData
+  read maps through it. `own_sets()` builds the upload: own points that paint
+  ground no earlier teammate set (lower `first_rev`) did, claims at locations
+  no teammate owns.
 - **[migrate.py](rs_core/migrate.py)** - the JSON files of 4.1 into the
   database, once. `db\migrate.done` is written after the import and makes
   every later start return before listing a folder. Old files are never

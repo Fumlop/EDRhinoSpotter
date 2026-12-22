@@ -160,6 +160,16 @@ class Coverage:
         # What goes to disk: every point that painted new ground, as (lat,
         # lon). A point that painted nothing new adds nothing to a repaint.
         self.stamps = []
+        # Teammates' drive points (team server maps), (lat, lon): painted, never in `stamps` or
+        # the file.
+        self.team = []
+        # Own ground only, while team points are painted: a drive point is kept when it paints
+        # new ground here, not on `mask`.
+        self._own = None
+        # {"origin", "center", "border_m", "border_at"} of the own map while the shown centre and
+        # border are a teammate's (teammaps.maps): saved in their place; own points outside
+        # the shown border are kept, not painted. None: the shown frame is the own one.
+        self.own_frame = None
         # True once the player has set the centre; then `origin` is it.
         self.centered = False
         # The location's border as the player drove it: metres from the centre,
@@ -205,6 +215,11 @@ class Coverage:
             data["system_address"] = self.system_address
         if self.body_id is not None:
             data["body_id"] = self.body_id
+        if self.own_frame is not None:
+            for key, value in self.own_frame.items():
+                data.pop(key, None)
+                if value is not None:
+                    data[key] = value
         return data
 
     @classmethod
@@ -219,6 +234,9 @@ class Coverage:
             cover.border_m = float(border) if cover.centered and border else None
             at = data.get("border_at")
             cover.border_at = (float(at[0]), float(at[1])) if at and not cover.centered else None
+            cover.team = [(float(lat), float(lon)) for lat, lon in data.get("team") or ()]
+            frame = data.get("own_frame")
+            cover.own_frame = dict(frame) if isinstance(frame, dict) else None
             cover._repaint([(float(lat), float(lon)) for lat, lon in data["stamps"]])
             drop = data.get("drop")
             cover.dropped = bool(drop)
@@ -226,7 +244,8 @@ class Coverage:
                 cover.drop = (float(drop[0]), float(drop[1]))
         except (KeyError, TypeError, ValueError):
             return None
-        cover.name = name
+        # A map made of team points only (teammaps.maps) is saved under a new name once driven.
+        cover.name = None if data.get("team_only") else name
         cover.location = data.get("location")
         cover.system_address = data.get("system_address")
         cover.body_id = data.get("body_id")
@@ -260,23 +279,35 @@ class Coverage:
             cx, cy = _mask_px(0.0, 0.0)
             r = self.border_m / MASK_M_PER_PX
             ImageDraw.Draw(self._clip).ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+        self._own = Image.new("L", (MASK_PX, MASK_PX), 0) if self.team else None
         self.stamps = []
         for lat, lon in points:
             x, y = self.xy(lat, lon)
-            # Outside a known border the point is gone, from the mask and the
-            # file: the player said the location ends there.
-            if not self._inside(x, y):
+            # Outside an own border the point is gone, from the mask and the file: the player
+            # said the location ends there. Outside a teammate's border it is kept, not shown.
+            inside = self._inside(x, y)
+            if not inside and self.own_frame is None:
                 continue
             if abs(x) <= REACH_M + SCAN_RADIUS_M and abs(y) <= REACH_M + SCAN_RADIUS_M:
-                self._stamp(x, y)
+                self._paint_own(x, y, inside)
             self.stamps.append((lat, lon))
+        for lat, lon in self.team:
+            x, y = self.xy(lat, lon)
+            if self._inside(x, y) and max(abs(x), abs(y)) <= REACH_M + SCAN_RADIUS_M:
+                self._stamp(x, y)
         self.version += 1
         self._last = None
         self._dirty = None
 
     def recenter(self, lat, lon):
         """The player says this is the middle of the location: the mask is
-        rebuilt around it from the saved points, and the rings follow."""
+        rebuilt around it from the saved points, and the rings follow. A
+        teammate's frame shown so far gives way to the own border."""
+        if self.own_frame is not None:
+            at = self.own_frame.get("border_at")
+            self.border_m = self.own_frame.get("border_m")
+            self.border_at = (float(at[0]), float(at[1])) if at else None
+            self.own_frame = None
         self.origin = (lat, lon)
         self.centered = True
         # A kept border point becomes the border, measured from this centre.
@@ -294,9 +325,21 @@ class Coverage:
         if not self.centered:
             self.border_at = (lat, lon)
             return False
+        self.own_frame = None
         self.border_m = math.hypot(*self.xy(lat, lon))
         self._repaint(list(self.stamps))
         return True
+
+    def keep_new(self, points):
+        """The (lat, lon) `points` whose disc paints ground not painted yet, each painted in
+        turn. A point past the mask's edge is kept: nothing there to compare with."""
+        kept = []
+        for lat, lon in points:
+            x, y = self.xy(lat, lon)
+            if max(abs(x), abs(y)) > REACH_M + SCAN_RADIUS_M or self._stamp(x, y):
+                kept.append((lat, lon))
+
+        return kept
 
     def _inside(self, x, y):
         return self.border_m is None or math.hypot(x, y) <= self.border_m
@@ -333,14 +376,37 @@ class Coverage:
         if self._last is not None and math.hypot(x - self._last[0], y - self._last[1]) < STAMP_M:
             return True
         self._last = (x, y)
-        if not self._inside(x, y):
-            return True             # outside the border: in reach, not painted
-        if self._stamp(x, y):
+        inside = self._inside(x, y)
+        if not inside and self.own_frame is None:
+            return True             # outside the own border: in reach, not painted
+        if self._paint_own(x, y, inside):
             self.stamps.append((lat, lon))
         return True
 
+    def _paint_own(self, x, y, inside):
+        """An own point: shown when `inside` the shown border. True when it painted new own
+        ground: on `_own` while team points are painted (unclipped under a teammate's frame),
+        else on the mask."""
+        shown = self._stamp(x, y) if inside else False
+        if self._own is None:
+            return shown
+
+        return self._disc(self._own, x, y, self.own_frame is None) is not None
+
     def _stamp(self, x, y):
-        """One disc at (x, y) metres. True when it painted new ground."""
+        """One disc at (x, y) metres on the mask. True when it painted new ground."""
+        box = self._disc(self.mask, x, y, True)
+        if box is None:
+            return False
+
+        self.version += 1
+        if self._dirty is not None:
+            self._dirty.append(box)
+        return True
+
+    def _disc(self, mask, x, y, clip):
+        """One disc at (x, y) metres on `mask`, cut to the border when `clip`. Its box (px)
+        when it painted new ground, else None."""
         px, py = _mask_px(x, y)
         r = SCAN_RADIUS_M / MASK_M_PER_PX
         # Clamped to the mask. A crop past the edge is padded with zeros, the
@@ -348,19 +414,17 @@ class Coverage:
         # ground and rebuild the layer.
         box = (max(0, int(px - r) - 1), max(0, int(py - r) - 1),
                min(MASK_PX, int(px + r) + 2), min(MASK_PX, int(py + r) + 2))
-        region = self.mask.crop(box)
+        region = mask.crop(box)
         before = region.histogram()[255]
         ImageDraw.Draw(region).ellipse(
             [px - r - box[0], py - r - box[1], px + r - box[0], py + r - box[1]], fill=255)
-        if self._clip is not None:
+        if clip and self._clip is not None:
             region = ImageChops.multiply(region, self._clip.crop(box))
-        if region.histogram()[255] > before:
-            self.mask.paste(region, box[:2])
-            self.version += 1
-            if self._dirty is not None:
-                self._dirty.append(box)
-            return True
-        return False
+        if region.histogram()[255] <= before:
+            return None
+
+        mask.paste(region, box[:2])
+        return box
 
     def painted_km2(self):
         return sum(self.mask.histogram()[1:]) * (MASK_M_PER_PX / 1000.0) ** 2

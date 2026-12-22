@@ -140,7 +140,8 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
             picked.clear()
             picked.update(entry_now["materials"] if entry_now else ())
             note.set((entry_now or {}).get("note") or "")
-        state["loaded"], state["note"] = set(picked), note.get()
+            # Only on a load: kept hand ticks counted as loaded were cleared by the next digit.
+            state["loaded"], state["note"] = set(picked), note.get()
         draw_chips()
 
     def pick_body(name):

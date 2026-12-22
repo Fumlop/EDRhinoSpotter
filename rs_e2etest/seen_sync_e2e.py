@@ -212,6 +212,9 @@ def main():
     copy_db(source, SERVER_DB)
     lines.append(f"server db: copy of {os.path.basename(source)}")
 
+    # A copy from before the server checkout's release (2.5.x for 2.6.0) is upgraded first.
+    command = [VPY, "deposits_cli.py", "upgrade"]
+    subprocess.run(command, cwd=SERVER_DIR, env=server_env(), capture_output=True, check=True)
     command = [VPY, "deposits_cli.py", "add", B_NAME]
     added = subprocess.run(command, cwd=SERVER_DIR, env=server_env(), capture_output=True,
                            text=True, check=True).stdout
@@ -224,6 +227,13 @@ def main():
     b_db = os.path.join(B_DIR, "RhinoSpotter", "db", "rhinospotter.db")
     copy_db(os.path.join(LIVE, "db", "rhinospotter.db"), a_db)
     shutil.copy(os.path.join(LIVE, "upload_data.json"), os.path.join(A_DIR, "RhinoSpotter"))
+    # As before the first seen sync (8.7.2): the live file has synced seen sets and maps since.
+    data_path = os.path.join(A_DIR, "RhinoSpotter", "upload_data.json")
+    data = json.load(open(data_path, encoding="utf-8"))
+    for key in ("seen_rev", "uploaded_seen_checksums", "map_rev", "uploaded_map_checksums"):
+        data.pop(key, None)
+    with open(data_path, "w", encoding="utf-8") as out:
+        json.dump(data, out)
     backups = glob.glob(os.path.join(LIVE, "db", "backups", "*.db"))
     oldest = min(backups, key=lambda path: (schema(path)[0], os.path.getmtime(path)))
     copy_db(oldest, b_db)
@@ -232,7 +242,7 @@ def main():
 
     before = local(a_db)
     rows = sum(len(materials) for materials, _, _ in before.values())
-    start_server(rows + 100)        # SEEN_PER_DAY: A's first upload fits, B's 750 in 10 do not
+    start_server(rows + 100)        # SEEN_PER_DAY: A's first upload fits, B's burst in 10 does not
     try:
         steps(a_db, b_db, before)
     finally:
@@ -249,8 +259,8 @@ def steps(a_db, b_db, before):
 
     status, log = plugin_round("A")
     version, columns = schema(a_db)
-    check(f"1a live db (schema {a_schema}) -> 5 with seen_by, {len(before)} rows kept, all own",
-          version == 5 and "seen_by" in columns and local(a_db) == before
+    check(f"1a live db (schema {a_schema}) -> 6 with seen_by, {len(before)} rows kept, all own",
+          version == 6 and "seen_by" in columns and local(a_db) == before
           and all(by is None for _, by, _ in before.values()), f"{version} {len(local(a_db))}")
     on_server = server_seen(A_NAME)
     check("2 A's first round: every set on the server as A's, materials as in the db; "
@@ -261,8 +271,8 @@ def steps(a_db, b_db, before):
 
     put(b_db, second, ["Gold", "Silver"])
     version, columns = schema(b_db)
-    check("1b backup (schema 2) -> 5 with table seen and seen_by",
-          version == 5 and "seen_by" in columns, f"{version} {columns}")
+    check("1b backup (schema 2) -> 6 with table seen and seen_by",
+          version == 6 and "seen_by" in columns, f"{version} {columns}")
     status, log = plugin_round("B")
     b_rows = local(b_db)
     check(f"3 B's first round: A's {len(want)} sets downloaded, same materials, seen_by Grumlop, "
@@ -316,7 +326,10 @@ def steps(a_db, b_db, before):
     check("8b the freed location: B's set there stored, B owns it",
           server_seen(B_NAME).get(third) == ["Gold"], f"server {server_seen(B_NAME).get(third)}")
 
-    many = [(first[0], "E2E Seen Body 1", n) for n in range(1, 31)]
+    # Over SEEN_PER_DAY (A's rows + 100) in one go: 25 materials a location.
+    rows = sum(len(materials) for materials, _, _ in before.values())
+    count = max(30, (rows + 100) // 25 + 1)
+    many = [(first[0], "E2E Seen Body 1", n) for n in range(1, count + 1)]
     for key in many:
         put(b_db, key, list(seen.spotmark.MATERIALS[:25]))
     status, log = plugin_round("B")
@@ -326,10 +339,10 @@ def steps(a_db, b_db, before):
     status, log = plugin_round("B")
     plugin_round("A")
     stored = server_seen(B_NAME)
-    check("10 750 new rows over SEEN_PER_DAY: 429, nothing marked sent; after the limit is "
-          "raised the next round sends all 30, A gets them",
+    check(f"10 {count * 25} new rows over SEEN_PER_DAY ({rows + 100}): 429, nothing marked sent;"
+          f" after the limit is raised the next round sends all {count}, A gets them",
           "busy" in refused and all(len(stored.get(key, [])) == 25 for key in many)
-          and "30 seen locations uploaded" in status
+          and f"{count} seen locations uploaded" in status
           and all(local(a_db).get(key, (0, None))[1] == B_NAME for key in many),
           f"first {refused!r}, then {status!r}, {sum(key in stored for key in many)} on server")
 

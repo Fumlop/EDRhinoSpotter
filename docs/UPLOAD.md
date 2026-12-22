@@ -28,6 +28,7 @@ EDMC > File > Settings > RhinoSpotter, **Team** in the list at the left:
 | `N team bookmarks received` | nothing; they are on the map and cards, spotter as commander |
 | `N bookmarks uploaded, M team bookmarks received` | nothing |
 | `N seen locations uploaded`, `N team seen locations received` | nothing; they show under the location in RhinoData |
+| `N maps uploaded`, `N team maps received` | nothing; the team's ground shows on the next map opened (minimap, RhinoData) |
 | `Team bookmarks not saved - details in the EDMC log` | send the log to the plugin author |
 | `Set the upload server URL and access key in Settings` | enter both; nothing runs until then |
 | `Set the upload server URL in Settings` | enter the URL |
@@ -87,6 +88,24 @@ bookmarks again". Only a location of yours unticked all in the window goes up as
 
 Checksum: materials and `saved_at`, per system, body and location, in `upload_data.json`
 `uploaded_seen_checksums`; `seen_rev` is the last seen rev downloaded.
+
+## Team maps (9.0.0)
+
+With `"maps"` in the last 200's `"features"` (team server 2.6.0), the ground you drove goes up with the
+same check: per body, the drive points of all your maps there and the centre + border of each mining
+location you set one on. A body goes up again when its points or centres changed: you drove
+there, or a teammate's set now covers some of your points. Your
+teammates' ground comes down and is painted into your maps on that body: one ground, no team colour.
+On a body where you have no map, it shows as "team map N" (placed with the planet radius of a team
+bookmark there; none without one); once you drive there it is saved as your own "map N". Only points
+that paint ground no teammate covered before you go up; they all stay on your PC.
+
+The first commander to share a centre at a body + location owns it (team server 2.6.0); another
+commander's centre there is dropped by the server and the owner's is used. The owner's `[]` or a set
+without that centre frees the location. An owner the admin disables or deletes keeps their centre
+on your map: the server sends no change for it (team server 2.6.0).
+
+Pictures (`coverage\<Body>\map N.png`) and the map name are never sent.
 
 ## Server contract
 
@@ -153,6 +172,33 @@ the local row (`seen_by` = their owner, note kept): server 2.5.2 sends a locatio
 again on every change; only deleted rows remove the local row when its owner is theirs. A `skipped` count in `seen_counts` sets the seen rev to 0 and
 downloads again at once: the owner's full set replaces the local one. Reload ("Load team bookmarks
 again") and a change of Server URL or Access Key download the seen rows from 0 too.
+
+Team maps (9.0.0): with `"maps"` in the last 200's `"features"`, changed own sets go up after the
+download, `deposits` empty, at most 50 sets per POST and under 200 KB of JSON (the server answers 413 over 50 sets or 256 KB):
+`{"maps": [{"system", "system_address", "body", "body_id", "points": [[lat, lon], ...],
+"centres": [{"location", "center": [lat, lon], "border_m"}], "saved_at"}]}`. `points` holds only own
+points, 6 decimals, at most 4000 a set; `border_m` is null without a border; The plugin never sends
+`points: []`: a set on the server is deleted only by the admin. A set a teammate's earlier set
+(lower `first_rev`) covers whole is not sent, the server keeps the last one; a body without a map
+any more sends nothing (a new or restored db). A set with an older `saved_at` than the stored one is ignored. The
+answer's `map_counts` counts sets like deposits, plus `centres_skipped`: centres another commander
+owns. Checksum: points and centres per system and body, in `upload_data.json`
+`uploaded_map_checksums`; `map_rev` is the last map rev downloaded.
+
+The download POSTs carry `"maps_after": <map rev>` once a 200 had `"map_rev"`, and page on while
+`"maps_more"` is true. Each entry of `"maps"`: `system`, `system_address`, `body`, `body_id`,
+`commander`, `points`, `centres` (only those the commander owns), `saved_at`, `first_rev`, `rev`;
+`"mine": true` on own sets (skipped), `"deleted": true` on a deleted set (its points leave the local
+maps). An entry replaces the earlier one of the same commander and body. An own point goes up only
+when its disc paints ground the teammates' sets with a lower `first_rev` than the own set (all of
+them before the own set has one) do not: the later set gives way, the earlier never does. Local
+points are kept. Local store: table `team_maps`, one row per system, body and commander; own sets
+(`"mine"`) keep only their `first_rev`. A centre comes from the set that owns it; with
+two (an owner disabled or deleted on the server keeps theirs in their old set), the one in the set
+with the higher `rev` wins: the server lets a centre in only while no active commander holds that
+location. A set whose centre was skipped (`centres_skipped`) goes up again once a download shows
+that location without an owner. Reload ("Load team bookmarks
+again") and a change of Server URL or Access Key download the maps from 0 too.
 
 | Answer | Plugin |
 |---|---|

@@ -43,10 +43,10 @@ LEGACY_ROOT = os.path.join(os.path.expanduser("~"), "RhinoSpotter")
 DIR = os.path.join(ROOT, "db")
 PATH = os.path.join(DIR, "rhinospotter.db")
 
-# PRAGMA user_version. 2 added meta, 4 seen, 5 seen.seen_by. 3 skipped: the unreleased 8.2.4 rigs
-# cap (345ad43) stamped dev dbs 3. Every table is CREATE ... IF NOT EXISTS, so an older file is
-# upgraded by running the schema again; a column added later takes an ALTER TABLE (_stamp).
-SCHEMA_VERSION = 5
+# PRAGMA user_version. 2 meta, 4 seen, 5 seen.seen_by, 6 team_maps; 3 skipped (dev dbs of 8.2.4).
+# Tables are CREATE ... IF NOT EXISTS: an older file is upgraded by running the schema again; a
+# column added later takes an ALTER TABLE (_stamp).
+SCHEMA_VERSION = 6
 TIMEOUT_S = 5.0
 BACKUPS_KEPT = 2
 
@@ -91,6 +91,19 @@ CREATE TABLE IF NOT EXISTS seen (
     saved_at TEXT,
     seen_by TEXT,
     PRIMARY KEY (system, body, location));
+CREATE TABLE IF NOT EXISTS team_maps (
+    system TEXT NOT NULL,
+    body TEXT NOT NULL,
+    commander TEXT NOT NULL,
+    system_address INTEGER,
+    body_id INTEGER,
+    mine INTEGER NOT NULL,
+    first_rev INTEGER,
+    rev INTEGER,
+    saved_at TEXT,
+    points TEXT NOT NULL,
+    centres TEXT NOT NULL,
+    PRIMARY KEY (system, body, commander));
 """
 
 # Bumped after every committed bookmark change, so the minimap knows when to

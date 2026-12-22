@@ -17,8 +17,8 @@ from types import SimpleNamespace
 from PIL import Image
 
 from rs_core import (arrow, bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
-                     icons, measure, medal, palette, seen, share, spotcard, spotmark, team, store,
-                     thumb, yields)
+                     icons, measure, medal, palette, seen, share, spotcard, spotmark, team,
+                     teammaps, store, thumb, yields)
 from rs_core.logging import logger
 from rs_ui import clipboard, minimap, overlay, rhino, seenbox, uiscale, widgets
 
@@ -117,6 +117,7 @@ _state = {
     "selected": None,     # _key() of the bookmark the card is showing
     "map": None,          # the map row the card is showing, by its own key
     "opened": set(),      # (body, location index) unfolded; every other one is folded
+    "unfold": None,       # body clicked under a material filter: next _draw unfolds its locations
     "ground": None,       # the one rail ground unfolded, or None; every other one is folded
     "grounds_for": None,  # the body whose ground was last unfolded by _rail
     "status": "",
@@ -574,8 +575,12 @@ def _draw():
     _seen.clear()
     _seen.update(_seen_rows(register.system, body, focus))
     groups = _by_location(records, body["name"] if body else None, _seen)
+    # Under a filter every listed location carries the material, by bookmark or seen row.
+    if body and _state["unfold"] == body["name"]:
+        _state["opened"].update((body["name"], index) for index, _group in groups)
+    _state["unfold"] = None
     # Read once a draw: gzipped blobs, used by the list, the location lines and the card.
-    maps = coverstore.maps(body["name"], system_address=_system_address()) if body else {}
+    maps = teammaps.maps(body["name"], system_address=_system_address()) if body else {}
 
     _window.title(f"RhinoData - {register.system or 'unknown system'}"
                   + (f" - {body['short']}" if body else "")
@@ -2100,6 +2105,7 @@ def _rates(parent, sheet, body, focus, materials=()):
 
 def _pick_body(name):
     _state["body"] = name
+    _state["unfold"] = name if _scan and _scan[2] else None
     if _scan:
         seenbox.follow(_shown_register(_scan[0]).system, name)
     _state["selected"] = None
@@ -2439,7 +2445,7 @@ def _share_bookmark(record):
 
 def _share_map(body, group):
     """Redraw the map picture these bookmarks lie on, save and open it; the saved PNG if the redraw fails."""
-    maps = coverstore.maps(body, system_address=_system_address())
+    maps = teammaps.maps(body, system_address=_system_address())
     picture = _drawn_now(body, group, maps) or _picture(body, group, maps)
     if picture:
         _open_card(picture)

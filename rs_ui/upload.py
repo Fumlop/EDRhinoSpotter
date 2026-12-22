@@ -114,6 +114,8 @@ def _upload_enabled_changed(parent):
                "  when it was marked, edited and marked depleted.\n\n"
                "  Seen materials (Add location): system, body, location number,\n"
                "  materials, when saved. Your note is not sent.\n\n"
+               "  Maps: the drive points of your minimaps (latitude, longitude),\n"
+               "  their centre and border. The map pictures are not sent.\n\n"
                "  Your CMDR name included if you enabled that option.\n\n"
                "The person running the server manages the shared data. Please ask them for info on how it is used.")
         messagebox.showinfo('Data Sharing Notice', msg, parent=parent.winfo_toplevel())

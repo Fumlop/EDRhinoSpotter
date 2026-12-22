@@ -1,5 +1,24 @@
 # Changelog
 
+## 9.0.0
+
+**Added**
+
+- Team maps: with Team upload on, the ground you drove goes to your team with the 30-min check, and your teammates' comes down, painted into your minimap and RhinoData maps as one ground. A body you have no map on shows a teammate's ground as "team map N" (on a body with a team bookmark: its planet radius places it); driving there saves your own "map N". The first commander to share a centre at a location owns it: the others' maps there take that centre and border. Points a teammate covered before you stay on your PC and are not sent; only new ground goes up. Needs team server 2.6.0; with an older one nothing changes. Panel: `N maps uploaded`, `N team maps received`.
+- Database schema 6: table `team_maps`, added on the first start.
+- The data sharing notice lists the map drive points, centre and border. The pictures are not sent.
+
+**Fixed**
+
+- RhinoData, material filter: a planet clicked in the left list opens every location with the material, also those with only seen materials. Was: a seen-only location stayed folded, so the material was not in sight. Without a filter a click opens nothing, as before.
+- Add location: materials ticked before the location was typed were cleared by its second digit (tick Platinum, type 12: gone) when nothing was saved at either number. They stay now.
+
+**Tests**
+
+- `teammaps_e2e.py` (new, premise `teammaps.md`) 30/30: a local team server 2.6.0 on a fresh db and 2.5.2 from its tag; A on a copy of the live db (104 maps, 48 bodies: 50 sets in 2 POSTs of 45 + 5) plus made-up maps, B with made-up maps; real upload worker rounds: own points only, nothing sent again unchanged, B paints A's ground and gets a team map on a body without one, B's covered points left out, the owner's centre taken, a raced claim skipped then given up, a set covered whole not sent (never `[]`), a set deleted on the server brings B's back, a restored db deletes nothing, driving onto team ground saves `map 1`, URL change and Reload team download every set again; driving over team ground keeps the own points (14, failed before its fix); Ctrl+Alt+Z on a teammate's frame brings the own border back (15, failed before its fix); server 2.5.2: nothing sent.
+- `seen_sync_e2e.py` 14/14: the Lightsail copy is upgraded to the checkout's db first; A's `upload_data.json` without seen and map state (as before 8.7.3); schema 6; check 10's burst scaled over SEEN_PER_DAY. pytest 511.
+- `seen_e2e.py` 62/62: 5c location 0 refused; 5d loc typed '1' then '12' keeps the ticks (fails on 8.7.3); 14f a click under the Platinum filter unfolds loc 7 (seen only) and 12 (fails on 8.7.3); 14g under All nothing unfolds. `fold_e2e.py` 43/43, `switch_e2e.py` 74/74, `prebuild_e2e.py` 17/17.
+
 ## 8.7.3
 
 **Added**
