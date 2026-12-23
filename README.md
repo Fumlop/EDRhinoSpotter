@@ -38,6 +38,15 @@ Updates: when a new version is out, the **Bookmark** button reads **Update**. Pr
 
 Both versions share the same bookmarks. Only one can run at a time; the second one tells you which one is open.
 
+**Two commanders on one PC** (without EDMC): Only one copy of the game should be running while using
+RhinoSpotter. However, starting with the `--commander` parameter will prevent RhinoSpotter from
+switching to another commander if they briefly log in (for a quick carrier jump or otherwise).
+- Right-click the shortcut, click **Properties**, and add the parameter after the quotes in **Target**:
+`"...\RhinoSpotter.exe" --commander "Your Name"`
+- RhinoSpotter stays with that commander's journal while
+the other one is logged in, and carries on when you log the other one out.
+While both copies of the game run, the minimap and the arrow can follow the other one, which writes the same Status.json.
+
 ## Your first mining run
 
 1. **Jump into a system and honk** (discovery scan). The bodies load by themselves.

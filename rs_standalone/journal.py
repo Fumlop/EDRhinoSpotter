@@ -1,7 +1,9 @@
 r"""The journal feed EDMC hands to journal_entry, for standalone.py.
 
 Follows EDMC 6.1.2 monitor.py (read from its bytecode):
-- newest file: LOGFILE among the folder's names, max by ctime.
+- newest file: LOGFILE among the folder's names, max by ctime. Started with
+  --commander NAME: the newest one whose Commander or LoadGame names NAME, so a
+  second commander logged in briefly (e.g. for a carrier jump) is not followed.
 - start(): every line of the newest file parsed for state, none delivered; then
   one synthesised StartUp. EDMC sends it when the game process runs; here when
   the file's last event is not Shutdown.
@@ -28,10 +30,43 @@ LOGFILE = re.compile(r"^Journal(Alpha|Beta)?\.[0-9]{2,4}(-)?[0-9]{2}(-)?[0-9]{2}
 POLL_MS = 1000                  # EDMC monitor._POLL, 1 s
 
 SYSTEM_KEYS = ("SystemAddress", "SystemName", "Body", "BodyID")
+HEAD_LINES = 20                 # Commander and LoadGame come right after Fileheader
+
+_commanders = {}                # path -> casefolded commander, "" for a head without one
 
 
-def newest(folder):
-    """Path of the newest journal in `folder`, or None."""
+def commander_of(path):
+    """The casefolded commander a journal is for, "" when its first HEAD_LINES
+    lines name none, None while the game has not written them yet. Only an
+    answer is kept: an unknown file is read again on the next poll."""
+    if path in _commanders:
+        return _commanders[path]
+    try:
+        with open(path, "rb") as handle:
+            lines = handle.read(64 * 1024).split(b"\n")[:-1]   # the last one may be half
+    except OSError:
+        return None
+    for line in lines[:HEAD_LINES]:
+        try:
+            entry = json.loads(line.decode("utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        name = (entry.get("Name") if entry.get("event") == "Commander"
+                else entry.get("Commander") if entry.get("event") == "LoadGame" else None)
+        if isinstance(name, str):
+            _commanders[path] = name.casefold()
+            return _commanders[path]
+    if len(lines) >= HEAD_LINES:
+        _commanders[path] = ""
+        return ""
+    return None
+
+
+def newest(folder, commander=None):
+    """Path of the newest journal in `folder`, or None. With `commander`, the
+    newest of that commander's; a file not yet naming one is passed over."""
     try:
         names = [name for name in os.listdir(folder) if LOGFILE.search(name)]
     except OSError:
@@ -39,17 +74,23 @@ def newest(folder):
     if not names:
         return None
     try:
-        return max((os.path.join(folder, name) for name in names), key=os.path.getctime)
+        found = sorted((os.path.join(folder, name) for name in names),
+                       key=os.path.getctime, reverse=True)
     except OSError:                     # deleted between listdir and getctime; the next poll asks again
         return None
+    if not commander:
+        return found[0]
+    return next((path for path in found if commander_of(path) == commander.casefold()), None)
 
 
 class Journal:
-    """The newest Journal.*.log in `folder`, tailed into `deliver`."""
+    """The newest Journal.*.log in `folder`, tailed into `deliver`; only
+    `commander`'s when one is given."""
 
-    def __init__(self, folder, deliver):
+    def __init__(self, folder, deliver, commander=None):
         self.folder = folder
         self.deliver = deliver
+        self.commander = commander
         self.path = None
         self.pos = 0
         self.partial = b""          # a line without its newline yet
@@ -60,8 +101,9 @@ class Journal:
 
     def start(self):
         """Catch up on the newest file without delivering, then send StartUp."""
-        self.path = newest(self.folder)
-        logger.info(f"journal: {self.folder}, starting on {self.path}")
+        self.path = newest(self.folder, self.commander)
+        logger.info(f"journal: {self.folder}, starting on {self.path}"
+                    + (f", commander {self.commander}" if self.commander else ""))
         for entry in self._read():
             self._parse(entry)
         if self.running:
@@ -72,7 +114,7 @@ class Journal:
         for entry in self._read():
             self._parse(entry)
             self._send(entry)
-        latest = newest(self.folder)
+        latest = newest(self.folder, self.commander)
         if latest and (self.path is None
                        or os.path.normcase(latest) != os.path.normcase(self.path)):
             # Lines written to the old file between the read above and newest().

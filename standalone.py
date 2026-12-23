@@ -1,4 +1,4 @@
-r"""RhinoSpotter without EDMC:  python standalone.py
+r"""RhinoSpotter without EDMC:  python standalone.py [--commander NAME]
 
 The RhinoData window is the main window; the panel EDMC hosts (Bookmark, Material, Location,
 Rigs, Amount, Density, Terrain) sits on its Bookmarks tab, Settings is a button at the foot of
@@ -15,6 +15,7 @@ Update runs the release's Setup.exe and closes the app (update.run_setup_async).
 From source: no check.
 """
 
+import argparse
 import logging
 import logging.handlers
 import os
@@ -56,8 +57,9 @@ def _log_to_file():
 class App:
     """The root window, the panel docked in it, the journal and the Settings window."""
 
-    def __init__(self, root):
+    def __init__(self, root, commander=None):
         self.root = root
+        self.commander = commander
         self.settings = None
         self.redraw_key = None
         self.after_ids = {}
@@ -68,7 +70,7 @@ class App:
         widgets.restyle(self.dock.line)
         scan.host(root, self.dock, on_settings=self.open_settings)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        self.journal = Journal(paths.journal_dir(), main.journal_entry)
+        self.journal = Journal(paths.journal_dir(), main.journal_entry, commander)
         self.journal.start()
         main.open_scan()
         self._schedule("journal", POLL_MS, self._poll_journal)
@@ -123,7 +125,7 @@ class App:
             if not path:
                 found.config(text=r"Default: Saved Games\Frontier Developments\Elite Dangerous")
                 return
-            latest = newest(path)
+            latest = newest(path, self.commander)
             found.config(text=f"{path}\nNewest journal: {os.path.basename(latest)}" if latest
                          else f"{path}\nNo Journal.*.log in this folder")
         folder.trace_add("write", describe)
@@ -150,7 +152,7 @@ class App:
     def move_journal(self):
         """Tail the newest journal of paths.journal_dir() again: the folder setting moved."""
         paths.forget()
-        self.journal = Journal(paths.journal_dir(), main.journal_entry)
+        self.journal = Journal(paths.journal_dir(), main.journal_entry, self.commander)
         self.journal.start()
 
     def close(self):
@@ -165,9 +167,9 @@ class App:
             self.root.destroy()
 
 
-def open_app():
+def open_app(commander=None):
     """The running App, or None after the refusal dialog when another
-    RhinoSpotter holds the data folder."""
+    RhinoSpotter holds the data folder. `commander`: --commander, see run()."""
     _log_to_file()
     root = tk.Tk()
     root.withdraw()
@@ -182,11 +184,17 @@ def open_app():
         return None
     logger.info(f"standalone: started, data in {database.ROOT}")
     root.deiconify()
-    return App(root)
+    return App(root, commander)
 
 
 def run():
-    app = open_app()
+    """--commander NAME follows only NAME's journals: another commander logged in
+    briefly is not followed. Unknown arguments are left alone."""
+    parser = argparse.ArgumentParser(description="RhinoSpotter standalone")
+    parser.add_argument("--commander", metavar="NAME",
+                        help="follow only this commander's journals")
+    args, _ = parser.parse_known_args()
+    app = open_app(args.commander)
     if app is None:
         return 1
     app.root.mainloop()

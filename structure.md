@@ -433,6 +433,9 @@ Everything in here imports tkinter.
   `add_known`: fills gaps only, a scan or the commander's own count replaces
   Spansh's, an answer for a system already left is dropped; and whose count it
   is surviving a reload.
+- **test_journal.py** - the standalone's `--commander`: the commander's newest
+  journal, not the folder's; a new file counted once it names one, a half line
+  not read; another commander's session in between not followed.
 - **test_store.py** - round trip, system names Explorer refuses, a database
   or row that cannot be read, and the debounce: a
   burst is one write, the last change per key is the one written and two keys are both written, flush takes the
