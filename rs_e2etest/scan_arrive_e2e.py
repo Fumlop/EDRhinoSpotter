@@ -164,7 +164,7 @@ try:
     # rail-only path rightly falls back (the picked body changes).
     scan._draw()
     root.update()
-    scan._state["ground"] = None                       # every ground folded
+    scan._state["grounds"] = set()                    # every ground folded
     scan.refresh_rail()
     root.update()
     header_before = ground_header()
@@ -178,9 +178,9 @@ try:
     header_after = ground_header()
     n = lambda t: int(t.rsplit("(", 1)[1].rstrip(")")) if t else -1
     check("12 and its folded ground counts it, still folded",
-          n(header_after) == n(header_before) + 1 and scan._state["ground"] is None
+          n(header_after) == n(header_before) + 1 and not scan._state["grounds"]
           and not any("E2E 9 z" in t for t in rail_names()),
-          f"{header_before!r} -> {header_after!r}, open={scan._state['ground']}")
+          f"{header_before!r} -> {header_after!r}, open={scan._state['grounds']}")
     check("12 only the rail rebuilt: no _draw, middle and card the same widgets",
           not draws and all(w.winfo_exists() for w in middle_card)
           and middle_card == [w for w in outer.winfo_children()

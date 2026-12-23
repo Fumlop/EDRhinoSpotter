@@ -95,7 +95,7 @@ try:
     pump()
 
     # 1. rail and header
-    scan._state["ground"] = None        # unfold the unknown group
+    scan._state["grounds"] = {None}     # unfold the unknown group
     scan._draw()
     pump()
     row = rail_row("3 a")

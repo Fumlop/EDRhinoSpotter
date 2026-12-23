@@ -151,6 +151,7 @@ def to_bodies(dump, address):
         if ground is None:
             continue
         gravity = body.get("gravity")
+        radius = body.get("radius")                  # km in the dump
         signals = (body.get("signals") or {}).get("signals") or {}
         row = {
             "name": body["name"],
@@ -164,6 +165,9 @@ def to_bodies(dump, address):
         }
         if body.get("bodyId") is not None:
             row["body_id"] = body["bodyId"]
+        # m, as an own map's: teammaps draws a teammate's map on a body with no own map or bookmark.
+        if isinstance(radius, (int, float)) and not isinstance(radius, bool) and radius > 0:
+            row["radius"] = radius * 1000.0
         count = signals.get(bodies.MINING_SIGNAL)
         if isinstance(count, int):
             row["locations"] = count

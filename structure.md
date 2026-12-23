@@ -72,8 +72,8 @@ No tkinter anywhere in here.
   own sets (`mine`) keep only `first_rev` (schema 6). `apply()` writes a
   download page; `maps()` is coverstore.maps with the team's points as "team"
   and an owner's centre and border, plus "team map N" for ground no own map
-  reaches (radius from an own map or a bookmark); the minimap and RhinoData
-  read maps through it. `own_sets()` builds the upload: own points that paint
+  reaches (radius from an own map, a bookmark, or Spansh's on table bodies); the minimap and
+  RhinoData read maps through it. `own_sets()` builds the upload: own points that paint
   ground no earlier teammate set (lower `first_rev`) did, claims at locations
   no teammate owns.
 - **[migrate.py](rs_core/migrate.py)** - the JSON files of 4.1 into the
@@ -351,8 +351,9 @@ Everything in here imports tkinter.
   and that material leads every group whatever its rate - the question has
   changed from "what is here" to "where is the jadeite", and a ground that
   answers at 4% still answers. A fold, of a location or a ground, shows and
-  hides rows in place (`_sections`, `_grounds`). The rail's grounds fold, one open at a
-  time (`_state["ground"]`): on open the ground of the picked body; with a material, grounds sorted
+  hides rows in place (`_sections`, `_grounds`). The rail's grounds fold (`_state["grounds"]`, a
+  set): a header click opens one and folds the rest, Open all opens every one; on open the ground
+  of the picked body; with a material, grounds sorted
   by its sheet rate, highest first, no row last.
 - **[minimap.py](rs_ui/minimap.py)** - the minimap window and its settings
   tab. In the Rhino (not the ship view) the row under the map is the cargo row (`_load_row`, `cargo.Hold`,

@@ -339,7 +339,7 @@ def rail():
     check("10 two grounds in the rail", len(grounds) == 2, len(grounds))
     kept = {str(w) for w in walk(scan._window)
             if not any(str(w).startswith(str(g.box)) for g in scan._grounds.values())}
-    other = next(g for g in grounds if g != scan._state["ground"])
+    other = next(g for g in grounds if g not in scan._state["grounds"])
     click(scan._grounds[other].arrow)
     is_open = [g for g in grounds if scan._grounds[g].box.winfo_manager()]
     arrows = [scan._grounds[g].arrow.cget("text") for g in grounds]

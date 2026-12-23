@@ -1,5 +1,25 @@
 # Changelog
 
+## 9.0.1
+
+**Added**
+
+- RhinoData, left list: `Open all` button above the body groups; pressed, every group unfolds and it reads `Fold all`. With all open, a click on a body folds nothing. Issue #84.
+
+**Fixed**
+
+- RhinoData, left list: a teammate's map on a body with no bookmark, seen materials or scan is listed now, under the other bodies. Not under a material filter. Issue #85.
+- Team maps on a body with no own map and no bookmark are drawn when Spansh knows the body: its radius comes with the honk's Spansh answer, no extra request. A system Spansh answered for in the last 30 days gets it on the first honk after that. Issue #85.
+- RhinoData: the mouse wheel over a list shorter than its pane slid the list down to the pane's bottom edge. It stays put now.
+
+**Tests**
+
+- `teamonly_e2e.py` (new, premise `teamonly.md`) 12/12: fresh db, made-up system, three received sets and an own one; rail lists the two bodies the register lacks, not the own-set-only one, not under Platinum; Spansh radius km -> m, filled in on a scanned body, kept over a rescan and in table `bodies`; one team map at that radius, with no flush in the harness (`_add_spansh` writes at once). On 9.0.0: 4/12.
+- `railfold_e2e.py` 19/19: 8 also the bookmark sum; 9 jumps with every ground open; 12-16 Open all, kept over a redraw, a body click picks it and folds none, a header click folds only its ground, Fold all. On 9.0.0: no button, exception.
+- `wheel_e2e.py` (new, premise `wheel.md`) 5/5: a 2-body rail stays at 0 px over 5 notches up and down; control: unguarded it slides to -243 px; a 60-body rail still scrolls. On 9.0.0 wheel-up slides it to -260 px.
+- `fold_e2e.py` 43/43, `switch_e2e.py` 74/74, `missingbody_e2e.py` 10/10, `scan_arrive_e2e.py` 16/16: the open rail grounds are a set now (`_state["grounds"]`). pytest 511.
+- `teammaps_e2e.py` 26/30, the same 4 failing on 9.0.0 (7, 8, 9, 11): the team server checkout is 3.0.1, whose map set rules (admin-only delete) the harness predates.
+
 ## 9.0.0
 
 **Added**

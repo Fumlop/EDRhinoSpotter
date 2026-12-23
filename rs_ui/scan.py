@@ -118,7 +118,7 @@ _state = {
     "map": None,          # the map row the card is showing, by its own key
     "opened": set(),      # (body, location index) unfolded; every other one is folded
     "unfold": None,       # body clicked under a material filter: next _draw unfolds its locations
-    "ground": None,       # the one rail ground unfolded, or None; every other one is folded
+    "grounds": set(),     # the rail grounds unfolded; every other one is folded
     "grounds_for": None,  # the body whose ground was last unfolded by _rail
     "status": "",
     "import": "",         # what is typed in the import box
@@ -308,11 +308,11 @@ def _stamp():
 
 def _picked_state():
     """_state with the body _current() would pick, sets copied: compared across an _unhide.
-    Without ground and grounds_for, which _rail derives from the body as it draws."""
+    Without grounds and grounds_for, which _rail derives from the body as it draws."""
     live, sheet, focus = _scan[:3]
     _current(_bodies(_shown_register(live), sheet, focus), focus)
     return {name: set(value) if isinstance(value, set) else value
-            for name, value in _state.items() if name not in ("ground", "grounds_for")}
+            for name, value in _state.items() if name not in ("grounds", "grounds_for")}
 
 
 def _unhide(here, location, hidden):
@@ -396,7 +396,7 @@ def _pick_amount(value):
 
 def _reset(**changes):
     """Clear the picked bookmark and map, the unfolded ground and the status line; apply `changes`."""
-    _state.update(selected=None, map=None, ground=None, grounds_for=None, status="")
+    _state.update(selected=None, map=None, grounds=set(), grounds_for=None, status="")
     _state.update(changes)
 
 
@@ -678,11 +678,12 @@ def _bodies(register, sheet, focus):
                             and (not focus
                                  or (r.get("commodity") or "").lower() == focus.lower())]
             listed.append(row)
-    # Bookmarked bodies the register lacks (issue 23), and those with seen materials only:
-    # listed last, ground None.
+    # Bookmarked bodies the register lacks (issue 23), those with seen materials only and those
+    # with a teammate's map only (issue 85): listed last, ground None.
     known = {body["name"] for _, found in by_ground for body in found}
     sighted = seen.for_system(register.system) if register.system else {}
-    for name in sorted((set(marked) | set(sighted)) - known - {None}):
+    mapped = teammaps.bodies(register.system) if register.system else set()
+    for name in sorted((set(marked) | set(sighted) | mapped) - known - {None}):
         marks = marked.get(name) or []
         shown = [r for r in marks if _amount_keeps(r)
                  and (not focus or (r.get("commodity") or "").lower() == focus.lower())]
@@ -775,10 +776,12 @@ def _rail_says(register, listed):
 
 def _unfold_ground(body):
     """A newly picked body (open, here, jump, _mark_here) unfolds its ground and folds the rest,
-    once; a fold by hand after that stays."""
+    once; a fold by hand after that stays. Its ground already open (a click in the rail, Open
+    all): nothing folds."""
     if _state["grounds_for"] != body["name"]:
         _state["grounds_for"] = body["name"]
-        _state["ground"] = body["ground"]
+        if body["ground"] not in _state["grounds"]:
+            _state["grounds"] = {body["ground"]}
 
 
 def _rail(parent, register, sheet, focus, variable, materials, listed, body, live=None):
@@ -788,6 +791,7 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
     """
     _grounds.clear()
     _rail_names.clear()
+    _panes.pop("rail_fold", None)
     head = tk.Frame(parent, bg=PANEL)
     head.pack(fill="x", padx=13, pady=(14, 0))
     _search_box(head)
@@ -823,6 +827,11 @@ def _rail(parent, register, sheet, focus, variable, materials, listed, body, liv
         _picker(parent, variable, materials, focus)
 
     _rail_footer(parent, sheet)
+    if listed:
+        bar = tk.Frame(parent, bg=PANEL)
+        bar.pack(fill="x", padx=13, pady=(10, 0))
+        _panes["rail_fold"] = widgets.button(bar, "Open all", _fold_grounds)
+        _panes["rail_fold"].pack(side="right")
     listing = _scrollable(parent, "rail", bg=PANEL, padx=(0, 0))
     if body is not None:
         _unfold_ground(body)
@@ -1078,16 +1087,29 @@ def _rail_ground(parent, sheet, focus, ground, entries):
 
 def _toggle_ground(ground):
     """Unfold one ground and fold the rest, or fold it if open; nothing is rebuilt."""
-    _state["ground"] = None if ground == _state["ground"] else ground
+    _state["grounds"] = _state["grounds"] - {ground} if ground in _state["grounds"] else {ground}
+    with widgets.still(_window, _restore_scroll):
+        widgets.hold(_panes["rail"])
+        _show_grounds()
+
+
+def _fold_grounds():
+    """The rail's Open all: every ground unfolded; Fold all once all are. Nothing is rebuilt."""
+    every = set(_grounds)
+    _state["grounds"] = set() if every <= _state["grounds"] else every
     with widgets.still(_window, _restore_scroll):
         widgets.hold(_panes["rail"])
         _show_grounds()
 
 
 def _show_grounds():
-    """The ground in _state["ground"] open, the rest folded."""
+    """The grounds in _state["grounds"] open, the rest folded; the rail's button says what it
+    does."""
+    button = _panes.get("rail_fold")
+    if button is not None and button.winfo_exists():
+        button.config(text="Fold all" if set(_grounds) <= _state["grounds"] else "Open all")
     for ground, section in _grounds.items():
-        open_here = ground == _state["ground"]
+        open_here = ground in _state["grounds"]
         section.arrow.config(text="▼" if open_here else "▶")
         if not open_here:
             section.box.pack_forget()

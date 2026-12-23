@@ -188,7 +188,8 @@ def switches():
           kept() == parts and rail <= {str(w) for w in walk(scan._panes["rail"])}
           and inside == {str(w) for w in walk(scan._dock)} and str(scan._dock) == dock)
     check("4 it alone in gold, its ground open", gold() == [SECOND]
-          and scan._grounds[scan._state["ground"]].box.winfo_manager() == "pack", gold())
+          and len(scan._state["grounds"]) == 1
+          and scan._grounds[min(scan._state["grounds"])].box.winfo_manager() == "pack", gold())
     same("another body")
     body("3")
     same("a body without bookmarks", 50)
