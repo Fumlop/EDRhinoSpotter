@@ -190,6 +190,27 @@ def _locations(found, body, records):
     return located
 
 
+def _body_radius(body, system_address, db):
+    """The body's radius in metres from table bodies (Spansh, on the honk); None without one."""
+    statement = ("SELECT data FROM bodies WHERE name = ?"
+                 " AND (system_address IS NULL OR ? IS NULL OR system_address = ?)")
+    with database.connect(db) as conn:
+        rows = conn.execute(statement, (body, system_address, system_address)).fetchall()
+    for (data,) in rows:
+        value = json.loads(data).get("radius")
+        if value is not None:
+            return value
+
+    return None
+
+
+def bodies(system, db=None):
+    """The bodies of `system` with a teammate's map set. Raises sqlite3.Error."""
+    statement = "SELECT DISTINCT body FROM team_maps WHERE system = ? AND mine = 0"
+    with database.connect(db) as conn:
+        return {body for (body,) in conn.execute(statement, (system,)).fetchall()}
+
+
 def _radius(found, records):
     """The body's radius in metres: from an own map, else a bookmark; None when neither has one."""
     for value in [data.get("radius") for _, data in found] + [r["planet_radius"] for r in records]:
@@ -255,8 +276,9 @@ def maps(body, db=None, system_address=None):
 
     Each own map gets every team point on the body as "team" and, at a location a teammate
     owns, their centre and border. Team points no own map reaches become maps of their own
-    ("team map N", "team_only": saved as a new map N once driven). Without a radius (no own map,
-    no bookmark on the body) there are none. A failed team read leaves the own maps as they are.
+    ("team map N", "team_only": saved as a new map N once driven). Without a radius (no own
+    map, no bookmark on the body, none from Spansh) there are none. A failed team read leaves the
+    own maps as they are.
     """
     found = coverstore.maps(body, db, system_address)
     try:
@@ -283,6 +305,11 @@ def maps(body, db=None, system_address=None):
         merged.append((name, data))
 
     radius = _radius(found, records)
+    if radius is None:
+        try:
+            radius = _body_radius(body, system_address, db)     # m > 0: spansh.to_bodies
+        except (sqlite3.Error, OSError, ValueError) as err:
+            logger.warning(f"minimap: could not read the radius of {body}: {err}")
     if radius is None:
         return merged
 

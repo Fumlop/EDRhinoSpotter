@@ -23,6 +23,12 @@ group of the body under the ship open (in space: of the picked body).
 - Picking a body elsewhere (`_mark_here`, jump) leaves its group folded.
 - A jump keeps the old system's open grounds.
 - Collapsed header hides how many bodies / bookmarks sit under it.
+- Open all (9.0.1) opens some grounds, or rebuilds the rail (`_draw`), or the button keeps
+  saying Open all.
+- With all open, picking a body folds the other grounds (the one-ground rule of 9.0.0).
+- With all open, a header click opens only it (accordion) instead of folding it.
+- Open all lost on the next redraw.
+- Fold all leaves a ground open, or the button keeps saying Fold all.
 
 ## What the harness replaces, and what that hides
 
@@ -44,8 +50,15 @@ group of the body under the ship open (in space: of the picked body).
    nothing rebuilt, the search box and the picker neither.
 6. Header click again folds it: none open.
 7. Fold state survives a `scan.refresh()` redraw: exactly it open.
-8. Collapsed header text carries the body count.
-9. Jump: open grounds reset to the new picked body's.
+8. Collapsed header text carries the body count and the bookmark sum (`N bm`).
+9. Jump with every HOME ground open (Open all): only the new picked body's ground open.
 10. Control: with the header binding a no-op, check 5 fails.
 11. In the SRV at a bookmark (Status.json `Flags & IN_SRV`) on a body of a third
     ground, `here` given: only the SRV body's ground open (`_mark_here` wins).
+12. Open all (9.0.1, issue 84): the button reads Open all while a ground is folded; pressed, every
+    ground opens, no `_draw`, and it reads Fold all.
+13. With all open, a click on a body of the last ground: it is picked, every ground stays open
+    (before 9.0.1 the rail kept one ground, the click folded the rest).
+14. Open all again, then Fold all: none open, the button reads Open all.
+15. Open all survives `scan.refresh()`.
+16. With all open, a header click folds only that ground; the button reads Open all.

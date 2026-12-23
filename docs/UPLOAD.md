@@ -97,8 +97,8 @@ location you set one on. A body goes up again when its points or centres changed
 there, or a teammate's set now covers some of your points. Your
 teammates' ground comes down and is painted into your maps on that body: one ground, no team colour.
 On a body where you have no map, it shows as "team map N" (placed with the planet radius of a team
-bookmark there; none without one); once you drive there it is saved as your own "map N". Only points
-that paint ground no teammate covered before you go up; they all stay on your PC.
+bookmark there, else Spansh's from the honk; none without one); once you drive there it is saved
+as your own "map N". Only points that paint ground no teammate covered before you go up; they all stay on your PC.
 
 The first commander to share a centre at a body + location owns it (team server 2.6.0); another
 commander's centre there is dropped by the server and the owner's is used. The owner's set without

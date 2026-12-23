@@ -160,6 +160,9 @@ try:
               if label.startswith(label_of(g) + " (") and g != none_ground]
     label, g = folded[0]
     check("8 collapsed header carries body count", label.endswith(f"({len(by_ground[g])})"), label)
+    right = next(r for _, l, r in headers() if l == label)
+    marks = sum(len(e["shown"]) for e in scan._grounds[g].entries)
+    check("8 and its bookmark sum", right == (f"{marks} bm" if marks else ""), f"{right!r}, {marks}")
 
     # 2: in space, picked body elsewhere
     scan._window.destroy()
@@ -246,8 +249,57 @@ try:
           target not in open_grounds(), repr(open_grounds()))
     scan._toggle_ground = real_toggle
 
-    # 9: jump resets to the new system's picked body
-    click_header(target)
+    # 12-14: the rail's Open all / Fold all (issue 84)
+    every = [label.rsplit(" (", 1)[0] for _, label, _ in headers()]
+    fold = scan._panes["rail_fold"]
+    check("12 not every ground open: the button reads Open all",
+          fold.cget("text") == "Open all" and len(every) >= 2, f"{fold.cget('text')!r} {every}")
+    draws = []
+    scan._draw = lambda: (draws.append(1), real_draw())
+    fold.invoke()
+    root.update()
+    scan._draw = real_draw
+    dump("12 after Open all")
+    check("12 Open all: every ground open, nothing rebuilt, the button reads Fold all",
+          open_grounds() == every and not draws and fold.cget("text") == "Fold all",
+          f"open={open_grounds()} {len(draws)} draws {fold.cget('text')!r}")
+
+    # 15: Open all survives a full redraw
+    scan.refresh()
+    root.update()
+    check("15 Open all survives scan.refresh()", open_grounds() == every, repr(open_grounds()))
+
+    # 13: a body picked in the last ground folds none (_unfold_ground: its ground is open)
+    kind, t, last = next(row for row in reversed(rail_rows()) if row[0] == "body")
+    last.event_generate("<Button-1>")
+    root.update()
+    dump("13 after a click on the last body")
+    check("13 a body clicked with all open: it is picked, every ground stays open",
+          (scan._state["body"] or "").endswith(t[0]) and open_grounds() == every,
+          f"picked={scan._state['body']!r} open={open_grounds()}")
+
+    # 16: with all open, a header click folds only that ground
+    first = every[0]
+    click_header(first)
+    fold = scan._panes["rail_fold"]
+    check("16 all open, a header click folds only it; the button reads Open all",
+          open_grounds() == every[1:] and fold.cget("text") == "Open all",
+          f"open={open_grounds()} {fold.cget('text')!r}")
+
+    # 14: Open all again, then Fold all
+    fold.invoke()
+    root.update()
+    fold.invoke()
+    root.update()
+    check("14 Open all then Fold all: none open, the button reads Open all",
+          open_grounds() == [] and body_names() == [] and fold.cget("text") == "Open all",
+          f"open={open_grounds()} {fold.cget('text')!r}")
+
+    # 9: jump resets to the new system's picked body; every HOME ground open before it, so a
+    # set carried over shows as more than one open ground
+    scan._panes["rail_fold"].invoke()
+    root.update()
+    assert len(open_grounds()) >= 2, open_grounds()
     jump(AWAY)
     dump(f"9 after jump to {AWAY}")
     picked = scan._state["body"]

@@ -971,6 +971,7 @@ def _add_spansh(system, address, answer):
         # Redrawn in place: scan.show lifts the window and takes the focus
         # from the game, which is where the honk was pressed.
         if _register.add_known(system, address, found):
+            _writes.flush()         # now, not in 2 s: teammaps reads Spansh's radius from the db
             scan.refresh_rail()
     _refresh_scan_count()
 

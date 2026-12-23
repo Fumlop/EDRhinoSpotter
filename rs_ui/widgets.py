@@ -534,6 +534,11 @@ def wheel(canvas):
     bind_all (EDMC, other plugins) is put back on <Leave> and <Destroy>.
     """
     def scroll(event):
+        # Content shorter than the canvas: yview (0.0, 1.0). Tk would still slide the
+        # scrollregion inside the window, the rows end at its bottom edge.
+        first, last = canvas.yview()
+        if first <= 0.0 and last >= 1.0:
+            return
         canvas.yview_scroll(-int(event.delta / 120), "units")
 
     def enter(event):

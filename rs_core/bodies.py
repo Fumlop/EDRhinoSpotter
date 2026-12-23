@@ -127,7 +127,8 @@ class Register:
     def add_known(self, system, address, found):
         """Bodies from Spansh for `system`. Only the ones not already held go
         in - a journal Scan or the cache wins - and nothing at all when the
-        register has moved on to another system meanwhile. True when the list
+        register has moved on to another system meanwhile. A held body without
+        a radius takes Spansh's, nothing else of it. True when the list
         changed; the change is written like any other."""
         if not system or system != self.system:
             return False
@@ -136,7 +137,13 @@ class Register:
         changed = False
         for body in found or []:
             name = body.get('name')
-            if not name or name in self._bodies:
+            if not name:
+                continue
+            if name in self._bodies:
+                # The journal Scan's body has no radius: Spansh's goes in, nothing else.
+                if body.get('radius') is not None and self._bodies[name].get('radius') is None:
+                    self._bodies[name]['radius'] = body['radius']
+                    changed = True
                 continue
             row = {key: value for key, value in body.items() if key != 'locations'}
             self._bodies[name] = row
@@ -297,6 +304,8 @@ class Register:
             value = entry.get(field, held.get(key))
             if value is not None:
                 body[key] = value
+        if held.get('radius') is not None:            # Spansh's (add_known), kept over a rescan
+            body['radius'] = held['radius']
         if {k: v for k, v in held.items() if k not in ('locations', 'locations_from')} == body:
             return False
         self._bodies[name] = body
