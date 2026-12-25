@@ -258,7 +258,12 @@ try:
     status(ON_GROUND | IN_SRV, altitude=0, lat=10.5, lon=20.5)
     press()
     box = popups()[0]
-    find(box, tk.Button, text=main.CARD_TEXT).invoke()
+    button = find(box, tk.Button, text=main.CARD_TEXT)
+    terrain = find(box, tk.Label, text="Terrain")
+    button_row, terrain_row = int(button.master.grid_info()["row"]), int(terrain.grid_info()["row"])
+    check("12 Bookmark button under the fields, not beside Location", button_row > terrain_row,
+          f"button row {button_row}, Terrain row {terrain_row}")
+    button.invoke()
     pump(1.0)
     nine = [r for r in rows() if r.get("location_index") == 9]
     check("12 Bookmark button: row with location 9", len(nine) == 1, f"{len(rows())} rows")

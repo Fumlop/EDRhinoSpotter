@@ -268,10 +268,11 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     return _frame
 
 
-def _panel(parent, docked=False, wide=False, variables=None):
+def _panel(parent, docked=False, wide=False, variables=None, popup=False):
     """The panel's widgets in a new frame under `parent`, on `variables` (FIELD_NAMES -> StringVar;
     None: build()'s). `docked`: the copy inside RhinoData, without the version, landable count
     and RhinoData button. `wide`: three rows instead of six, the list below keeps the height.
+    `popup`: the hotkey window; docked, with Bookmark under the fields instead of beside Location.
 
     Returns {"frame", "status", "hint", "upload_bar", "count", "card", "menu", "fields", "rigs",
     "hidden", "rhino", "toggle", "variables"} ("count", "rhino" and "toggle" None when docked):
@@ -339,7 +340,7 @@ def _panel(parent, docked=False, wide=False, variables=None):
             label.grid(row=line, column=0, sticky="w", padx=(2, uiscale.px(8)))
             field.grid(row=line, column=1, columnspan=3, sticky="we" if field is menu else "w",
                        padx=2, pady=uiscale.px(4))
-        if docked:
+        if docked and not popup:
             # Beside Location, at the right end of the fields: the panel ends with Terrain, and
             # the card row beside it ends level with that (scan._dock_row_px).
             row.grid(row=1, column=1, columnspan=3, sticky="e", padx=2)
@@ -1157,7 +1158,7 @@ def mark_key():
     box = _popup = tk.Toplevel(_frame.winfo_toplevel(), bg=palette.BG)
     box.title("Bookmark")
     box.resizable(False, False)
-    fields = _panel(box, docked=True)
+    fields = _panel(box, docked=True, popup=True)
     fields["frame"].pack(padx=uiscale.px(14), pady=uiscale.px(12))
 
     def save(*_):

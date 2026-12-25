@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.1.2
+
+**Fixed**
+
+- Bookmark hotkey window: the `Bookmark` button is back under the fields, where it was before 9.1.1; 9.1.1 had moved it beside Location as in the RhinoData panel.
+
 ## 9.1.1
 
 **Changed**
