@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.1.1
+
+**Changed**
+
+- RhinoData: the fields above the list are laid out as in the standalone, six rows with `Bookmark` beside Location; the panel ends with the Terrain row. The card row beside it ends level with that: the details and, under them, `Guide me there` and `Share bookmark` at the Terrain chips' height, the location map at the right end. Without a body the fields keep that width instead of spreading across the pane.
+
 ## 9.1.0
 
 **Changed**

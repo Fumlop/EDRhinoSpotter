@@ -88,8 +88,8 @@ With a team server: where a team bookmark and your own are the same deposit, onl
 
 - **Left:** the bodies you can land on, by ground type, with distance and how many bookmarks you have there.
   Filters: material, amount (Hot, Cold, Depleted), rigs (4, 5 or 6 or more).
-- **Middle, top:** the bookmark fields (Location, Material, Rigs, Amount, Density, Terrain, **Bookmark**) and,
-  beside them, the picked bookmark's card: the location map and the details with **Guide me there** and **Share bookmark**.
+- **Middle, top:** the bookmark fields (Location with **Bookmark** beside it, Material, Rigs, Amount, Density, Terrain) and,
+  beside them, the picked bookmark's card: the details with **Guide me there** and **Share bookmark** under them, the location map at the right.
   A pick fills the fields with the bookmark's values; a click on a field saves it at once, the line under
   Bookmark says what changed. **Empty** (red) marks it depleted, Empty again sets it active. **Bookmark** makes
   a new one where the SRV stands (or **Ctrl+Alt+X** over the game).

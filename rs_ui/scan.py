@@ -622,7 +622,8 @@ def _pack_dock(parent, **where):
         return
 
     # Filled: main._place_wide goes by the width of the pane, its fields stay left.
-    _dock.pack(in_=parent, **(where or {"fill": "x", "padx": 16, "pady": (10, 0)}))
+    # Not filled across the pane: the panel keeps its field width, as beside the card.
+    _dock.pack(in_=parent, **(where or {"anchor": "w", "padx": 16, "pady": (10, 0)}))
     # Older than the pane frames in stacking order: without lift() they cover it.
     _dock.lift()
     line = getattr(_dock, "line", None)
@@ -1859,8 +1860,8 @@ def _empty(parent, register, focus, others=False):
 
 def _card(parent, sheet, body, picked, maps):
     """The card of `picked`, one row beside the panel: a map row, empty, or a bookmark. The panel
-    (when docked) edits the bookmark, else Edit is a button; the location map; the details
-    filling the rest, with Guide me there and Share bookmark in a row under them."""
+    (when docked) edits the bookmark, else Edit is a button; the details filling the width, with
+    Guide me there and Share bookmark in a row under them; the location map at the right end."""
     from rs_ui import main          # imports this module
     if picked is not None and body is not None and _state["view"] == "bookmarks":
         filled = main.fill_dock(picked) if _dock is not None else None
@@ -1870,12 +1871,12 @@ def _card(parent, sheet, body, picked, maps):
         room, px = _row_room(), _map_px()
         if room - px < DETAILS_WIDE:
             px = max(MAP_MIN, min(px, room - DETAILS_WIDE))
-        _location_map(parent, sheet, body, picked, maps, px)
         column = tk.Frame(parent, bg=BG)
         column.pack(side="left", fill="both", expand=True)
         _card_buttons(column, picked, editing)
         _bookmark_card(_card_box(column, expand=True), sheet, body, picked,
                        stacked=room - px < DETAILS_WIDE)
+        _location_map(parent, sheet, body, picked, maps, px)
         return
     _state["editing"] = None
     box = _card_box(parent, expand=True)
@@ -2026,12 +2027,14 @@ def _card_buttons(column, record, editing):
     row.pack(side="bottom", fill="x", padx=(0, 14), pady=(8, 0))
     go = widgets.button(row, "Stop the arrow" if running else "Guide me there",
                         (lambda: _toggle_guide(record)) if has_fix else None)
+    # The Terrain chips' height: their pady, the default font, a 16 px icon.
     go.config(look="picked" if running else "main" if has_fix else "plain", rim=rim,
-              fg="#ffffff", font=("Segoe UI", 10, "bold"), pady=uiscale.px(5),
+              fg="#ffffff", font=("Segoe UI", 9, "bold"), pady=uiscale.px(3),
               icon=arrow.icon(45, rim if has_fix else DIM, 16))
     go.pack(side="left", padx=(0, BUTTON_GAP))
     sharing = (lambda: _share_bookmark(record)) if share.shareable(record) else None
-    widgets.button(row, "Share bookmark", sharing).pack(side="left", fill="y")
+    widgets.button(row, "Share bookmark", sharing).config(pady=uiscale.px(3))
+    row.winfo_children()[-1].pack(side="left", fill="y")
     if not editing:
         widgets.button(row, "Edit", lambda: _edit_bookmark(record)).pack(
             side="left", fill="y", padx=(BUTTON_GAP, 0))
@@ -2097,7 +2100,7 @@ MAPS_KEPT = 12
 
 
 def _location_map(parent, sheet, body, record, maps, px):
-    """Between the panel and the details, `px` square: the saved map nearest the bookmark
+    """At the right end of the card row, `px` square: the saved map nearest the bookmark
     (coverage.map_at), no title or legend.
 
     A team bookmark no saved map reaches: the same picture with nothing driven, centred on it.
@@ -2150,7 +2153,7 @@ def _location_map(parent, sheet, body, record, maps, px):
         if 0 <= x <= px and 0 <= y <= px:
             canvas.create_polygon(x, y - r, x + r, y, x, y + r, x - r, y,
                                   fill=ACCENT, outline=BG, width=2, tags="picked")
-    canvas.pack(side="left", anchor="n", padx=(0, 14))
+    canvas.pack(side="left", anchor="n")
 
 
 def _map_px():
@@ -2170,14 +2173,15 @@ def _row_room():
 
 
 def _dock_row_px():
-    """Top of the docked panel to the bottom of its Bookmark button, px (its grid geometry,
-    known before the window is on screen); 0 without the panel."""
+    """Top of the docked panel to the bottom of its Terrain row, px (its grid geometry, known
+    before the window is on screen): map, details and their buttons end level with the last
+    field, the Bookmark button stands alone under them. 0 without the panel."""
     from rs_ui import main          # imports this module
-    button = main.dock_card_button()
-    if _dock is None or button is None or not button.winfo_exists():
+    terrain = main.dock_terrain_row()
+    if _dock is None or terrain is None or not terrain.winfo_exists():
         return 0
     _dock.update_idletasks()
-    bottom, widget = max(button.winfo_height(), button.winfo_reqheight()), button
+    bottom, widget = max(terrain.winfo_height(), terrain.winfo_reqheight()), terrain
     while widget is not _dock and widget is not None:
         bottom += widget.winfo_y()
         widget = widget.master

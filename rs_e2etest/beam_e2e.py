@@ -192,13 +192,17 @@ def edit_checks():
 
 def width_checks():
     """The panel above the list, in both orders."""
-    # 9.1.0: the panel sits beside the card at its natural width, so the narrow order at any width.
-    for width, cells in ((scan.MIN_WIDTH, main.NARROW), (1500, main.NARROW), (scan.MIN_WIDTH, main.NARROW)):
+    # 9.1.1: the panel sits beside the card in the six-row order of the standalone's, Bookmark
+    # beside Location (grid row 1), at any width.
+    for width in (scan.MIN_WIDTH, 1500, scan.MIN_WIDTH):
         scan._window.geometry(f"{width}x760")
         for _ in range(3):
             root.update()
         dock = main._docked["frame"]
-        check(f"7 window {width} px: narrow order", dock.cells is cells, f"pane {dock.winfo_width()} px")
+        row = main._docked["card"].master
+        check(f"7 window {width} px: six rows, Bookmark beside Location",
+              not hasattr(dock, "cells") and int(row.grid_info().get("row", -1)) == 1,
+              f"pane {dock.winfo_width()} px, {row.grid_info()}")
         edge = dock.winfo_rootx() + dock.winfo_width()
         fields = [main._docked["card"], uipress.rays(dock), *uipress.chips(dock, "Low", "Med", "High",
                                                                           "Empty").buttons.values()]
