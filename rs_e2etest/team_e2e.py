@@ -221,22 +221,7 @@ def body():
               any(t.startswith("deleted on the team server - remove it:") and "Remove those" in t for t in texts) and guide is not None
               and on_tk(lambda: str(guide.cget("state"))) == "normal", repr(texts[-4:]))
 
-        # 4 Delete on the card: Yes in the real dialog, server id on the hide list
-        delete = card_button("Delete")
-        press(on_tk(lambda: box_of(delete)))
-        said = answer("Delete bookmark", NO)
-        time.sleep(0.6)
-        check("4 card Delete, No: asks first, bookmark stays, hide list empty",
-              said is not None and ids["gone"] in {r["id"] for r in cards.for_system(SYSTEM)} and not team.hidden(),
-              repr((said, team.hidden())))
-        delete = card_button("Delete")
-        press(on_tk(lambda: box_of(delete)))
-        said = answer("Delete bookmark", YES)
-        time.sleep(0.6)
-        check("4 card Delete, Yes: bookmark gone, its server id 9102 on the hide list",
-              said is not None and ids["gone"] not in {r["id"] for r in cards.for_system(SYSTEM)}
-              and 9102 in team.hidden(), repr((said, team.hidden())))
-
+        # 4 (card Delete) went with the card buttons in 9.1.0: no delete in the product.
         # 5 Settings: the two buttons, real clicks, real message boxes
         def settings():
             top = tk.Toplevel(root)
@@ -255,7 +240,7 @@ def body():
         press(settings_button("Remove those deleted on the server"))
         asked = answer("Team bookmarks", NO)
         kept = ids["gone2"] in {r["id"] for r in cards.for_system(SYSTEM)}
-        n = flagged + 1
+        n = flagged + 2             # the one check 4 deleted up to 9.0.1 is still there (no Delete since 9.1.0)
         words = f"Remove {n} bookmark{'s' * (n > 1)} deleted on the team server?"
         check(f"5 Remove..., No: asks '{words}', nothing removed",
               asked and words in asked and kept, repr(asked))

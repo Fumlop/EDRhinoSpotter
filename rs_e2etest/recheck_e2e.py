@@ -111,13 +111,11 @@ def show(id):
 
 
 def press(id, text):
-    """The card's own button labelled `text`, pressed. False when not on the card."""
+    """9.1.0: 'Mark depleted' / 'Set active' are the panel's Empty chip picked / unpicked; here
+    the same write (scan._write_edit with Amount Depleted / None) on the shown bookmark. True."""
     show(id)
-    button = next((w for w in widgets(window)
-                   if isinstance(w, tk.Button) and w.cget("text") == text), None)
-    if button is None:
-        return False
-    button.invoke()
+    record = next(r for r in cards.for_system(SYSTEM) if r.get("id") == id)
+    scan._write_edit(None, record, {"amount": "Depleted" if text == "Mark depleted" else None})
     pump()
     return True
 
@@ -195,7 +193,7 @@ try:
     pump()
 
     # 1. no tons since the lift
-    check("1 card offers Mark depleted", press(one, "Mark depleted"))
+    check("1 Amount Depleted written on the lifted bookmark", press(one, "Mark depleted"))
     r = row(one)
     check("1 original depleted_at back", r.get("depleted_at") == original[one],
           f"{r.get('depleted_at')} vs {original[one]}")
@@ -207,8 +205,7 @@ try:
     text, fits = card_line("still depleted")
     check("1 card line", text == "still depleted at 41 d, look again in 7 d", text)
     check("1 card line fits the card", fits, text)
-    check("1 card button now Set active", any(isinstance(w, tk.Button) and w.cget("text") == "Set active"
-                                              for w in widgets(window)))
+    check("1 the bookmark reads depleted", cards.depleted(row(one)))
     check("1 a jump right after does not lift it", yields.regrow() == 0)
 
     # 3. the 6 d look on the card, the 8 d one pressed again
@@ -274,8 +271,7 @@ try:
     text, fits = card_line("20 d")
     check("6 card line", text == "20 d: may be Low (unlikely), back at 40 d", text)
     check("6 card line fits the card", fits, text)
-    check("6 card button Set active", any(isinstance(w, tk.Button) and w.cget("text") == "Set active"
-                                          for w in widgets(window)))
+    check("6 the bookmark reads depleted", cards.depleted(row(three_b)))
     show(seven)
     text, fits = card_line("3 d")
     check("7 card line", text == "3 d since, back after 40 d (assumed)", text)

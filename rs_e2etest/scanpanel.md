@@ -14,10 +14,13 @@ without going to EDMC. Behind a setting, `rhinospotter_scan_panel`, on by defaul
 
 - Setting never touched: no copy (the default is on).
 - Setting off: a copy appears anyway.
-- Setting on: no copy, or it is built but not packed, or packed under the list.
-- The copy has its own variables: Location, Rigs, Material, Amount, Density typed
-  in RhinoData do not reach the bookmark, or the EDMC panel shows other values.
+- Setting on: no copy, or it is built but not packed, or packed somewhere other than above the list.
+- The copy shares EDMC's variables (9.1.0: it has its own): a pick in RhinoData changes what
+  EDMC's Bookmark or the hotkey would save; or its Bookmark saves EDMC's values, not its own.
 - The copy's Bookmark saves nothing, or is enabled off the ground / disabled on it.
+- Editing (9.1.0): a pick does not fill the copy; a click on Empty does not mark the bookmark
+  depleted or marks another one; a click with nothing changed rewrites the row (note, updated_at);
+  Location saves per keystroke instead of on Enter; the bookmark folds away after a Location edit.
 - Status line, landable count, hint or Update state differ between the two panels.
 - Window closed with Esc and opened again: TclError on the dead copy, or no copy.
 - Setting switched off with the window open: the copy stays.
@@ -42,9 +45,10 @@ without going to EDMC. Behind a setting, `rhinospotter_scan_panel`, on by defaul
 
 1. Setting unset: `minimap.panel_in_scan()` is True. Setting off: open_scan builds no copy, `scan._dock` None.
 2. Setting on, open_scan again: the copy is a child of the RhinoData window, mapped, above the list, at its natural width (narrower than the pane), without the RhinoData button, version label or landable count (EDMC's panel keeps them).
-3. Copy's Location spinbox typed 7, Rigs 4, Density picked High: `main._loc` / `_rigs` / `_density` read them; EDMC's Amount set Low shows in the copy's menu text.
+3. Copy's Location spinbox typed 7, Rigs 4, Density picked High: the copy's own variables read them, `main._loc` / `_rigs` / `_density` do not; EDMC's Amount set Low does not show in the copy.
 4. Status.json on the ground: after a poll the copy's Bookmark is normal; off the ground: disabled.
-5. Material picked through the copy's menu, copy's Bookmark invoked: one bookmark saved with location 7, rigs 4, amount Low, density High.
+5. Material picked through the copy's menu, copy's Bookmark invoked: one bookmark saved with the copy's location 7, rigs 4, amount High, density High; EDMC's variables then hold those values.
+5a. The bookmark picked: the copy shows its values. Empty clicked (ButtonRelease): amount Depleted, depleted_at set, rigs and location kept, EDMC's Amount untouched, the panel line names the change. Empty again: active, amount unread. Location typed 12: nothing saved until Enter; Enter: location 12, loc 12 opened, still picked, EDMC's Location untouched. A click on the frame with nothing changed: updated_at and note unchanged.
 6. `_set_status` and the hint show the same text in both panels; EDMC's landable count still set with no copy of it.
 7. `_show_update`: the copy's button reads Update, fg WARN.
 8. Ten redraws: one copy, same widget.

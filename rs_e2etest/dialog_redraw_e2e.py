@@ -68,7 +68,7 @@ def dialog(title):
 def panes():
     """The frames in the window, and those of the heading: every _draw builds the heading anew."""
     tops = [w for w in scan._window.winfo_children()
-            if type(w) is tk.Frame and w is not scan._dock]
+            if type(w) is tk.Frame and w is not scan._dock and w is not getattr(scan._dock, "line", None)]
     heading = scan._panes.get("head")           # none without a body: all is built anew then
     return [str(w) for w in (*tops, *(heading.winfo_children()[:1] if heading else ()))]
 

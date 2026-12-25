@@ -327,6 +327,20 @@ def dock_in_middle():
     return master is not None and master is not root and str(master).startswith(str(root))
 
 
+def slim_dock():
+    """9.1.0: the dock (the panel with its fields) on the Bookmarks tab, its message line packed
+    in the middle pane too, Settings a button at the foot of the rail."""
+    def buttons(widget):
+        for child in widget.winfo_children():
+            if isinstance(child, main.tk.Button) and child.cget("text") == "Settings":
+                yield child
+            yield from buttons(child)
+    line = getattr(scan._dock, "line", None)
+    line_in_middle = line is not None and line.winfo_manager() == "pack" \
+        and line.winfo_toplevel().nametowidget(line.pack_info()["in"]) is scan._panes["middle"]
+    return dock_in_middle() and line_in_middle and any(buttons(scan._panes["rail"]))
+
+
 def part_a():
     # 1. start
     with open(instance.PATH, encoding="utf-8") as handle:
@@ -348,8 +362,8 @@ def part_a():
           {"StarSystem", "SystemAddress"} <= set(startup) <= {"timestamp", "event", "StarSystem",
                                                             "SystemAddress", "Body", "BodyID"}
           and ("Body" in startup) == ("BodyID" in startup), sorted(startup))
-    check("10a dock packed in the middle pane with no bodies", ui(dock_in_middle),
-          ui(lambda: str(dock_master())))
+    check("10a dock in the middle with no bodies, its line too, Settings at the foot of the rail",
+          ui(slim_dock), ui(lambda: str(dock_master())))
     button = ui(lambda: main._card_button)
 
     # 3. appended landable scans
@@ -367,12 +381,12 @@ def part_a():
           f"{labels} {buttons}")
     stored = wait(lambda: rows("SELECT count(*) FROM bodies WHERE system = ?", SYSTEM)[0][0], 6)
     check("3 bodies reach the db after the debounce", stored > 0, f"{stored} rows")
-    check("10a dock packed on the Bookmarks tab with bodies", ui_wait(dock_in_middle, 3),
-          ui(lambda: str(dock_master())))
+    check("10a dock on the Bookmarks tab with bodies, its line too, Settings in the rail",
+          ui_wait(slim_dock, 3), ui(lambda: str(dock_master())))
     ui(scan._pick_view, "mapped")
     check("10a dock not packed on the Mapped tab", ui(dock_master) is None)
     ui(scan._pick_view, "bookmarks")
-    check("10a dock back on the Bookmarks tab", ui(dock_in_middle))
+    check("10a dock back on the Bookmarks tab", ui(slim_dock))
     check("10a panel widgets kept across redraws",
           ui(lambda: main._card_button is button and bool(button.winfo_exists())))
 
@@ -427,7 +441,7 @@ def part_a():
     marked = wait(lambda: rows("SELECT count(*) FROM bookmarks WHERE planet_name = ?",
                                body)[0][0], 5)
     check("7 Bookmark: a row in the db", marked == 1, f"{marked} rows, {material}")
-    check("10a dock still packed after the bookmark redraw", ui_wait(dock_in_middle, 3))
+    check("10a dock still packed after the bookmark redraw", ui_wait(slim_dock, 3))
 
     # 8. SRV and minimap
     append(line("LaunchSRV", SRVType="mev_rhino", Loadout="default", ID=1, PlayerControlled=True))

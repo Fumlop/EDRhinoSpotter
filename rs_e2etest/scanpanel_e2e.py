@@ -185,8 +185,9 @@ try:
     edge = master.winfo_rootx() + master.winfo_width()
     check("2 every field of the copy ends inside its pane", ends and max(ends) <= edge, f"{ends} / {edge}")
 
-    # 3. shared variables
-    entry = find(dock, tk.Spinbox, textvariable=str(main._loc))
+    # 3. the copy's own variables (9.1.0): what is set there stays out of EDMC's panel
+    own = copy()["variables"]
+    entry = find(dock, tk.Spinbox, textvariable=str(own["loc"]))
     entry.delete(0, "end")
     entry.insert(0, "7")
     uipress.rig(uipress.rays(dock), 4)
@@ -194,12 +195,14 @@ try:
     main._density.set("")
     amount_copy = uipress.chips(dock, "Low", "Med", "High", "Empty")
     uipress.chips(dock, "Low", "Med", "High").buttons["High"].invoke()
-    check("3 Location typed in the copy reaches main._loc", main._loc.get() == "7", repr(main._loc.get()))
-    check("3 Rigs pressed in the copy reaches main._rigs", main._rigs.get() == "4", repr(main._rigs.get()))
-    check("3 EDMC-side Amount shows in the copy", amount_copy is not None
-          and amount_copy.buttons["Low"].cget("look") == "filled", amount_copy)
-    check("3 Density picked in the copy reaches main._density", main._density.get() == "High",
-          repr(main._density.get()))
+    check("3 Location typed in the copy: its own variable, not main._loc",
+          own["loc"].get() == "7" and main._loc.get() != "7", f"{own['loc'].get()!r} {main._loc.get()!r}")
+    check("3 Rigs pressed in the copy: its own, main._rigs untouched",
+          own["rigs"].get() == "4" and main._rigs.get() != "4", f"{own['rigs'].get()!r} {main._rigs.get()!r}")
+    check("3 EDMC-side Amount Low does not show in the copy", amount_copy is not None
+          and amount_copy.buttons["Low"].cget("look") != "filled", amount_copy)
+    check("3 Density picked in the copy: its own, main._density untouched",
+          own["density"].get() == "High" and main._density.get() == "", repr(main._density.get()))
 
     # 4. Bookmark state follows the ground
     card = copy()["card"]
@@ -217,20 +220,76 @@ try:
     labels = menu_labels(menu)
     material = main._materials()[0]
     menu["menu"].invoke(labels.index(material))
-    check("5 Material picked in the copy reaches main._material", main._material.get() == material,
-          main._material.get())
+    check("5 Material picked in the copy: its own variable", own["material"].get() == material,
+          own["material"].get())
     card.invoke()
     check("5 copy's Bookmark saved one bookmark", pump_until(lambda: len(rows()) == 1), f"{len(rows())} rows")
     row = rows()[0] if rows() else {}
     saved = tuple(row.get(k) for k in ("location_index", "rigs", "amount", "density", "commodity"))
-    check("5 it has location 7, rigs 4, amount Low, density High, the material",
-          saved == (7, 4, "Low", "High", material), repr(saved))
+    check("5 it has the copy's location 7, rigs 4, amount High (EDMC's when the copy was built), density High, the material",
+          saved == (7, 4, "High", "High", material), repr(saved))
+    check("5 EDMC's variables now hold what the copy's Bookmark saved",
+          (main._loc.get(), main._rigs.get(), main._material.get()) == ("7", "4", material),
+          repr((main._loc.get(), main._rigs.get(), main._material.get())))
     # The worker's _on_ui bounce needs a running mainloop; this harness pumps
     # update(), so the bounce is dropped and _report is called here instead.
     main._report(None, main._card_token)
     check("5 copy's button says completed like EDMC's",
           str(card.cget("text")) == str(main._card_button.cget("text")) == main.DONE_TEXT,
           f"{card.cget('text')} / {main._card_button.cget('text')}")
+
+    # 5a. the copy edits the picked bookmark (9.1.0)
+    open_now()
+    picked = rows()[0]
+    scan._state["body"] = picked["planet_name"]
+    scan._state["opened"].add((picked["planet_name"], picked["location_index"]))
+    scan._pick_record(picked)
+    scan._draw()
+    root.update()
+    own = copy()["variables"]
+    check("5a a pick fills the copy with the bookmark's values",
+          (own["loc"].get(), own["rigs"].get(), own["amount"].get(), own["material"].get())
+          == ("7", "4", "High", material), repr({k: v.get() for k, v in own.items()}))
+    main._amount.set("Low")
+
+    def click(widget):
+        """A real click's events on `widget`: Enter, press, release; then the idle save runs."""
+        widget.focus_force()
+        for event in ("<Enter>", "<ButtonPress-1>", "<ButtonRelease-1>"):
+            widget.event_generate(event, x=3, y=3)
+        pump(0.3)
+
+    click(uipress.chips(copy()["frame"], "Low", "Med", "High", "Empty").buttons["Depleted"])
+    pump_until(lambda: rows()[0].get("amount") == "Depleted", 2.0)
+    row = rows()[0]
+    check("5a Empty clicked: amount Depleted, depleted_at set, nothing else changed",
+          row.get("amount") == "Depleted" and row.get("depleted_at") and row.get("rigs") == 4
+          and row.get("location_index") == 7, repr((row.get("amount"), row.get("depleted_at"), row.get("rigs"))))
+    check("5a EDMC's Amount stays Low", main._amount.get() == "Low", repr(main._amount.get()))
+    check("5a the panel line says so", "marked depleted" in copy()["status"].cget("text"),
+          copy()["status"].cget("text"))
+    click(uipress.chips(copy()["frame"], "Low", "Med", "High", "Empty").buttons["Depleted"])
+    pump_until(lambda: rows()[0].get("depleted_at") is None, 2.0)
+    check("5a Empty again: active, amount unread", rows()[0].get("depleted_at") is None
+          and rows()[0].get("amount") is None, repr(rows()[0].get("amount")))
+    entry = find(copy()["frame"], tk.Spinbox, textvariable=str(copy()["variables"]["loc"]))
+    entry.delete(0, "end")
+    entry.insert(0, "12")
+    root.update()
+    check("5a Location typed: nothing saved before Enter", rows()[0].get("location_index") == 7,
+          rows()[0].get("location_index"))
+    entry.focus_force()
+    entry.event_generate("<KeyRelease>", keysym="Return")
+    pump_until(lambda: rows()[0].get("location_index") == 12, 2.0)
+    check("5a Enter: location 12 saved, loc 12 open, still picked",
+          rows()[0].get("location_index") == 12 and (picked["planet_name"], 12) in scan._state["opened"]
+          and scan._state["selected"] == scan._key(rows()[0]), repr(rows()[0].get("location_index")))
+    check("5a EDMC's Location untouched by the edit", main._loc.get() == "7", repr(main._loc.get()))
+    before = dict(rows()[0])
+    click(copy()["frame"])
+    check("5a a click on the panel's frame with nothing changed writes nothing",
+          rows()[0].get("updated_at") == before.get("updated_at") and rows()[0].get("note") == before.get("note"),
+          repr((rows()[0].get("updated_at"), before.get("updated_at"))))
 
     # 6. texts
     main._set_status("E2E status line")
@@ -265,14 +324,15 @@ try:
     check("10 back on Bookmarks: copy mapped", before.winfo_ismapped(), "")
 
     # 15. the Material box: whole, or cut before the indicator
-    was, shown = main._material.get(), {}
+    material_var = copy()["variables"]["material"]
+    was, shown = material_var.get(), {}
     for name in (main.NO_MATERIAL, "Quartz Pyroxenite", "Methanol Monohydrate Crystals"):
-        main._material.set(name)
+        material_var.set(name)
         root.update()
         menu = copy()["menu"]
         wide = tkfont.Font(root=root, font=menu.cget("font")).measure(menu.cget("text"))
         shown[name] = (menu.cget("text"), wide + 12 <= menu.winfo_width() - 18)     # padx, indicator
-    main._material.set(was)
+    material_var.set(was)
     check("15 Material box: text clear of the indicator, a long name with an ellipsis",
           all(fits for _text, fits in shown.values())
           and [text for text, _fits in shown.values()][:2] == list(shown)[:2]

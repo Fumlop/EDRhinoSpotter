@@ -361,12 +361,17 @@ def edited(old, fields, db=None):
     Values of None clear the field, unlike updated(), where None means the
     commander left the control alone. Keys outside EDITABLE are ignored.
 
-    Sets updated_at. An `amount` other than 'Depleted' clears depleted_at.
+    Sets updated_at. An `amount` other than 'Depleted', None (Empty unpicked) included, clears
+    depleted_at; an `amount` left out of `fields` changes nothing there.
     """
     record = _refreshed(old, db)
     for key in EDITABLE:
         if key in fields:
             record[key] = fields[key]
+    if "amount" in fields:
+        record.pop("depleted_by", None)     # the team server's name belongs to its mark, not to this one
+    if "amount" in fields and fields["amount"] is None:
+        record.pop("depleted_at", None)
     return _touched(record, fields.get("amount"))
 
 

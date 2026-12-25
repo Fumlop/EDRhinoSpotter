@@ -83,6 +83,7 @@ HOTKEY_WARNED_KEY = "rhinospotter_hotkey_warned"
 _frame = None
 _status = None           # the one line under the buttons: _status_text > _upload_text > _hint
 _hidden = ()             # widgets _show_fields hides: the fields and Bookmark
+_dock_buttons = None     # the panel in RhinoData, _panel's dict (its own variables); fill_dock
 _rhino = None            # the RhinoData button
 _toggle = None           # the Hide / Show button on the version line
 _done_after = None       # the pending return of the button to "Bookmark"
@@ -193,6 +194,7 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     `exit_for_setup`: standalone exe; Update runs the release's Setup.exe (update.run_setup_async),
     then calls this to close the app."""
     global _frame, _status, _upload_bar, _scan_count, _card_button, _landed_after, _hidden, _rhino, _hint_label, _toggle
+    global _dock_buttons
     global _loc, _rigs, _material, _density, _amount, _search, _menu, _filter, _fields, _exit_for_setup
     global _terrain
     _exit_for_setup = exit_for_setup
@@ -220,6 +222,8 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     _frame, _status, _scan_count = widgets["frame"], widgets["status"], widgets["count"]
     _upload_bar = widgets["upload_bar"]
     _card_button, _hint_label, _menu = widgets["card"], widgets["hint"], widgets["menu"]
+    if docked:
+        _dock_buttons = widgets         # standalone: the one panel is RhinoData's
     if not docked:
         _fields = {spin: {key: spin.cget(key) for key in FIELD_KEYS} for spin in widgets["fields"]}
         _theme_fields()
@@ -264,16 +268,16 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
     return _frame
 
 
-def _panel(parent, docked=False, wide=False):
-    """The panel's widgets in a new frame under `parent`, on build()'s variables.
-    `docked`: the copy inside RhinoData, without the version, landable count
+def _panel(parent, docked=False, wide=False, variables=None):
+    """The panel's widgets in a new frame under `parent`, on `variables` (FIELD_NAMES -> StringVar;
+    None: build()'s). `docked`: the copy inside RhinoData, without the version, landable count
     and RhinoData button. `wide`: three rows instead of six, the list below keeps the height.
 
     Returns {"frame", "status", "hint", "upload_bar", "count", "card", "menu", "fields", "rigs",
-    "hidden", "rhino", "toggle"} ("count", "rhino" and "toggle" None when docked): the widgets that
-    change after the build. Called by build()
-    and by _dock_panel().
+    "hidden", "rhino", "toggle", "variables"} ("count", "rhino" and "toggle" None when docked):
+    the widgets that change after the build. Called by build() and by _dock_panel().
     """
+    v = variables or _variables()
     frame = tk.Frame(parent)
     frame.columnconfigure(1, weight=1)
 
@@ -301,25 +305,25 @@ def _panel(parent, docked=False, wide=False):
     # they give the bookmark a range of tons left, see rs_core/deposit.py.
     loc_label = tk.Label(frame, text="Location", anchor="w")
     # tk.Spinbox writes from_ into an empty variable; empty = not typed, so put it back.
-    typed = _loc.get()
+    typed = v["loc"].get()
     spin = tk.Spinbox(frame, from_=spotmark.NO_LOCATION, to=spotmark.MAX_LOCATION,
-                      textvariable=_loc, width=4)
+                      textvariable=v["loc"], width=4)
     loc_box = widgets.whole_number(spin, spotmark.MAX_LOCATION)
-    _loc.set(typed)
+    v["loc"].set(typed)
     material_label = tk.Label(frame, text="Material", anchor="w")
-    menu = tk.OptionMenu(frame, _material, NO_MATERIAL, *_materials())
+    menu = tk.OptionMenu(frame, v["material"], NO_MATERIAL, *_materials())
     _style_menu(menu)
     widgets.letter_jump(menu, skip=(NO_MATERIAL,))
     if not _materials():
         widgets.no_materials_hint(menu)
     rigs_label = tk.Label(frame, text="Rigs", anchor="w")
-    rigs_box = rig_beam(frame, _rigs, word=not wide)
+    rigs_box = rig_beam(frame, v["rigs"], word=not wide)
     amount_label = tk.Label(frame, text="Amount", anchor="w")
-    amount_row = amount_chips(frame, _amount)
+    amount_row = amount_chips(frame, v["amount"])
     density_label = tk.Label(frame, text="Density", anchor="w")
-    density_row = density_chips(frame, _density)
+    density_row = density_chips(frame, v["density"])
     terrain_label = tk.Label(frame, text="Terrain", anchor="w")
-    terrain_row = terrain_chips(frame, _terrain)
+    terrain_row = terrain_chips(frame, v["terrain"])
 
     # Own frame: column 1 stretches, and the buttons have to sit against each
     # other rather than spread to the far edge of the panel. Both are one
@@ -328,7 +332,7 @@ def _panel(parent, docked=False, wide=False):
     rows = ((loc_label, loc_box), (material_label, menu), (rigs_label, rigs_box),
             (amount_label, amount_row), (density_label, density_row), (terrain_label, terrain_row))
     if wide:
-        _cut_to_fit(menu, _material)
+        _cut_to_fit(menu, v["material"])
         _place_wide(frame, rows, row)
     else:
         for line, (label, field) in enumerate(rows, 1):
@@ -356,13 +360,18 @@ def _panel(parent, docked=False, wide=False):
 
     # One line under the buttons (_show_line): status or upload in `status`, else
     # the honk/FSS hint in `hint`, MUTED. Same cell; both off the grid while empty.
-    status = tk.Label(frame, text="", anchor="w", wraplength=uiscale.px(270), justify="left")
+    # Docked: in `frame.line`, a frame of its own that RhinoData packs across its middle pane
+    # above the panel (scan._pack_dock); None in the EDMC panel.
+    frame.line = tk.Frame(parent) if docked else None
+    holder = frame.line if docked else frame
+    status = tk.Label(holder, text="", anchor="w", justify="left",
+                      wraplength=uiscale.px(900 if docked else 270))
     status.grid(row=8, column=0, columnspan=6, sticky="w", padx=2, pady=(0, 2))
     status.grid_remove()
-    hint = tk.Label(frame, text="", anchor="w", fg=palette.MUTED)
+    hint = tk.Label(holder, text="", anchor="w", fg=palette.MUTED)
     hint.grid(row=8, column=0, columnspan=6, sticky="w", padx=2, pady=(0, 2))
     hint.grid_remove()
-    upload_bar = ttk.Progressbar(frame, mode="determinate", length=200)
+    upload_bar = ttk.Progressbar(holder, mode="determinate", length=200)
     upload_bar.grid(row=9, column=0, columnspan=4, sticky="w", padx=2, pady=(0, 2))
     upload_bar.grid_remove()
 
@@ -371,7 +380,16 @@ def _panel(parent, docked=False, wide=False):
               terrain_label, terrain_row, card)
     return {"frame": frame, "status": status, "hint": hint, "upload_bar": upload_bar,
             "count": count, "card": card, "menu": menu, "fields": (loc_box,), "rigs": rigs_box,
-            "hidden": hidden, "rhino": rhino, "toggle": toggle}
+            "hidden": hidden, "rhino": rhino, "toggle": toggle, "variables": v}
+
+
+FIELD_NAMES = ("loc", "material", "rigs", "amount", "density", "terrain")
+
+
+def _variables():
+    """build()'s field variables by FIELD_NAMES: the EDMC panel's, and the hotkey window's."""
+    return {"loc": _loc, "material": _material, "rigs": _rigs, "amount": _amount,
+            "density": _density, "terrain": _terrain}
 
 
 # (row, label column, columns of the field) of Location, Material, Rigs, Amount, Density, Terrain in
@@ -418,11 +436,17 @@ def rig_beam(parent, variable, word=True):
 
 
 def amount_chips(parent, variable):
-    """Low to High, then Depleted, on `variable`; none picked reads ""."""
-    return widgets.chips(parent, variable, [
+    """Low to High, then Depleted (Empty, in ALERT: it marks the bookmark depleted), on
+    `variable`; none picked reads ""."""
+    row = widgets.chips(parent, variable, [
         (name, text, palette.ALERT if name == "Depleted" else palette.ACCENT, f"Amount {name}")
         for name, text in (("Low", "Low"), ("Medium", "Med"), ("High", "High"),
                            ("Depleted", "Empty"))])
+    empty = row.buttons["Depleted"]
+    empty.dim = palette.ALERT
+    if variable.get() != "Depleted":
+        empty.config(fg=palette.ALERT, activeforeground=palette.ALERT)
+    return row
 
 
 def density_chips(parent, variable):
@@ -468,10 +492,38 @@ def _show_fields():
     if _rhino is not None and _rhino.winfo_exists():
         _rhino.grid_configure(padx=(RHINO_GAP, 0) if card else 0)
         _rhino.master.columnconfigure(0, weight=1 if card else 0)       # 0: RhinoData at the left
-    # No button while the RhinoData copy is off: panel_fields() is then always on.
     if _toggle is not None and _toggle.winfo_exists():
         _toggle.config(text="Hide" if shown else "Show")
-        _toggle.grid() if minimap.panel_in_scan() else _toggle.grid_remove()
+
+
+def fill_dock(record):
+    """RhinoData's panel from `record`, to edit it in place (scan._save_dock on a click there).
+    Returns dock_values() as filled, or None without a panel."""
+    if _dock_buttons is None or not _dock_buttons["card"].winfo_exists():
+        return None
+    index, rigs = record.get("location_index"), record.get("rigs")
+    v = _dock_buttons["variables"]
+    v["loc"].set("" if index is None else str(index))
+    v["material"].set(record.get("commodity") or NO_MATERIAL)
+    v["rigs"].set("" if rigs is None else str(rigs))
+    v["amount"].set(record.get("amount") or "")
+    v["density"].set(record.get("density") or "")
+    v["terrain"].set(record.get("terrain") or "")
+    return dock_values()
+
+
+def dock_card_button():
+    """The Bookmark button of RhinoData's panel, or None."""
+    return _dock_buttons["card"] if _dock_buttons else None
+
+
+def dock_values():
+    """RhinoData's panel fields as text by FIELD_NAMES; material '' for none picked."""
+    v = _dock_buttons["variables"]
+    values = {name: v[name].get() for name in FIELD_NAMES}
+    if values["material"] in (NO_MATERIAL, ALL_MATERIALS):
+        values["material"] = ""
+    return values
 
 
 def _toggle_fields():
@@ -512,23 +564,41 @@ def _dock_panel(window):
     plus its colour while it is an update button (EDMC's theme colour otherwise);
     _mirror() keeps them alike from then on.
     """
-    global _docked
+    global _docked, _dock_buttons
     frame = _docked.get("frame")
     alive = frame is not None and bool(frame.winfo_exists())
     if not minimap.panel_in_scan():
         if alive:
+            frame.line.destroy()
             frame.destroy()
         _docked = {}
         return None
     if alive:
         return frame
-    _docked = _panel(window, docked=True, wide=True)
+    # Variables of its own, starting as EDMC's stand: the copy edits the picked bookmark
+    # (fill_dock), the EDMC panel and the hotkey window keep what the commander set for the next
+    # bookmark.
+    _docked = _panel(window, docked=True, wide=True,
+                     variables={name: tk.StringVar(value=variable.get())
+                                for name, variable in _variables().items()})
     _show_line()
     text = str(_card_button.cget("text"))
     options = ("text", "state", "command") + (() if text in (CARD_TEXT, DONE_TEXT) else ("fg",))
     _docked["card"].config(**{option: _card_button.cget(option) for option in options})
+    if text == CARD_TEXT:
+        _docked["card"].config(command=_dock_card)
     widgets.restyle(_docked["frame"])
+    widgets.restyle(_docked["frame"].line)
+    _dock_buttons = _docked
     return _docked["frame"]
+
+
+def _dock_card():
+    """Bookmark in RhinoData's copy: its fields, as shown, into build()'s variables, then
+    make_card. Standalone's one panel is on build()'s already (build docked)."""
+    for name, variable in _variables().items():
+        variable.set(_dock_buttons["variables"][name].get())
+    make_card()
 
 
 def _mirror(name, primary, **options):
@@ -610,7 +680,7 @@ def open_scan(hidden=False):
                   here=spotmark.body_here(spotmark.read_status()),
                   location=_int(_loc.get()) if _loc is not None else None,
                   on_select=_pick_materials if minimap.config is not None else None,
-                  hidden=hidden)
+                  hidden=hidden, bookmark_key=hotkey.label(hotkey.MARK))
     except Exception as err:                       # a broken window must not
         logger.exception("RhinoData failed")       # take the card flow with it
         if not hidden:                             # not asked for: the log only
@@ -778,13 +848,13 @@ def _fill_menu():
     so the pick survives a change of the switch rather than being thrown back
     to All by a settings dialog opened for some unrelated reason.
     """
-    for menu in (_menu, _docked.get("menu")):
+    for menu, variable in ((_menu, _material), (_docked.get("menu"), (_docked.get("variables") or {}).get("material"))):
         if menu is None or not menu.winfo_exists():
             continue
         inner = menu["menu"]
         inner.delete(0, "end")
         for name in (NO_MATERIAL,) + _materials():
-            inner.add_command(label=name, command=lambda pick=name: _material.set(pick))
+            inner.add_command(label=name, command=lambda pick=name, var=variable: var.set(pick))
         widgets.letter_jump(menu, skip=(NO_MATERIAL,))
         if not _materials():
             widgets.no_materials_hint(menu)

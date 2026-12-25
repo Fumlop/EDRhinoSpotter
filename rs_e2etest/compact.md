@@ -53,7 +53,7 @@ Asked 2026-12-04 (issue #34): the EDMC panel takes too much height.
 7. Setting off + `prefs_changed`: 13 widgets off the grid; RhinoData, version, count gridded; RhinoData padx 0; height smaller than check 2.
 8. Hidden Bookmark: on the ground its state still goes normal.
 9. RhinoData open while hidden: the copy has all fields gridded and the same line text.
-10. `rhinospotter_scan_panel` off: fields back in the EDMC panel.
+10. `rhinospotter_scan_panel` off or on: the EDMC fields follow `rhinospotter_panel_fields` alone (9.1.0), so they stay hidden.
 11. Setting on again: fields back, all 13 at their check-1 grid row/column/span, Bookmark column 0 / RhinoData column 1, padx (8, 0); height equals check 3.
-12. Hide / Show button: row 0, reads Hide; pressed: key False, 10 fields off, reads Show, Update button stays, height = check 7; pressed again: key True, all back, reads Hide; scan panel off: no button, fields shown; on: button back; none in the RhinoData copy; no fields row on the Settings tab.
+12. Hide / Show button: row 0, reads Hide; pressed: key False, 10 fields off, reads Show, Update button stays, height = check 7; pressed again: key True, all back, reads Hide; scan panel off or on: the button stays and the fields as before (9.1.0); none in the RhinoData copy; no fields row on the Settings tab.
 13. Setting off, `_show_update`: Bookmark button gridded reading Update, other 10 off, RhinoData padx (8, 0); still gridded after `prefs_changed`.

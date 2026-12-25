@@ -102,8 +102,8 @@ try:
 
     if row is not None:
         words = [str(b.cget("fg")) for b in row.buttons.values()]
-        check("3b words: BG on the picked, FG_SOFT on the rest",
-              words == [palette.FG_SOFT, palette.FG_SOFT, palette.BG, palette.FG_SOFT], words)
+        check("3b words: BG on the picked, FG_SOFT on the rest, Empty in ALERT (9.1.0)",
+              words == [palette.FG_SOFT, palette.FG_SOFT, palette.BG, palette.ALERT], words)
         for value in ("High", "Depleted"):
             main._amount.set(value)
             root.update()

@@ -258,13 +258,13 @@ try:
     scan._window.destroy()
     pump(0.2)
 
-    # 10. RhinoData panel off: fields return
+    # 10. RhinoData panel off or on: the EDMC fields follow FIELDS_KEY alone (9.1.0)
     config.set(minimap.PANEL_KEY, False)
     main.prefs_changed()
-    check("10 scan panel off: fields back in EDMC panel", all(gridded(w) for w in main._hidden))
+    check("10 scan panel off: EDMC fields stay as FIELDS_KEY says", not any(gridded(w) for w in main._hidden))
     config.set(minimap.PANEL_KEY, True)
     main.prefs_changed()
-    check("10 scan panel on again: fields hidden again", not any(gridded(w) for w in main._hidden))
+    check("10 scan panel on again: still hidden", not any(gridded(w) for w in main._hidden))
 
     # 11. setting on again
     config.set(minimap.FIELDS_KEY, True)
@@ -315,11 +315,11 @@ try:
           and str(toggle.cget("text")) == "Hide")
     config.set(minimap.PANEL_KEY, False)
     main.prefs_changed()
-    check("12 scan panel off: no button, fields shown", not gridded(toggle)
+    check("12 scan panel off: button stays, fields as before (9.1.0)", gridded(toggle)
           and all(gridded(w) for w in main._hidden))
     config.set(minimap.PANEL_KEY, True)
     main.prefs_changed()
-    check("12 scan panel on: button back", gridded(toggle))
+    check("12 scan panel on: button still there", gridded(toggle))
     main.open_scan()
     scan._window.geometry("+-4000+-4000")
     pump(0.3)

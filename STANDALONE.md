@@ -9,9 +9,9 @@ it from this branch.
     pip install pillow requests
     python standalone.py
 
-Tested with Python 3.13 on Windows. One window: RhinoData, with the panel EDMC
-shows (Location, Rigs, Material, Amount, Density, Terrain, Bookmark) on its Bookmarks
-tab, and a **Settings** button under it. It reads the newest journal and
+Tested with Python 3.13 on Windows. One window: RhinoData, with the fields EDMC shows
+(Location, Material, Rigs, Amount, Density, Terrain, Bookmark) above the list, editing the
+picked bookmark, and a **Settings** button at the foot of the left list. It reads the newest journal and
 Status.json in `Saved Games\Frontier Developments\Elite Dangerous` (wherever
 Windows has Saved Games); another folder is picked in Settings, Journal folder.
 
@@ -54,8 +54,8 @@ installer/           Setup.exe: build.py (PyInstaller + Inno Setup), RhinoSpotte
 - **standalone.py** - the non-EDMC entry. Puts `rs_standalone/config.py` in
   `sys.modules["config"]` and tkinter in `sys.modules["myNotebook"]` before
   rs_ui loads, so rs_ui runs unchanged. The Tk root is the RhinoData window
-  (`scan.host`); the panel `main.build` makes is packed on its Bookmarks tab
-  with a Settings button (a Toplevel with the Journal folder row and
+  (`scan.host`); the panel `main.build` makes is packed on its Bookmarks tab,
+  Settings is a button at the foot of the rail (a Toplevel with the Journal folder row and
   `main.prefs`; OK is `main.prefs_changed`, a new folder restarts the tail via
   `paths.forget`). Redraws the window when `len(register)`, `register.system`
   or `database.revision()` move (1 s). Frozen exe only (`sys.frozen`): update check,

@@ -4,7 +4,8 @@ Harness: `rs_e2etest/newdepleted_e2e.py`. One process, LOCALAPPDATA at
 `out/<harness>/`, the real `main.start` + `main.build` panel and `scan.show`
 window on a withdrawn Tk root, a Status.json in a scratch journal folder
 (`paths.journal_dir` pointed there). The new bookmark goes through
-`main.make_card`, Set active through the card's own button (`invoke()`), the
+`main.make_card`, Set active through `scan._save_edit` with Amount cleared (9.1.0: the panel's
+Empty chip unpicked, or the Edit window, write that), the
 maps through `minimap._bookmarks` and `scan._map_marks`, drawn with
 `coverage.render`. Run from the plugin folder:
 `python rs_e2etest/newdepleted_e2e.py`. Output: `report.txt`, `minimap.png`.
@@ -40,4 +41,4 @@ Depleted were not greyed on the map. `_render_card` saved a new spot without
 2. Old-shape rows (Amount Depleted, no `depleted_at`): 2 d old gets `depleted_at` = `marked_at` from `regrow()`; 45 d old is lifted (Amount None, `regrown` entry), not stamped. A second `regrow()` lifts nothing and leaves both rows as they were.
 3. `minimap._bookmarks` and `scan._map_marks`: depleted True for the new and the 2 d one, False for the 45 d one and the High one.
 4. `coverage.render` at 480 px: the new one is a hollow MARK_DEPLETED ring.
-5. Card button on the new one reads Set active; pressed: `depleted_at` gone, Amount None; `regrow()` after: still not depleted.
+5. Amount cleared on the new one through `scan._save_edit`: `depleted_at` gone, Amount None; `regrow()` after: still not depleted.

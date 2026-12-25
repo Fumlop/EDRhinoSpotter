@@ -23,7 +23,7 @@ the run stops before the window opens and says so (no report).
   while depleted; a card line wider than the card (run 20261213-160527: the joined line was cut) (2).
 - Own bookmark's card says "spotted by" (3).
 - Deleted-on-server card without the line saying what to do; Guide disabled on it (3).
-- Card Delete: No deletes or hides; Yes does not put the server id on the hide list (4).
+- (4) Card Delete went with the card buttons in 9.1.0: not checked.
 - Settings: buttons not drawn; Remove deletes on No; the question without the count; Remove
   deletes own or live team bookmarks; nothing said with none left; Reload leaves the hide list (5).
 - A Tk callback raising anywhere in the run.
