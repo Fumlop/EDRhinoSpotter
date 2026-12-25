@@ -339,9 +339,14 @@ def _panel(parent, docked=False, wide=False, variables=None):
             label.grid(row=line, column=0, sticky="w", padx=(2, uiscale.px(8)))
             field.grid(row=line, column=1, columnspan=3, sticky="we" if field is menu else "w",
                        padx=2, pady=uiscale.px(4))
-        row.grid(row=7, column=0, columnspan=4, sticky="we", padx=2,
-                 pady=(uiscale.px(8), uiscale.px(4)))
-        row.columnconfigure(0, weight=1)
+        if docked:
+            # Beside Location, at the right end of the fields: the panel ends with Terrain, and
+            # the card row beside it ends level with that (scan._dock_row_px).
+            row.grid(row=1, column=1, columnspan=3, sticky="e", padx=2)
+        else:
+            row.grid(row=7, column=0, columnspan=4, sticky="we", padx=2,
+                     pady=(uiscale.px(8), uiscale.px(4)))
+            row.columnconfigure(0, weight=1)
     # grid, not pack: _show_fields takes Bookmark out and puts it back left of RhinoData.
     card = widgets.button(row, CARD_TEXT, make_card)
     widgets.main_button(card, 3 if wide else 6, least=uiscale.px(84 if wide else 110))
@@ -380,7 +385,8 @@ def _panel(parent, docked=False, wide=False, variables=None):
               terrain_label, terrain_row, card)
     return {"frame": frame, "status": status, "hint": hint, "upload_bar": upload_bar,
             "count": count, "card": card, "menu": menu, "fields": (loc_box,), "rigs": rigs_box,
-            "hidden": hidden, "rhino": rhino, "toggle": toggle, "variables": v}
+            "terrain": terrain_row, "hidden": hidden, "rhino": rhino, "toggle": toggle,
+            "variables": v}
 
 
 FIELD_NAMES = ("loc", "material", "rigs", "amount", "density", "terrain")
@@ -517,6 +523,11 @@ def dock_card_button():
     return _dock_buttons["card"] if _dock_buttons else None
 
 
+def dock_terrain_row():
+    """The Terrain chips row of RhinoData's panel, its last field, or None."""
+    return _dock_buttons["terrain"] if _dock_buttons else None
+
+
 def dock_values():
     """RhinoData's panel fields as text by FIELD_NAMES; material '' for none picked."""
     v = _dock_buttons["variables"]
@@ -578,7 +589,9 @@ def _dock_panel(window):
     # Variables of its own, starting as EDMC's stand: the copy edits the picked bookmark
     # (fill_dock), the EDMC panel and the hotkey window keep what the commander set for the next
     # bookmark.
-    _docked = _panel(window, docked=True, wide=True,
+    # Six rows with Bookmark under them, as the standalone's panel (build docked): the two look
+    # the same, and the card row beside it takes the width.
+    _docked = _panel(window, docked=True,
                      variables={name: tk.StringVar(value=variable.get())
                                 for name, variable in _variables().items()})
     _show_line()

@@ -333,10 +333,12 @@ try:
         wide = tkfont.Font(root=root, font=menu.cget("font")).measure(menu.cget("text"))
         shown[name] = (menu.cget("text"), wide + 12 <= menu.winfo_width() - 18)     # padx, indicator
     material_var.set(was)
-    check("15 Material box: text clear of the indicator, a long name with an ellipsis",
+    # 9.1.1: the box spans the six-row grid, so the longest name fits whole; else an ellipsis.
+    longest = shown["Methanol Monohydrate Crystals"][0]
+    check("15 Material box: text clear of the indicator, a long name whole or with an ellipsis",
           all(fits for _text, fits in shown.values())
           and [text for text, _fits in shown.values()][:2] == list(shown)[:2]
-          and shown["Methanol Monohydrate Crystals"][0].endswith("\u2026"), shown)
+          and (longest == "Methanol Monohydrate Crystals" or longest.endswith("\u2026")), shown)
 
     # 11. materials refill
     main._fill_menu()
