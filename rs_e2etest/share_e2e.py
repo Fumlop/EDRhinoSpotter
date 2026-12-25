@@ -115,8 +115,9 @@ def child_a(results):
         stack.extend(widget.winfo_children())
         if isinstance(widget, tk.Button):
             buttons[str(widget.cget("text"))] = widget
-    four = ("Share bookmark", "Mark depleted", "Copy coords", "Delete")
-    check("9 the four buttons under Guide exist", all(name in buttons for name in four), True)
+    two = ("Guide me there", "Share bookmark")
+    check("9 Guide me there and Share bookmark in the details (9.1.0)",
+          all(name in buttons for name in two), True)
 
     buttons["Share bookmark"].invoke()
     root.update()

@@ -155,7 +155,8 @@ Settings "Remove those deleted on the server" asks with the count, then deletes 
 bookmarks. An unknown deleted deposit makes no bookmark; one near a bookmark with another `server_id`
 (a deleted duplicate) changes nothing (8.2.5).
 
-Hide list (8.1.0): deleting a bookmark that has a `server_id` keeps that id (db `meta` row `team_hidden`);
+Hide list (8.1.0): a deleted bookmark that had a `server_id` keeps that id (db `meta` row `team_hidden`,
+`team.hide`; 9.1.0 has no Delete in the window, the list stays for the download);
 its deposit is not downloaded again. Settings "Load team bookmarks again" empties the list and downloads
 from rev 0. After the update to 8.1.0 the plugin downloads from rev 0 once (`upload_data.json` version 2)
 to fill `server_id`, `terrain` and `depleted_by` on bookmarks it has. No `"rev"`: no download requests. With nothing to upload and no

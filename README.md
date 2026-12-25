@@ -49,7 +49,7 @@ Both versions share the same bookmarks. Only one can run at a time; the second o
    and press **Bookmark** before you drive off.
 5. **Coming back later?** Open RhinoData, pick the bookmark, press **Guide me there**.
    Follow the arrow at the top of the screen.
-6. **Mined out?** Press **Mark depleted** on the bookmark.
+6. **Mined out?** Pick the bookmark in RhinoData and press **Empty** in the fields above the list.
 
 The arrow over the game only shows in **borderless** or **windowed** mode, not fullscreen.
 
@@ -75,7 +75,7 @@ With a team server: where a team bookmark and your own are the same deposit, onl
   <img src="docs/bookmark-window.png?v=8.5.0" alt="The Bookmark window over the game, Terrain set to too rough to land">
 </p>
 
-**Hide** on the top line folds the fields and Bookmark away; RhinoData has them too. **Show** brings them back.
+**Hide** on the top line folds the fields and Bookmark away; **Show** brings them back. The hotkey works either way.
 
 ## RhinoData
 
@@ -83,21 +83,25 @@ With a team server: where a team bookmark and your own are the same deposit, onl
 
 <p align="center">
   <img src="docs/bookmarks.png?v=8.5.0" width="720"
-       alt="RhinoData: bodies of the system on the left, one body's bookmarks by location in the middle, the picked bookmark's card on the right">
+       alt="RhinoData: bodies of the system on the left, the bookmark fields and the picked bookmark's card at the top of the middle, one body's bookmarks by location under them">
 </p>
 
 - **Left:** the bodies you can land on, by ground type, with distance and how many bookmarks you have there.
-- **Middle:** the body's best materials (how often they are found, median Cr/t), then your bookmarks
-  sorted by location: rigs, direction and distance, tons mined, tons left (estimate).
+  Filters: material, amount (Hot, Cold, Depleted), rigs (4, 5 or 6 or more).
+- **Middle, top:** the bookmark fields (Location, Material, Rigs, Amount, Density, Terrain, **Bookmark**) and,
+  beside them, the picked bookmark's card: the location map and the details with **Guide me there** and **Share bookmark**.
+  A pick fills the fields with the bookmark's values; a click on a field saves it at once, the line under
+  Bookmark says what changed. **Empty** (red) marks it depleted, Empty again sets it active. **Bookmark** makes
+  a new one where the SRV stands (or **Ctrl+Alt+X** over the game).
+- **Middle, list:** the body's best materials (how often they are found, median Cr/t), then your bookmarks
+  sorted by location: rigs, Cr/t, worth (tons left times Cr/t), direction and distance, tons mined, tons left (estimate).
 - **Terrain and note icons** at the end of each bookmark row: click the terrain icon to switch
   not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters).
   A set terrain is blue, too rough to land red, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries flat ground and hills, not too rough to land and not the note.
-- **Right:** how far away the bookmark is, the tons left and its rigs, then **Guide me there**, **Edit**, **Mark depleted**,
-  **Delete**, **Share bookmark**, **Copy coords**, and the map around it.
 - **+ Location** above the list, **+ Seen** on each location line: note what a mining location carries without prospecting it, as chips, with a note if you like. No coordinates, no bookmark; with Team upload on, shared with your team (the first to share a location owns it), the note kept on your PC. They show as one row under the location's bookmarks; untick all and Save to remove them.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
   Shown on the body, on the location line and in the Rigs column. Depleted spots get none.
-- In the SRV, the bookmark you are standing at (within 175 m) is already picked: Mark depleted is one click.
+- In the SRV, the bookmark you are standing at (within 175 m) is already picked: Empty is one click.
 - A depleted mark goes away by itself after 40 days. From day 14 the card says it may be back (at Low).
 - **Systems with bookmarks:** type three letters to jump to another system, or click **N bookmarks** under the box for the whole list.
 

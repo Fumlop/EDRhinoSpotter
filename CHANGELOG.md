@@ -1,5 +1,20 @@
 # Changelog
 
+## 9.1.0
+
+**Changed**
+
+- RhinoData: the bookmark fields above the list edit the picked bookmark. A pick fills Location, Material, Rigs, Amount, Density and Terrain with its values; a click on a chip saves at once, a typed Location or Rigs on Enter (the panel's line says what changed). `Empty` (in red) marks it depleted, `Empty` again sets it active. These fields are the window's own: the EDMC panel and the hotkey keep what you set for the next bookmark, and `Bookmark` in the window makes a new one where the SRV stands with the window's values. The Edit window (F2) stays.
+- RhinoData: the picked bookmark's card is a row beside those fields, under the heading: the location map, the details, and under them `Guide me there` and `Share bookmark` (and `Edit` when the fields are switched off). The list gets the full height under it. The readout box and the buttons `Edit`, `Mark depleted`, `Copy coords` and `Delete` are gone (depleted: `Empty`); a bookmark can no longer be deleted in the window. Map and details end level with the `Bookmark` button; on a narrow window the map shrinks and the details stack.
+- RhinoData heading: the body's type, distance, locations and volcanism stand beside its name; the rates line one size larger. The status line names the Bookmark hotkey.
+- EDMC panel: Hide / Show no longer depends on the RhinoData fields setting.
+- Standalone: the fields above the list are the same editor, `Settings` is a button at the foot of the left list.
+
+**Added**
+
+- RhinoData, left: `RIGS` filter beside `AMOUNT`: All, 4 or more, 5 or more, 6 or more. A bookmark without a rig count shows under All only.
+- RhinoData, bookmark table: `Cr/t`, the material's median price from mining_sheet.json, and `Worth`, tons left times that price (`≈ 355-1,040 M`). Worth is left out with Brg, Dist and Mined on a narrow window; `-` for a depleted or unpriced bookmark and without a rig count.
+
 ## 9.0.1
 
 **Added**

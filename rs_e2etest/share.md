@@ -17,7 +17,7 @@ The RhinoData window is drawn off-screen (-4000, -4000), mapped but not visible.
 6. B does not import it, or imports it with fields changed.
 7. B imports it again on a second paste, or again when it arrives inside chat text.
 8. A mangled, oversized or tampered code creates a row, raises, or says nothing.
-9. One of the four card buttons under Guide me there is missing.
+9. Guide me there or Share bookmark is missing under the details (9.1.0: the two buttons left).
 10. Plain text creates a row or says nothing.
 11. An imported code comes back after its bookmark was deleted.
 12. Share bookmark redraws the whole window (visible flicker) to set one line.

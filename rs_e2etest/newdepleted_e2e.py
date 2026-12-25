@@ -205,12 +205,13 @@ try:
     scan._state["selected"] = scan._key(rows()[new])
     scan._draw()
     pump()
-    button = next((w for w in widgets(window)
-                   if isinstance(w, tk.Button) and w.cget("text") == "Set active"), None)
-    check("5 card button reads Set active", button is not None)
-    if button is not None:
-        button.invoke()
-        pump()
+    # 9.1.0: no Set active button; Empty unpicked in the panel (or the Edit window) saves Amount
+    # None, which takes the mark off (cards.edited).
+    record = rows()[new]
+    scan._save_edit(tk.Toplevel(root), record, record.get("commodity"),
+                    "" if record.get("rigs") is None else str(record["rigs"]), "", "",
+                    str(record.get("location_index")), record.get("terrain"), record.get("note") or "")
+    pump()
     check("5 Set active: depleted_at gone, Amount unread",
           (row(new).get("depleted_at"), row(new).get("amount")) == (None, None), row(new))
     yields.regrow()

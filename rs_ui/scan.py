@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from PIL import Image
 
 from rs_core import (arrow, bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
-                     icons, measure, medal, palette, seen, share, spotcard, spotmark, team,
+                     icons, measure, medal, palette, seen, share, spotcard, spotmark,
                      teammaps, store, thumb, yields)
 from rs_core.logging import logger
 from rs_ui import clipboard, minimap, overlay, rhino, seenbox, uiscale, widgets
@@ -37,6 +37,8 @@ BEARING_W = 4
 FROM_W = 6
 MINED_W = 8
 LEFT_W = 15          # "≈ 1,430-4,200 t", 15 characters; rows omit " left", the header has it
+PRICE_W = 5          # "248k", "1.2M": the sheet's median Cr/t (grounds.Sheet.values), as _price
+WORTH_W = 15         # "≈ 1,040-3,120 M": tons left times Cr/t
 ICON_PX = 16         # terrain and note icons in a bookmark row, at UI scale 100 %
 NOTE_TIP = 80        # characters of a note in its icon's tooltip
 TERRAIN_WORDS = {"flat": "flat ground", "hills": "hills", "rough": "too rough to land"}
@@ -73,11 +75,13 @@ SCREEN_SHARE = 0.7       # at 1920 px the bookmark table fits at 10 pt, see _tab
 MIN_WIDTH = uiscale.px(1000)
 MIN_HEIGHT = uiscale.px(520)
 RAIL_WIDTH = uiscale.px(280)
-CARD_WIDTH = uiscale.px(310)
-# Square map over the bookmark card, px. At CARD_WIDTH it pushed the card buttons off screen.
-# Not times uiscale.factor(): at 200 % a 480 px map pushed "Guide me there" off a 1040 px card.
-MAP_PX = 240
-MAP_SHARE = 0.36         # of the window's height, at most
+CARD_WIDTH = uiscale.px(310)     # the card's details column: its one-line texts are cut to it
+DETAILS_WIDE = uiscale.px(520)   # the details' two columns side by side need this; less: stacked
+MAP_MIN = uiscale.px(160)        # the card's map gives way to the details down to this side
+# Square map in the card row, px; the row is as tall as the map (or its tallest box).
+# Not times uiscale.factor(): 400 px at 200 % would leave the list no height.
+MAP_PX = 160
+MAP_SHARE = 0.3          # of the window's height, at most
 # Half the picked bookmark's diamond on that map, px: over a dot (~4 px at 240).
 DIAMOND_PX = 6
 # ms a resize has to settle before the card pane is redrawn at its new width.
@@ -95,12 +99,19 @@ SHORT_NAMES = {
 FAILED = "\u2715 "         # starts a _state["status"] that says what did not work
 HINT = "Up / Down pick a bookmark.  Enter guides you there.  F2 edits it."
 
+
+def _hint():
+    """HINT, then the Bookmark hotkey: '  Ctrl+Alt+X bookmarks where the SRV stands.'"""
+    return HINT + (f"  {_bookmark_key} bookmarks where the SRV stands." if _bookmark_key else "")
+
 _window = None           # only ever one, so the button cannot bury the panel
 _host = None             # standalone.py: the root drawn into instead of a Toplevel
 _dock = None             # the panel frame, a child of the window, kept across draws
 _docking = None          # plugin: main._dock_panel, called with the window before each draw
 _scan = None             # (register, sheet, focus, variable, materials)
 _on_select = None        # main._pick_materials(parent), the gear beside MATERIAL FILTER; None: disabled
+_on_settings = None      # standalone open_settings: Settings at the foot of the rail; None: none
+_bookmark_key = ""       # the Bookmark hotkey as Settings has it, named on the status line
 _status_label = None     # the middle pane's status line, see _middle()
 _base_width = _base_height = None      # px, as _size() set the window: the card grows past the width
 _sizing = False           # True from _size() to the first settle() of _on_resize
@@ -115,6 +126,7 @@ _state = {
     "body": None,         # the body the rail has picked
     "view": "bookmarks",  # "bookmarks" or "mapped"
     "selected": None,     # _key() of the bookmark the card is showing
+    "editing": None,      # (record, main.dock_values() as filled) the docked panel edits, or None
     "map": None,          # the map row the card is showing, by its own key
     "opened": set(),      # (body, location index) unfolded; every other one is folded
     "unfold": None,       # body clicked under a material filter: next _draw unfolds its locations
@@ -128,11 +140,15 @@ _state = {
     "here": None,         # _key() of the bookmark within yields.ATTRIBUTE_M of the SRV
     "here_picked": None,  # the last "here" put on the card; a hand pick after it stays
     "amount": "All",      # AMOUNT FILTER, one of AMOUNTS
+    "rigs": "All",        # RIGS filter, one of RIGS
 }
 
-# AMOUNT FILTER under MATERIAL FILTER: _amount_keeps.
+# AMOUNT and RIGS under MATERIAL FILTER: _amount_keeps, _rigs_keeps.
 AMOUNTS = ("All", "Hot", "Cold", "Depleted")
+RIGS = ("All", "4 or more", "5 or more", "6 or more")     # medal.MIN_RIGS and the medal steps
 _amount_var = None       # tk.StringVar of the AMOUNT FILTER menu: Tk drops an unreferenced one
+_rigs_var = None         # tk.StringVar of the RIGS menu
+_prices = {}             # grounds.Sheet.values() of the drawn sheet: {lowercased material: Cr/t}
 
 # The Mined labels of the drawn rows by _key(), and the card's {"key", "label"}
 # (label None: no tons line): refresh_mined() sets their text without a redraw.
@@ -189,15 +205,19 @@ def is_open():
             and _window.state() != "withdrawn")
 
 
-def host(window, dock):
-    """Draw into `window` instead of a Toplevel, with `dock` on the Bookmarks tab.
+def host(window, dock=None, on_settings=None):
+    """Draw into `window` instead of a Toplevel, with `dock` on the Bookmarks tab (None: none)
+    and `on_settings` on a Settings button at the foot of the rail, there whatever the middle
+    shows.
 
     standalone.py only. `dock` must be a child of `window`: it is packed into
     the middle pane with `in_`, which Tk allows only inside the same toplevel.
     Escape is not bound to destroy `window`.
     """
-    global _host, _dock
-    _host, _dock = window, dock
+    global _host, _dock, _on_settings
+    _host, _dock, _on_settings = window, dock, on_settings
+    if dock is not None:
+        _dock_edits(dock)
 
 
 def hosted():
@@ -215,10 +235,45 @@ def _fetch_dock():
     global _dock
     if _host is None and _docking is not None:
         _dock = _docking(_window)
+        if _dock is not None and not getattr(_dock, "edits", False):
+            _dock_edits(_dock)
+
+
+DOCK_TAG = "rs_dock"     # bindtag of every widget in the docked panel: a click or Enter saves
+_dock_bound = False      # DOCK_TAG's class bindings made (once per Tk)
+
+
+def _dock_edits(dock):
+    """Every widget in `dock` gets DOCK_TAG: a click, or Enter in a field, there saves what the
+    panel shows differently from the picked bookmark (_save_dock), once the widget's own command
+    has run. The Bookmark button is left out: it makes a new bookmark."""
+    global _dock_bound
+    dock.edits = True
+    queue = [dock]
+    while queue:
+        widget = queue.pop()
+        widget.bindtags(widget.bindtags() + (DOCK_TAG,))
+        queue.extend(widget.winfo_children())
+    if _dock_bound:
+        return
+
+    def touched(event):
+        from rs_ui import main          # imports this module
+        if event.widget is main.dock_card_button():
+            return
+        event.widget.after_idle(_save_dock)
+
+    def typed(event):
+        if event.keysym in ("Return", "KP_Enter"):
+            touched(event)
+
+    dock.bind_class(DOCK_TAG, "<ButtonRelease-1>", touched, add="+")
+    dock.bind_class(DOCK_TAG, "<KeyRelease>", typed, add="+")
+    _dock_bound = True
 
 
 def show(parent, register, sheet, focus=None, variable=None, materials=(), here=None,
-         location=None, on_select=None, hidden=False):
+         location=None, on_select=None, hidden=False, bookmark_key=""):
     """Open the window, or redraw and raise the open one.
 
     `hidden` (8.7.3, on a jump or Location): built or redrawn withdrawn, as a fresh open would
@@ -230,12 +285,14 @@ def show(parent, register, sheet, focus=None, variable=None, materials=(), here=
     the Material box.
     `location`: the panel's Location on `here`; unfolded on open with those of
     _mark_here and _unfold_near. `on_select(parent)`: the gear beside MATERIAL FILTER.
+    `bookmark_key`: the Bookmark hotkey's text, named on the status line.
     """
-    global _window, _scan, _on_select
+    global _window, _scan, _on_select, _bookmark_key
 
     # First, so the draw below reads the material that was just picked.
     _scan = (register, sheet, focus, variable, materials)
     _on_select = on_select
+    _bookmark_key = bookmark_key
 
     if _window is not None and _window.winfo_exists() and _window.state() == "withdrawn":
         _unhide(here, location, hidden)
@@ -377,8 +434,8 @@ def _raise():
 
 
 def _amount_keeps(record):
-    """Whether AMOUNT FILTER leaves `record` in the list. Hot: Amount High or Medium; Cold: Low or
-    unread; Depleted: cards.depleted, which neither Hot nor Cold takes."""
+    """Whether the AMOUNT filter leaves `record` in the list. Hot: Amount High or Medium; Cold:
+    Low or unread; Depleted: cards.depleted, which neither Hot nor Cold takes."""
     picked = _state["amount"]
     if picked == "All":
         return True
@@ -389,6 +446,23 @@ def _amount_keeps(record):
 
 def _pick_amount(value):
     _state["amount"] = value
+    _reset()
+    _to_top()
+    _draw()
+
+
+def _rigs_keeps(record):
+    """Whether the RIGS filter leaves `record` in the list: its rig count at least the picked
+    number; no rig count, or none picked (All): kept only under All."""
+    picked = _state["rigs"]
+    if picked == "All":
+        return True
+    rigs = record.get("rigs")
+    return isinstance(rigs, int) and rigs >= int(picked.split()[0])
+
+
+def _pick_rigs(value):
+    _state["rigs"] = value
     _reset()
     _to_top()
     _draw()
@@ -446,9 +520,9 @@ def _mark_here():
                                status.get("Latitude"), status.get("Longitude"),
                                status.get("PlanetRadius"))
         record = found[0] if found else None
-    # A bookmark the material or amount filter hides cannot be shown or picked.
+    # A bookmark the material, amount or rigs filter hides cannot be shown or picked.
     if record and (focus and (record.get("commodity") or "").lower() != focus.lower()
-                   or not _amount_keeps(record)):
+                   or not _amount_keeps(record) or not _rigs_keeps(record)):
         record = None
     key = _key(record) if record else None
     if key == _state["here"]:
@@ -534,21 +608,28 @@ def _log_destroy(event):
 
 def _clear(window):
     """Destroy the panes, not the dock or a Toplevel: an open Note or Edit window holds unsaved input."""
+    kept = (_dock, getattr(_dock, "line", None))
     for child in window.winfo_children():
-        if child is not _dock and not isinstance(child, tk.Toplevel):
+        if child not in kept and not isinstance(child, tk.Toplevel):
             child.destroy()
 
 
 def _pack_dock(parent, **where):
     """The panel into `parent`, last or `where` pack's options put it; one already there stays.
+    Its message line (`_dock.line`, main._panel docked) across the middle pane above the row.
     Unpacked again when `parent` is destroyed."""
     if _dock is None or _dock.winfo_manager():
         return
 
     # Filled: main._place_wide goes by the width of the pane, its fields stay left.
-    _dock.pack(in_=parent, fill="x", padx=16, pady=(10, 0), **where)
+    _dock.pack(in_=parent, **(where or {"fill": "x", "padx": 16, "pady": (10, 0)}))
     # Older than the pane frames in stacking order: without lift() they cover it.
     _dock.lift()
+    line = getattr(_dock, "line", None)
+    if line is not None:
+        above = {"before": _panes["top"]} if parent is _panes.get("top") else {}
+        line.pack(in_=_panes["middle"], fill="x", padx=16, pady=(8, 0), **above)
+        line.lift()
 
 
 # ---------------------------------------------------------------- the drawing
@@ -568,6 +649,8 @@ def _draw():
     stamp = _stamp()
     _spots.clear()
     _spots.update(cards.spot_marks())
+    _prices.clear()
+    _prices.update(sheet.values())
 
     listed = _bodies(register, sheet, focus)
     body = _current(listed, focus)
@@ -602,8 +685,9 @@ def _draw():
 
 
 def _frames(body):
-    """Rail, card and middle pane: those of the last draw, or new ones in an emptied window when
-    the window has another size or UI scale, or the middle pane no body to show or had none.
+    """Rail and middle pane, the card frame under the middle's list (packed by _middle): those of
+    the last draw, or new ones in an emptied window when the window has another size or UI scale,
+    or the middle pane no body to show or had none.
     Returns what they are made for; _draw keeps it in _panes["look"] once all is drawn."""
     look = (_grown(CARD_WIDTH), _table(_window), uiscale.factor(), body is None)
     if _panes.pop("look", None) == look and _panes["card"].winfo_exists() and body is not None:
@@ -618,11 +702,9 @@ def _frames(body):
     rail = tk.Frame(outer, bg=PANEL, width=RAIL_WIDTH)
     rail.pack(side="left", fill="y")
     rail.pack_propagate(False)
-    card = tk.Frame(outer, bg=BG, width=look[0])
-    card.pack(side="right", fill="y")
-    card.pack_propagate(False)
     middle = tk.Frame(outer, bg=BG)
     middle.pack(side="left", fill="both", expand=True)
+    card = tk.Frame(middle, bg=BG)
     _panes.update(card_px=look[0], rail=rail, card=card, middle=middle)
 
     return look
@@ -674,7 +756,7 @@ def _bodies(register, sheet, focus):
             row["short"] = name[len(prefix):] if name.startswith(prefix) else name
             row["ground"] = ground
             row["marks"] = marked.get(name) or []
-            row["shown"] = [r for r in row["marks"] if _amount_keeps(r)
+            row["shown"] = [r for r in row["marks"] if _amount_keeps(r) and _rigs_keeps(r)
                             and (not focus
                                  or (r.get("commodity") or "").lower() == focus.lower())]
             listed.append(row)
@@ -685,7 +767,7 @@ def _bodies(register, sheet, focus):
     mapped = teammaps.bodies(register.system) if register.system else set()
     for name in sorted((set(marked) | set(sighted) | mapped) - known - {None}):
         marks = marked.get(name) or []
-        shown = [r for r in marks if _amount_keeps(r)
+        shown = [r for r in marks if _amount_keeps(r) and _rigs_keeps(r)
                  and (not focus or (r.get("commodity") or "").lower() == focus.lower())]
         saw = any(seen.shown(entry, [], focus) for entry in sighted.get(name, {}).values())
         if focus and not shown and not saw:
@@ -1049,7 +1131,8 @@ def _back_to_live():
 
 
 def _rail_footer(parent, sheet):
-    """At the foot of the rail: where the rates come from, or how to restore mining_sheet.json."""
+    """At the foot of the rail: where the rates come from, or how to restore mining_sheet.json;
+    above it Settings with _on_settings (standalone)."""
     if sheet.loaded:
         text = (f"Rates from every mining location read so far, {sheet.generated}. "
                 "Where to prospect, not what you will find.")
@@ -1060,6 +1143,9 @@ def _rail_footer(parent, sheet):
     tk.Label(parent, text=text, bg=PANEL, fg=DIM, anchor="w", justify="left",
              font=("Segoe UI", 8), wraplength=RAIL_WIDTH - 26).pack(
         side="bottom", fill="x", padx=13, pady=(6, 8))
+    if _on_settings is not None:
+        widgets.button(parent, "Settings", _on_settings).pack(side="bottom", fill="x", padx=13,
+                                                              pady=(6, 0))
 
 
 def _rail_ground(parent, sheet, focus, ground, entries):
@@ -1157,7 +1243,8 @@ def _rail_body(parent, entry):
 
 
 def _picker(parent, variable, materials, focus):
-    """MATERIAL FILTER: an OptionMenu on the panel's own `variable`, the gear; AMOUNT FILTER under it.
+    """MATERIAL FILTER: an OptionMenu on the panel's own `variable`, the gear; AMOUNT and RIGS
+    under it.
 
     No trace added here: one per open would draw the window once per open on each pick.
     """
@@ -1193,14 +1280,25 @@ def _styled(picker):
 
 
 def _amount_picker(box):
-    """AMOUNT FILTER: All / Hot / Cold / Depleted, on _state["amount"]; a pick redraws."""
-    global _amount_var
-    tk.Label(box, text="AMOUNT FILTER", bg=PANEL, fg=DIM, anchor="w",
-             font=("Segoe UI", 8)).pack(fill="x", pady=(8, 0))
+    """AMOUNT and RIGS side by side under MATERIAL FILTER, on _state["amount"] and _state["rigs"];
+    a pick redraws."""
+    global _amount_var, _rigs_var
+    row = tk.Frame(box, bg=PANEL)
+    row.pack(fill="x", pady=(8, 0))
     _amount_var = tk.StringVar(box, value=_state["amount"])
-    picker = _styled(tk.OptionMenu(box, _amount_var, *AMOUNTS, command=_pick_amount))
-    picker.pack(fill="x", pady=(4, 0))
-    widgets.tooltip(picker, "Hot: High, Medium. Cold: Low, not read.")
+    _rigs_var = tk.StringVar(box, value=_state["rigs"])
+    for name, variable, choices, command, tip, gap in (
+            ("AMOUNT", _amount_var, AMOUNTS, _pick_amount,
+             "Hot: High, Medium. Cold: Low, not read.", (0, 6)),
+            ("RIGS", _rigs_var, RIGS, _pick_rigs,
+             "Bookmarks with at least that many rigs. Without a rig count: All only.", (0, 0))):
+        half = tk.Frame(row, bg=PANEL)
+        half.pack(side="left", fill="x", expand=True, padx=gap)
+        tk.Label(half, text=name, bg=PANEL, fg=DIM, anchor="w",
+                 font=("Segoe UI", 8)).pack(fill="x")
+        picker = _styled(tk.OptionMenu(half, variable, *choices, command=command))
+        picker.pack(fill="x", pady=(4, 0))
+        widgets.tooltip(picker, tip)
 
 
 # ----------------------------------------------------------------- the middle
@@ -1208,7 +1306,8 @@ def _amount_picker(box):
 
 def _middle(parent, register, sheet, focus, body, records, groups, maps, materials=(),
             others=False):
-    """Body heading, its two tabs, the panel, the open tab's list, the status line, the import box.
+    """Body heading, its two tabs, then the panel and the card side by side, the open tab's list,
+    the status line, the import box. Without a body the card stays unpacked.
 
     `others`: bodies are listed though none is picked. Returns what the card shows: a bookmark,
     a map row or None.
@@ -1223,10 +1322,15 @@ def _middle(parent, register, sheet, focus, body, records, groups, maps, materia
     if "head" not in _panes:
         _panes["head"], _panes["tab"] = tk.Frame(parent, bg=BG), tk.Frame(parent, bg=BG)
         _panes["head"].pack(fill="x", padx=16, pady=(14, 0))
-        _panes["tab"].pack(fill="both", expand=True)
-        _status_line(parent, HINT)
+        _status_line(parent, _hint())
         _import_strip(parent)
-    _status_label.config(**_signed(_state["status"], HINT))
+        # The panel (when on) and the card side by side under the heading; the list below.
+        _panes["top"] = tk.Frame(parent, bg=BG)
+        _panes["top"].pack(fill="x", padx=16, pady=(10, 0))
+        _panes["card"].pack(in_=_panes["top"], side="left", fill="x", expand=True, anchor="n")
+        _panes["card"].lift()           # made before the row: under it in stacking order
+        _panes["tab"].pack(fill="both", expand=True)
+    _status_label.config(**_signed(_state["status"], _hint()))
     if _panes["import"].get() != _state["import"]:
         _panes["import"].set(_state["import"])
 
@@ -1235,9 +1339,13 @@ def _middle(parent, register, sheet, focus, body, records, groups, maps, materia
     _swap(_panes["head"], _heading, _panes["head"], sheet, focus, body, records, maps, mapped,
           materials)
     if _state["view"] == "bookmarks":
-        _pack_dock(parent, after=_panes["head"])
+        _pack_dock(_panes["top"], side="left", anchor="n", padx=(0, 14), before=_panes["card"])
+        _panes["row_px"] = _dock_row_px()
     elif _dock is not None:
         _dock.pack_forget()
+        if getattr(_dock, "line", None) is not None:
+            _dock.line.pack_forget()
+        _panes["row_px"] = 0
 
     _remember_scroll(("list",))
     if _state["view"] == "mapped":
@@ -1247,9 +1355,18 @@ def _middle(parent, register, sheet, focus, body, records, groups, maps, materia
 
 
 def _heading(parent, sheet, focus, body, records, maps, mapped, materials):
-    """The body's name, its tabs, what it is and what its ground carries."""
+    """The body's name and what it is, Stop the arrow, its tabs; under them what its ground
+    carries."""
     title = tk.Frame(parent, bg=BG)
     title.pack(fill="x")
+    # Packed from the right edge inwards first, so Bookmarks lands left of Mapped and a narrow
+    # window squeezes the body text, not the tabs.
+    total = body.get("locations")
+    _tab(title, f"Mapped {len(mapped)}" + (f"/{total}" if total is not None else ""),
+         "mapped", bool(maps))
+    held = len(body["marks"])
+    _tab(title, f"Bookmarks {len(records)}"
+         + (f" of {held}" if held != len(records) else ""), "bookmarks", True)
     tk.Label(title, text=body["short"], bg=BG, fg=FG, anchor="w",
              font=("Segoe UI", 16, "bold")).pack(side="left")
     # Stop the arrow on the heading, whatever body, tab or fold the card is under.
@@ -1257,17 +1374,9 @@ def _heading(parent, sheet, focus, body, records, maps, mapped, materials):
         stop = widgets.button(title, "Stop the arrow", _stop_guide)
         stop.config(fg=GOOD)
         stop.pack(side="left", padx=(12, 0))
+    tk.Label(title, text=_about(body), bg=BG, fg=DIM, anchor="w",
+             font=("Segoe UI", 10)).pack(side="left", anchor="s", padx=(12, 0), pady=(0, 4))
 
-    total = body.get("locations")
-    # Packed from the right edge inwards, so Bookmarks lands left of Mapped.
-    _tab(title, f"Mapped {len(mapped)}" + (f"/{total}" if total is not None else ""),
-         "mapped", bool(maps))
-    held = len(body["marks"])
-    _tab(title, f"Bookmarks {len(records)}"
-         + (f" of {held}" if held != len(records) else ""), "bookmarks", True)
-
-    tk.Label(parent, text=_about(body), bg=BG, fg=DIM, anchor="w",
-             font=("Segoe UI", 9)).pack(fill="x", pady=(4, 0))
     _rates(parent, sheet, body, focus, materials)
 
 
@@ -1339,7 +1448,7 @@ def _say(text):
     """Set the status line without a _draw(), which builds heading, list and card anew."""
     _state["status"] = text
     if _status_label is not None and _status_label.winfo_exists():
-        _status_label.config(**_signed(text, HINT))
+        _status_label.config(**_signed(text, _hint()))
     else:
         _draw()
 
@@ -1372,7 +1481,9 @@ def _bookmark_list(parent, body, groups, maps):
     tk.Frame(header, bg=BG, width=4).pack(side="left", fill="y")
     _cell(header, f"{INDENT}{'Material':<{MATERIAL_W}} ", DIM, BG, font)
     _cell(header, f"{'Rigs':<{RIGS_W}}", DIM, BG, font)
+    _cell(header, f"{'Cr/t':>{PRICE_W}} ", DIM, BG, font)
     if full:
+        _cell(header, f"{'Worth':>{WORTH_W}} ", DIM, BG, font)
         _cell(header, f"{'Brg':>{BEARING_W}} {'Dist':>{FROM_W}}", DIM, BG, font)
         _cell(header, f"{'Mined':>{MINED_W}} ", DIM, BG, font)
     _cell(header, f"{'Left':>{LEFT_W}}", DIM, BG, font)
@@ -1443,9 +1554,10 @@ def _seen_row(parent, materials, note, font):
 
 def _table(parent):
     """(font, full) of the bookmark table: Consolas 11, else 10, where every column fits the pane;
-    `full` False: Brg, Dist and Mined left out, so Left is never cut."""
-    room = _window_size()[0] - RAIL_WIDTH - _grown(CARD_WIDTH) - ROW_PX
-    chars = len(INDENT) + MATERIAL_W + 1 + RIGS_W + BEARING_W + 1 + FROM_W + MINED_W + 1 + LEFT_W
+    `full` False: Worth, Brg, Dist and Mined left out, so Left is never cut."""
+    room = _window_size()[0] - RAIL_WIDTH - ROW_PX
+    chars = (len(INDENT) + MATERIAL_W + 1 + RIGS_W + PRICE_W + 1 + WORTH_W + 1 + BEARING_W + 1
+             + FROM_W + MINED_W + 1 + LEFT_W)
     for size in (11, 10):
         if tkfont.Font(root=parent, family="Consolas", size=size).measure("0") * chars <= room:
             return ("Consolas", size), True
@@ -1460,7 +1572,8 @@ def _cell(row, text, colour, bg, font):
 
 
 def _location_header(parent, body, index, group, maps, status):
-    """'loc 2', summary, nearest distance, Share map, thumb up, thumb down; a click on the line folds it.
+    """'loc 2', summary, nearest distance, + Seen, Share map, thumb up, thumb down; a click on the
+    line folds it.
     Returns what _show_folds and _refold set: arrow, line, away (Labels), summary (folded, open),
     rows and their box.
 
@@ -1527,8 +1640,8 @@ def _location_header(parent, body, index, group, maps, status):
 
 
 def _bookmark_row(parent, body, record, picked, maps, font, full):
-    """One deposit row: material, rigs, bearing and distance from the map centre, mined, left,
-    terrain, note, arrow. `font`, `full`: _table()."""
+    """One deposit row: material, rigs, Cr/t, worth, bearing and distance from the map centre,
+    mined, left, terrain, note, arrow. `font`, `full`: _table()."""
     lit = picked is not None and _key(record) == _key(picked)
     dead = cards.depleted(record)
     dim = dead or bool(record.get("deleted_on_server"))
@@ -1549,7 +1662,12 @@ def _bookmark_row(parent, body, record, picked, maps, font, full):
     mark = HERE_MARK if _key(record) == _state["here"] else INDENT
     _cell(row, mark + f"{material[:MATERIAL_W]:<{MATERIAL_W}} ", DIM if dim else ACCENT, bg, font)
     _rigs_cell(row, rigs, DIM if dim else (medal.colour(rigs) or ACCENT), bg, font)
+    price = _prices.get((record.get("commodity") or "").lower(), 0)
+    _cell(row, f"{_price(price)[1:-1] if price else '-':>{PRICE_W}} ",
+          DIM if dim or not price else GOOD, bg, font)
     if full:
+        worth = _worth_cell(record, price)
+        _cell(row, f"{worth:>{WORTH_W}} ", DIM if dim or worth == "-" else GOOD, bg, font)
         bearing, away = _from_centre(maps, body, record)
         _cell(row, f"{bearing:>{BEARING_W}} {away:>{FROM_W}}", DIM if dim else FG_SOFT, bg, font)
         # Own label: refresh_mined() sets it in place.
@@ -1563,6 +1681,19 @@ def _bookmark_row(parent, body, record, picked, maps, font, full):
         _spent_labels.append((_key(record), left_label, "depleted"))
 
     widgets.clickable(row, lambda: _pick_record(record), skip_buttons=True)
+
+
+def _worth_cell(record, price):
+    """'≈ 355-1,040 M': deposit.tons_left() times `price` Cr/t, both ends in M from 1 M Cr, else
+    in k; '-' when depleted, unpriced or without a span."""
+    if cards.depleted(record) or not price:
+        return "-"
+    span = deposit.tons_left(record.get("rigs"), record.get("amount"), record.get("density"))
+    if span is None:
+        return "-"
+    low, high = (end * price for end in span)
+    unit, per = ("M", 1_000_000) if high >= 1_000_000 else ("k", 1_000)
+    return f"≈ {low / per:,.0f}-{high / per:,.0f} {unit}"
 
 
 def _rigs_cell(row, rigs, colour, bg, font):
@@ -1727,74 +1858,40 @@ def _empty(parent, register, focus, others=False):
 
 
 def _card(parent, sheet, body, picked, maps):
-    """The card of `picked`: a map row, empty, or a bookmark: its readout and buttons, the
-    location map, the details. In that order: a low window cuts the details, not the buttons."""
+    """The card of `picked`, one row beside the panel: a map row, empty, or a bookmark. The panel
+    (when docked) edits the bookmark, else Edit is a button; the location map; the details
+    filling the rest, with Guide me there and Share bookmark in a row under them."""
+    from rs_ui import main          # imports this module
     if picked is not None and body is not None and _state["view"] == "bookmarks":
-        _readout(_card_box(parent), body, picked)
-        _location_map(parent, sheet, body, picked, maps)
-        _bookmark_card(_card_box(parent), sheet, body, picked)
+        filled = main.fill_dock(picked) if _dock is not None else None
+        editing = filled is not None
+        _state["editing"] = (picked, filled) if editing else None
+        # The map gives way to MAP_MIN before the details stack their columns.
+        room, px = _row_room(), _map_px()
+        if room - px < DETAILS_WIDE:
+            px = max(MAP_MIN, min(px, room - DETAILS_WIDE))
+        _location_map(parent, sheet, body, picked, maps, px)
+        column = tk.Frame(parent, bg=BG)
+        column.pack(side="left", fill="both", expand=True)
+        _card_buttons(column, picked, editing)
+        _bookmark_card(_card_box(column, expand=True), sheet, body, picked,
+                       stacked=room - px < DETAILS_WIDE)
         return
-    box = _card_box(parent)
+    _state["editing"] = None
+    box = _card_box(parent, expand=True)
     if picked is None or body is None:
         _empty_card(box, body)
         return
     _map_card(box, body, picked)
 
 
-def _card_box(parent):
-    """A PANEL box with a RULE border, as wide as the card pane."""
+def _card_box(parent, expand=False):
+    """A PANEL box with a RULE border, packed from the left as tall as the card row; `expand`:
+    the rest of the width."""
     box = tk.Frame(parent, bg=PANEL, highlightthickness=1,
                    highlightbackground=RULE, highlightcolor=RULE)
-    box.pack(fill="x", padx=(0, 14), pady=(14, 0))
+    box.pack(side="left", fill="both" if expand else "y", expand=expand, padx=(0, 14))
 
-    return box
-
-
-def _readout(box, body, record):
-    """Material and location, then way, tons left and rigs in large figures, then the buttons."""
-    dead = cards.depleted(record)
-    rigs = record.get("rigs")
-    head = tk.Frame(box, bg=PANEL)
-    head.pack(fill="x", padx=13, pady=(10, 0))
-    tk.Label(head, text=_loc(record.get("location_index")), bg=PANEL, fg=FG,
-             font=("Segoe UI", 12, "bold")).pack(side="right")
-    tk.Label(head, text=_short(record.get("commodity")), bg=PANEL, fg=ACCENT, anchor="w",
-             font=("Segoe UI", 14, "bold")).pack(side="left")
-
-    reading = guide.fix(spotmark.read_status(), record)
-    metres, bearing = reading.get("distance_m"), reading.get("bearing_deg")
-    left = _left_cell(record).strip().lstrip("≈ ")
-    row = tk.Frame(box, bg=PANEL)
-    row.pack(fill="x", padx=13, pady=(6, 0))
-    way = _gauge(row, "AWAY", guide.metres(metres) if metres is not None else "-", FG)
-    if metres is not None and bearing is not None:
-        tk.Label(way, text=f" {guide.compass(bearing)}",
-                 image=_drawn(row, arrow.icon, arrow.bucket(bearing) * arrow.STEP, ACCENT, 18),
-                 compound="left", bg=PANEL, fg=ACCENT, font=("Consolas", 10), bd=0).pack(anchor="w")
-    else:
-        # Wrapped: "supercruise or docked" in one line pushes Rigs off the card.
-        tk.Label(way, text=_away_text(record), bg=PANEL, fg=DIM, font=("Segoe UI", 9),
-                 bd=0, justify="left", wraplength=uiscale.px(90)).pack(anchor="w")
-    known = left != "-"
-    tons = _gauge(row, "LEFT", "0 t" if dead else left, ALERT if dead else WARN if known else DIM)
-    tk.Label(tons, text="depleted" if dead else "estimate" if known else "set rigs in Edit",
-             bg=PANEL, fg=ALERT if dead else DIM, font=("Segoe UI", 9), bd=0).pack(anchor="w")
-    colour = DIM if dead else medal.colour(rigs) or ACCENT
-    count = _gauge(row, "RIGS", str(rigs) if rigs is not None else "-", colour)
-    tk.Label(count, image=_drawn(row, medal.pips, rigs, colour), bg=PANEL,
-             bd=0).pack(anchor="w", pady=(3, 0))
-
-    _card_buttons(box, record, dead)
-
-
-def _gauge(row, name, value, colour):
-    """A small name over a large figure; returns the frame for the line under it."""
-    gap = uiscale.px(12) if row.winfo_children() else 0
-    box = tk.Frame(row, bg=PANEL)
-    box.pack(side="left", padx=(gap, 0), anchor="n")
-    tk.Label(box, text=name, bg=PANEL, fg=DIM, font=("Segoe UI", 8), bd=0).pack(anchor="w")
-    tk.Label(box, text=value, bg=PANEL, fg=colour, font=("Consolas", 13, "bold"), bd=0,
-             padx=0).pack(anchor="w")
     return box
 
 
@@ -1818,9 +1915,15 @@ def _empty_card(box, body):
     label.bind("<Configure>", widgets.wrap_to_width, add="+")
 
 
-def _bookmark_card(box, sheet, body, record):
-    """The details of `record`: deposit, tons, ground rates, coordinates, dates."""
+def _bookmark_card(box, sheet, body, record, stacked=False):
+    """The details of `record` in two columns: deposit, tons and ground rates; coordinates and
+    dates. `stacked`: a narrow row, the columns one under the other."""
     dead = cards.depleted(record)
+    columns = tk.Frame(box, bg=PANEL)
+    columns.pack(fill="both", expand=True)
+    side = "top" if stacked else "left"
+    box = tk.Frame(columns, bg=PANEL)
+    box.pack(side=side, fill="both", expand=not stacked, anchor="n")
     _field(box, "DEPOSIT")
     amount, density = record.get("amount"), record.get("density")
     read = "  ·  ".join(part for part in (f"{amount} amount" if amount else "",
@@ -1832,7 +1935,8 @@ def _bookmark_card(box, sheet, body, record):
     if terrain or note:
         font = tkfont.Font(family="Consolas", size=9)
         whole = "  ·  ".join(part for part in (terrain, " ".join(note.split())) if part)
-        # Card pane less box padx 14, label padx 2 x 13, box border 2 x 1, label bd + padx 2 x 2: 46 px.
+        # CARD_WIDTH less padx 14, label padx 2 x 13, box border 2 x 1, label bd + padx 2 x 2:
+        # 46 px.
         text = _clamped(whole, font, _grown(CARD_WIDTH) - 46)
         line = tk.Label(box, text=text, bg=PANEL, fg=FG, anchor="w", font=font)
         line.pack(fill="x", padx=13)
@@ -1856,6 +1960,8 @@ def _bookmark_card(box, sheet, body, record):
         tk.Label(box, text=line, bg=PANEL, fg=DIM, anchor="w",
                  font=("Consolas", 8)).pack(fill="x", padx=13, pady=(2, 0))
 
+    box = tk.Frame(columns, bg=PANEL)
+    box.pack(side=side, fill="both", expand=True, anchor="n")
     _field(box, "COORDINATES")
     tk.Label(box, text=_coords(record) or "none recorded", bg=PANEL, fg=GOOD, anchor="w",
              font=("Consolas", 10)).pack(fill="x", padx=13)
@@ -1910,35 +2016,50 @@ def _clamped(text, font, width):
     return text.rstrip() + "..."
 
 
-def _card_buttons(box, record, dead):
-    """Guide me there, then two rows; Delete at the far end in ALERT."""
-    buttons = tk.Frame(box, bg=PANEL)
-    buttons.pack(fill="x", padx=13, pady=(10, 12))
-
+def _card_buttons(column, record, editing):
+    """A row at the foot of the details `column`, under the box: Guide me there / Stop the arrow
+    (GOOD rim; no coordinates: greyed), Share bookmark, and Edit unless the panel is `editing`."""
     running = overlay.guiding(record)
-    # No coordinates (bookmarks older than the sidecar): no Guide, Share or Copy.
     has_fix = record.get("latitude") is not None and record.get("longitude") is not None
-    rim = GOOD if running else ACCENT if has_fix else widgets.EDGE
-    go = widgets.button(buttons, "Stop the arrow" if running else "Guide me there",
+    rim = GOOD if has_fix else widgets.EDGE
+    row = tk.Frame(column, bg=BG)
+    row.pack(side="bottom", fill="x", padx=(0, 14), pady=(8, 0))
+    go = widgets.button(row, "Stop the arrow" if running else "Guide me there",
                         (lambda: _toggle_guide(record)) if has_fix else None)
-    go.config(look="picked" if running else "main" if has_fix else "plain", rim=rim, fg="#ffffff",
-              font=("Segoe UI", 11, "bold"), pady=uiscale.px(8),
-              icon=arrow.icon(45, rim if has_fix else DIM, 18))
-    go.pack(fill="x")
-
+    go.config(look="picked" if running else "main" if has_fix else "plain", rim=rim,
+              fg="#ffffff", font=("Segoe UI", 10, "bold"), pady=uiscale.px(5),
+              icon=arrow.icon(45, rim if has_fix else DIM, 16))
+    go.pack(side="left", padx=(0, BUTTON_GAP))
     sharing = (lambda: _share_bookmark(record)) if share.shareable(record) else None
-    copying = (lambda: _copy_coords(record)) if has_fix else None
-    marking = "Set active" if dead else "Mark depleted"
-    for line in ((("Edit", lambda: _edit_bookmark(record), FG),
-                  (marking, lambda: _toggle_depleted(record), WARN),
-                  ("Delete", lambda: _delete_bookmark(record), ALERT)),
-                 (("Share bookmark", sharing, FG), ("Copy coords", copying, FG))):
-        row = tk.Frame(buttons, bg=PANEL)
-        row.pack(fill="x", pady=(BUTTON_GAP, 0))
-        for index, (text, command, fg) in enumerate(line):
-            button = widgets.button(row, text, command, active=fg)
-            button.config(fg=fg, padx=uiscale.px(6))
-            button.pack(side="left", fill="x", expand=True, padx=(BUTTON_GAP if index else 0, 0))
+    widgets.button(row, "Share bookmark", sharing).pack(side="left", fill="y")
+    if not editing:
+        widgets.button(row, "Edit", lambda: _edit_bookmark(record)).pack(
+            side="left", fill="y", padx=(BUTTON_GAP, 0))
+
+
+def _save_dock():
+    """A click or Enter in the docked panel: the fields it shows differently from when the picked
+    bookmark filled it (_state["editing"]) go into that bookmark. Nothing picked, or nothing
+    changed: nothing. A new Location opens that location, so the bookmark stays in view."""
+    from rs_ui import main          # imports this module
+    if _state.get("editing") is None or not main.dock_card_button().winfo_exists():
+        return
+    record, filled = _state["editing"]
+    values = main.dock_values()
+    changed = {name: value for name, value in values.items() if value != filled[name]}
+    fields = {}
+    if changed.get("material"):
+        fields["commodity"] = changed["material"]
+    if "rigs" in changed:
+        fields["rigs"] = _int_or(changed["rigs"], record.get("rigs"))
+    if "loc" in changed:
+        fields["location_index"] = _int_or(changed["loc"], record.get("location_index"))
+    for name in ("amount", "density", "terrain"):
+        if name in changed:
+            fields[name] = changed[name] or None
+    if fields.get("location_index") is not None:
+        _state["opened"].add((record.get("planet_name"), fields["location_index"]))
+    _write_edit(None, record, fields)
 
 
 def _map_card(box, body, row):
@@ -1975,8 +2096,9 @@ _map_pictures = {}
 MAPS_KEPT = 12
 
 
-def _location_map(parent, sheet, body, record, maps):
-    """Above the card: the saved map nearest the bookmark (coverage.map_at), no title or legend.
+def _location_map(parent, sheet, body, record, maps, px):
+    """Between the panel and the details, `px` square: the saved map nearest the bookmark
+    (coverage.map_at), no title or legend.
 
     A team bookmark no saved map reaches: the same picture with nothing driven, centred on it.
     Nothing at all for any other bookmark no saved map reaches, or a team one without planet_radius.
@@ -1998,7 +2120,6 @@ def _location_map(parent, sheet, body, record, maps):
         data = {"origin": [float(lat), float(lon)], "radius": float(radius), "stamps": []}
     else:
         return
-    px = min(_grown(MAP_PX), int(_window_size()[1] * MAP_SHARE))
     # The name alone is not the map: it is saved again under it while it is driven.
     saved = (data.get("system_address"), len(data.get("stamps") or ()), str(data.get("drop")),
              data.get("border_m"), str(data.get("center") or data.get("origin")))
@@ -2029,7 +2150,38 @@ def _location_map(parent, sheet, body, record, maps):
         if 0 <= x <= px and 0 <= y <= px:
             canvas.create_polygon(x, y - r, x + r, y, x, y + r, x - r, y,
                                   fill=ACCENT, outline=BG, width=2, tags="picked")
-    canvas.pack(padx=(0, 14), pady=(14, 0))
+    canvas.pack(side="left", anchor="n", padx=(0, 14))
+
+
+def _map_px():
+    """Side of the card's map, px: the panel's height down to its Bookmark button, so map and
+    details end level with it (_dock_row_px); without the panel MAP_PX grown with the window,
+    at most MAP_SHARE of its height."""
+    return _panes.get("row_px") or min(_grown(MAP_PX), int(_window_size()[1] * MAP_SHARE))
+
+
+def _row_room():
+    """Width the card row has for map and details, px: the middle pane less its padx (16 each
+    side), the 14 px gaps after the map and the details box, and the docked panel with its gap."""
+    room = _window_size()[0] - RAIL_WIDTH - 2 * 16 - 2 * 14
+    if _dock is not None and _state["view"] == "bookmarks":
+        room -= _dock.winfo_reqwidth() + 14
+    return room
+
+
+def _dock_row_px():
+    """Top of the docked panel to the bottom of its Bookmark button, px (its grid geometry,
+    known before the window is on screen); 0 without the panel."""
+    from rs_ui import main          # imports this module
+    button = main.dock_card_button()
+    if _dock is None or button is None or not button.winfo_exists():
+        return 0
+    _dock.update_idletasks()
+    bottom, widget = max(button.winfo_height(), button.winfo_reqheight()), button
+    while widget is not _dock and widget is not None:
+        bottom += widget.winfo_y()
+        widget = widget.master
+    return bottom if widget is _dock else 0
 
 
 def _marks_key(body):
@@ -2092,7 +2244,7 @@ def _rates(parent, sheet, body, focus, materials=()):
     row.pack(fill="x", pady=(8, 0))
     if not sheet.loaded:
         tk.Label(row, text="no mining_sheet.json - body types only", bg=BG, fg=WARN,
-                 anchor="w", font=("Segoe UI", 9)).pack(side="left")
+                 anchor="w", font=("Segoe UI", 10)).pack(side="left")
         return
     measured = sheet.best(body["ground"], minimum=MIN_PCT)
     rows = measured
@@ -2109,13 +2261,13 @@ def _rates(parent, sheet, body, focus, materials=()):
         tk.Label(row, text="every material here is under the low value line - "
                            "Settings offers them" if measured
                       else "nothing measured on this ground yet",
-                 bg=BG, fg=WARN, anchor="w", font=("Segoe UI", 9)).pack(side="left")
+                 bg=BG, fg=WARN, anchor="w", font=("Segoe UI", 10)).pack(side="left")
         return
     confirmed = {(record.get("commodity") or "").lower() for record in body["marks"]}
     for index, entry in enumerate(rows):
         if index:
             tk.Label(row, text="   ·   ", bg=BG, fg=DIM,
-                     font=("Consolas", 9)).pack(side="left")
+                     font=("Consolas", 10)).pack(side="left")
         tk.Label(row, text=f"{_short(entry['material'])} {_pct(entry['pct'])}% "
                            f"{_price(entry.get('median'))}",
                  bg=BG, fg=GOOD if entry["material"].lower() in confirmed else FG_SOFT,
@@ -2178,6 +2330,13 @@ def _show_card(record):
 
     _card_tons.clear()
     _swap(card, _card, card, _panes["sheet"], _panes["body"], record, _panes["maps"])
+    # Fixed height, the row's (_map_px) or the tallest box's: the list under it does not move on
+    # a pick, and the buttons stay in sight at any UI scale. Idle tasks first: a box's requested
+    # height is summed from its children at idle time.
+    card.update_idletasks()
+    tallest = max((child.winfo_reqheight() for child in card.winfo_children()), default=0)
+    card.config(height=max(_map_px(), tallest))
+    card.pack_propagate(False)
     _spent_labels[:] = [entry for entry in _spent_labels if entry[1].winfo_exists()]
     _panes["picked"] = key
 
@@ -2248,23 +2407,6 @@ def _refold(body):
         if _card_key(picked) != _panes.get("picked"):
             _show_card(picked)
 
-
-def _toggle_depleted(record):
-    """Mark depleted or Set active; the result on the status line, a failed write also in a dialog."""
-    depleted = not cards.depleted(record)
-    checks = len(record.get("rechecks") or [])
-    if cards.set_depleted(record, depleted):
-        still = len(record.get("rechecks") or []) > checks
-        _state["status"] = (f"{_loc(record.get('location_index'))}, "
-                            f"{_short(record.get('commodity'))}, "
-                            + (f"still depleted, look again in {yields.days_to_lift(record):.0f} d." if still
-                               else "marked depleted." if depleted else "is active again."))
-    else:
-        messagebox.showwarning(
-            "Depleted", "The bookmark could not be written - see the EDMC log.",
-            parent=_window)
-        _state["status"] = f"{FAILED}The bookmark could not be written - see the EDMC log."
-    _draw()
 
 
 def _toggle_guide(record):
@@ -2377,8 +2519,8 @@ def _edit_bookmark(record):
 
 
 def _save_edit(box, record, material, rigs, amount, density, location, terrain, note):
-    """Write what was changed in the dialog, then _draw: a field left alone keeps what came to the
-    row meanwhile. An unparsable Rigs or Location keeps the old value."""
+    """Write what was changed in the Edit dialog `box`, then _draw: a field left alone keeps what
+    came to the row meanwhile. An unparsable Rigs or Location keeps the old value."""
     fields = {
         "commodity": material or record.get("commodity"),
         "rigs": _int_or(rigs, record.get("rigs")),
@@ -2388,17 +2530,40 @@ def _save_edit(box, record, material, rigs, amount, density, location, terrain, 
         "note": note,
         "location_index": _int_or(location, record.get("location_index")),
     }
+    _write_edit(box, record, fields)
+
+
+def _write_edit(box, record, fields):
+    """`fields` that differ from `record` written to it (cards.edited), the status line told,
+    then _draw. `box`: the Edit dialog, closed on success; None: the docked panel, whose line
+    says it too. Amount Depleted on a bookmark regrow() lifted logs a look (yields.recheck)."""
     fields = {name: value for name, value in fields.items() if value != record.get(name)}
+    if not fields:
+        if box is not None:
+            box.destroy()
+        return
+    looks = len(record.get("rechecks") or [])
     try:
         saved = cards.edited(record, fields)
         spotcard.save(saved, id=record["id"])
     except Exception as err:        # any raise: the dialog says Not saved, the row is unchanged
         logger.exception("scan: could not save the edit")
-        messagebox.showwarning("Edit bookmark", f"Not saved: {err}", parent=box)
+        messagebox.showwarning("Edit bookmark", f"Not saved: {err}", parent=box or _window)
         return
-    box.destroy()
+    if box is not None:
+        box.destroy()
     _state["selected"] = _key(saved)
-    _state["status"] = f"{_loc(saved.get('location_index'))}, {saved['commodity']}, edited."
+    what = ", ".join(f"{name.replace('_index', '')} {value or 'cleared'}"
+                     for name, value in fields.items())
+    if fields.get("amount") == "Depleted":
+        what = ("marked depleted" if len(saved.get("rechecks") or []) == looks
+                else f"still depleted, look again in {yields.days_to_lift(saved):.0f} d")
+    elif "amount" in fields and cards.depleted(record):
+        what = "is active again"
+    _state["status"] = f"{_loc(saved.get('location_index'))}, {saved['commodity']}: {what}."
+    if box is None:
+        from rs_ui import main          # imports this module
+        main._note(_state["status"])
     _draw()
 
 
@@ -2412,39 +2577,6 @@ def _int_or(text, fallback):
     except ValueError:
         return fallback
 
-
-def _delete_bookmark(record):
-    """Ask, then delete the bookmark row; its arrow is stopped first."""
-    what = _loc(record.get("location_index"))
-    material = record.get("commodity") or "no material"
-    if not messagebox.askyesno(
-            "Delete bookmark",
-            f"Delete {what}, {material}, on {record.get('planet_name')}?"
-            + os.linesep * 2
-            + "The bookmark goes from disk.",
-            default="no", parent=_window):
-        return
-    if overlay.guiding(record):
-        overlay.stop()
-    if record.get("team") and isinstance(record.get("server_id"), int):
-        team.hide(record["server_id"])          # not downloaded again; Settings: Load team bookmarks again
-    if not cards.delete(record):
-        messagebox.showwarning(
-            "Delete bookmark",
-            "Nothing was deleted. The file is open somewhere, or the folder "
-            "is read-only - see the EDMC log.", parent=_window)
-    _state["selected"] = None
-    _state["status"] = f"{what}, {material}, deleted."
-    _draw()
-
-
-def _copy_coords(record):
-    """The coordinates onto the clipboard, for a message to somebody else."""
-    text = _coords(record)
-    if not text or _window is None:
-        return
-    clipboard.copy(_window, text)
-    _say(f"Copied {text}")
 
 
 def _share_bookmark(record):
@@ -2928,15 +3060,6 @@ def _nearest(group, status):
             best = metres
     return guide.metres(best) if best is not None else "-"
 
-
-def _away_text(record):
-    """'821 m away', or why there is no fix: another body, supercruise or docked, too high."""
-    reading = guide.fix(spotmark.read_status(), record)
-    if reading.get("distance_m") is not None:
-        return f"{guide.metres(reading['distance_m'])} away"
-    return {"wrong body": "another body",
-            "no body": "supercruise or docked",
-            "no position": "too high up for a fix"}.get(reading.get("state"), "no fix")
 
 
 def _coords(record):

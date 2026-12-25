@@ -11,7 +11,7 @@ and the beam's pictures as `beam-*.png`.
 - A press on the lit bar does not clear, or a drag that ends there clears.
 - The keyboard cannot reach the beam, or arrows, digits, Delete do nothing, or go below 0 or past 6.
 - 7, 8, 9 or a letter set something.
-- The beam and its copy in RhinoData show different counts.
+- A press on the copy in RhinoData changes EDMC's beam (9.1.0: the copy has its own variables).
 - Colour alone says the medal: no word beside it.
 - The text beside it changes the window's width from count to count.
 - A greyed Bookmark still runs on a click, on Return or on `invoke()`; or stays dead once it is on again.
@@ -19,7 +19,7 @@ and the beam's pictures as `beam-*.png`.
 - A picked chip (filled in ACCENT or ALERT, issue #74) cannot be read: its BG word below 4.5:1.
 - A long location line, the note in Edit: Enter in the note saves the window instead of a new line.
 - A note changed in Edit is not saved; an empty one is not removed; one over 200 characters is kept whole.
-- The panel above the list runs out of a narrow pane, or stays in the narrow order in a wide one.
+- The panel above the list runs out of a narrow pane (9.1.0: the narrow order at every width, beside the card).
 
 ## What the harness replaces, and what that hides
 

@@ -26,6 +26,13 @@ import tkinter as tk                                                # noqa: E402
 from rs_core import cards, coverage, coverstore, database, share, store, system  # noqa: E402
 from rs_ui import main, minimap, scan, widgets                      # noqa: E402
 
+
+def toggle_depleted(record):
+    """Mark `record` depleted or active again and redraw, as the panel's Empty chip does
+    (scan._toggle_depleted went with the card buttons in 9.1.0)."""
+    cards.set_depleted(record, not cards.depleted(record))
+    scan._draw()
+
 assert database.PATH.startswith(OUT), database.PATH
 HOME, AWAY, ADDR, RADIUS = "E2E Switch", "E2E Elsewhere", 2_870_514_689_419, 1_200_000.0   # m
 BODY, SECOND, BARE = (f"{HOME} {n}" for n in (1, 2, 3))
@@ -282,7 +289,7 @@ def rail_follows():
     six = next(r for r in scan._panes["body"]["marks"] if r.get("rigs") == 6)
     medals = sum(1 for w in walk(best.master) if isinstance(w, tk.Label) and w.cget("image"))
     scan._pick_record(six)
-    scan._toggle_depleted(six)
+    toggle_depleted(six)
     settle()
     after = sum(1 for w in walk(label(box, "1").master)
                 if isinstance(w, tk.Label) and w.cget("image"))
@@ -367,7 +374,7 @@ def lists():
     widgets._painting = lambda handle, on: (
         on and at_paint.append(scan._canvases["list"].yview()[0]), real(handle, on))
     record = next(r for r in scan._order if r["location_index"] == 2)
-    scan._toggle_depleted(record)
+    toggle_depleted(record)
     widgets._painting = real
     settle()
     check("5 a deposit depleted: painted there at once, and it stays", at_paint
@@ -419,7 +426,7 @@ def card_maps():
     scan._pick_record(marks[1])
     check("9 back on loc 1: its own map, not drawn again", pixels() == one != two and not drawn,
           f"{len(drawn)} drawn")
-    scan._toggle_depleted(marks[1])
+    toggle_depleted(marks[1])
     settle()
     check("9 a deposit of it depleted: drawn again", drawn and pixels() != one, len(drawn))
     drawn.clear()
@@ -483,7 +490,7 @@ def wander():
             elif act == "key":
                 scan._step(dice.choice((-1, 1)))
             elif act == "depleted" and scan._order:
-                scan._toggle_depleted(dice.choice(scan._order))
+                toggle_depleted(dice.choice(scan._order))
             elif act == "system":
                 scan._back_to_live() if scan._state["system"] else scan._browse(AWAY)
             elif act == "filter":

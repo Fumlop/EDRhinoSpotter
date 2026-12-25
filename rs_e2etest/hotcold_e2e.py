@@ -157,9 +157,9 @@ def run(root):
     menu = picker()
     entries = [menu["menu"].entrycget(i, "label") for i in range(menu["menu"].index("end") + 1)] \
         if menu else []
-    check("1a AMOUNT FILTER under MATERIAL FILTER", "MATERIAL FILTER" in rail_text
-          and "AMOUNT FILTER" in rail_text
-          and rail_text.index("MATERIAL FILTER") < rail_text.index("AMOUNT FILTER"), rail_text[:12])
+    check("1a AMOUNT under MATERIAL FILTER", "MATERIAL FILTER" in rail_text
+          and "AMOUNT" in rail_text
+          and rail_text.index("MATERIAL FILTER") < rail_text.index("AMOUNT"), rail_text[:12])
     check("1b choices All, Hot, Cold, Depleted; All picked", entries == list(scan.AMOUNTS)
           and scan._amount_var.get() == "All", f"{entries}, {scan._amount_var and scan._amount_var.get()}")
     check("1c no hint line under either filter (both gone, 2026-12-21)",

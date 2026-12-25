@@ -180,9 +180,9 @@ def panel_in_scan():
 
 
 def panel_fields():
-    """Whether the EDMC panel shows its fields and Bookmark (FIELDS_KEY). On by default;
-    always on while panel_in_scan() is off, so Bookmark stays on screen somewhere."""
-    if config is None or not panel_in_scan():
+    """Whether the EDMC panel shows its fields and Bookmark (FIELDS_KEY). On by default. Off, the
+    hotkey and RhinoData's copy (PANEL_KEY) remain."""
+    if config is None:
         return True
     return config.get_bool(FIELDS_KEY, default=True)
 

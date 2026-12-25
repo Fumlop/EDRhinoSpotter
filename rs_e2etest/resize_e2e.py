@@ -1,4 +1,5 @@
-"""E2E harness: the RhinoData card pane and its map grow with the window. Checks and blind spots: resize.md.
+"""E2E harness: the RhinoData card row spans the middle pane and its map grows with the window.
+Checks and blind spots: resize.md.
 
 Run from the plugin folder:  python rs_e2etest/resize_e2e.py
 Writes rs_e2etest/out/<harness>/report.txt. Exit code 1 on a failure.
@@ -53,11 +54,17 @@ def pump(seconds):
 
 
 def widths():
-    """(rail, card, map canvas) px of the window on screen."""
+    """(rail, card row, map canvas) px of the window on screen; the card row spans the middle pane
+    less its 18 px of padding."""
     card = scan._panes["card"]
     canvas = next((w for w in card.winfo_children() if isinstance(w, tk.Canvas)), None)
     return (scan._panes["rail"].winfo_width(), card.winfo_width(),
             canvas.winfo_width() if canvas is not None else None)
+
+
+def card_span():
+    """What the card row should be wide: the middle pane less the top row's padx 16 each side."""
+    return scan._panes["middle"].winfo_width() - 32
 
 
 def diamond():
@@ -87,8 +94,9 @@ try:
 
     # 1. default
     rail, card, px = widths()
-    check("1 default: rail, card, map at RAIL_WIDTH, CARD_WIDTH, MAP_PX",
-          (rail, card, px) == (scan.RAIL_WIDTH, scan.CARD_WIDTH, scan.MAP_PX), f"{(rail, card, px)}")
+    check("1 default: rail at RAIL_WIDTH, card row across the middle pane, map at MAP_PX",
+          (rail, card, px) == (scan.RAIL_WIDTH, card_span(), scan.MAP_PX),
+          f"{(rail, card, px)} vs {(scan.RAIL_WIDTH, card_span(), scan.MAP_PX)}")
     d0 = diamond()
 
     # 2 + 3 + 4. wider in ten steps, one burst
@@ -103,9 +111,9 @@ try:
     rail, card, px = widths()
     # A screen narrower than the target holds the window at its own width.
     grown = window.winfo_width() / base
-    want_card, want_px = round(scan.CARD_WIDTH * grown), min(
+    want_card, want_px = card_span(), min(
         round(scan.MAP_PX * grown), int(window.winfo_height() * scan.MAP_SHARE))
-    check("2 wider x1.6: card and map grown, rail unchanged",
+    check("2 wider x1.6: card row across the pane, map grown, rail unchanged",
           grown > 1.3 and rail == scan.RAIL_WIDTH and abs(card - want_card) <= 2 and abs(px - want_px) <= 2,
           f"x{grown:.2f}, rail {rail}, card {card} vs {want_card}, map {px} vs {want_px}")
     photo = list(scan._map_pictures.values())[-1]
@@ -129,13 +137,14 @@ try:
     window.geometry(f"{base}x{window.winfo_height()}")
     pump(0.6)
     scan._draw = real_draw
-    check("6 back to default: 310 / 240", widths()[1:] == (scan.CARD_WIDTH, scan.MAP_PX), f"{widths()}")
+    check("6 back to default: card across the pane, map 240", widths()[1:] == (card_span(), scan.MAP_PX),
+          f"{widths()} vs {card_span()}")
 
     # 7. narrower than default
     window.geometry(f"{scan.MIN_WIDTH}x{window.winfo_height()}")
     pump(0.6)
-    check("7 narrower than default: 310 / 240", widths()[1:] == (scan.CARD_WIDTH, scan.MAP_PX),
-          f"{widths()}")
+    check("7 narrower than default: card across the pane, map 240",
+          widths()[1:] == (card_span(), scan.MAP_PX), f"{widths()} vs {card_span()}")
 except Exception:
     check("harness ran without an exception", False, traceback.format_exc())
 finally:

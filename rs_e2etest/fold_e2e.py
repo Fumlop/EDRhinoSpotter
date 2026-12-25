@@ -96,8 +96,8 @@ def settle():
 
 
 def line(location):
-    """The fold line of a location: its 'loc N' label."""
-    return next(w for w in walk(scan._panes["middle"])
+    """The fold line of a location: its 'loc N' label in the list (the card under it says 'loc N' too)."""
+    return next(w for w in walk(scan._panes["tab"])
                 if isinstance(w, tk.Label) and w.cget("text") == f"loc {location}")
 
 
@@ -107,7 +107,7 @@ def click(widget):
 
 
 def button(*texts):
-    return next(w for w in walk(scan._panes["middle"])
+    return next(w for w in walk(scan._panes["tab"])
                 if isinstance(w, tk.Button) and w.cget("text") in texts)
 
 

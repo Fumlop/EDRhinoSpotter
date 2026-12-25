@@ -192,13 +192,13 @@ def edit_checks():
 
 def width_checks():
     """The panel above the list, in both orders."""
-    for width, cells in ((scan.MIN_WIDTH, main.NARROW), (1500, main.WIDE), (scan.MIN_WIDTH, main.NARROW)):
+    # 9.1.0: the panel sits beside the card at its natural width, so the narrow order at any width.
+    for width, cells in ((scan.MIN_WIDTH, main.NARROW), (1500, main.NARROW), (scan.MIN_WIDTH, main.NARROW)):
         scan._window.geometry(f"{width}x760")
         for _ in range(3):
             root.update()
         dock = main._docked["frame"]
-        check(f"7 window {width} px: {'side by side' if cells is main.WIDE else 'narrow order'}",
-              dock.cells is cells, f"pane {dock.winfo_width()} px")
+        check(f"7 window {width} px: narrow order", dock.cells is cells, f"pane {dock.winfo_width()} px")
         edge = dock.winfo_rootx() + dock.winfo_width()
         fields = [main._docked["card"], uipress.rays(dock), *uipress.chips(dock, "Low", "Med", "High",
                                                                           "Empty").buttons.values()]
@@ -250,8 +250,9 @@ try:
     copy = uipress.rays(main._docked["frame"])
     uipress.rig(copy, 5)
     root.update()
-    check("8 a press on the copy in RhinoData shows on EDMC's panel",
-          main._rigs.get() == "5" and words.cget("text") == "5 rigs", words.cget("text"))
+    check("8 a press on the copy in RhinoData: its own variable, EDMC's panel untouched (9.1.0)",
+          main._docked["variables"]["rigs"].get() == "5" and main._rigs.get() == ""
+          and words.cget("text") == "not set", words.cget("text"))
     edit_checks()
     width_checks()
     for n in (0, 3, 6):

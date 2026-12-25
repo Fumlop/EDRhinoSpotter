@@ -203,6 +203,7 @@ def chips(parent, variable, choices):
                         command=lambda pick=value: variable.set(
                             "" if variable.get() == pick else pick))
         button.lit = colour
+        button.dim = palette.FG_SOFT         # its text when not picked
         button.icons = (icons + [None, None])[:2]
         button.pack(side="left", padx=(0, CHIP_GAP))
         row.buttons[value] = button
@@ -218,7 +219,7 @@ def chips(parent, variable, choices):
         for value, button in row.buttons.items():
             on = variable.get() == value
             plain, picked = button.icons
-            text = palette.BG if on else palette.FG_SOFT
+            text = palette.BG if on else button.dim
             button.config(look="filled" if on else "plain", rim=button.lit if on else EDGE,
                           fg=text, activeforeground=text,
                           icon=picked if on else plain)

@@ -82,9 +82,9 @@ read from the user's Saved Games folder and copied; nothing is written there.
    painting; SRV docked -> the map row in the db.
 9. Hotkeys: the four combos held while standalone runs, free after stop
    (skipped per combo when another process already held it before the run).
-10a. Dock: the panel is packed inside the middle pane on the Bookmarks tab,
-    with and without bodies; gone on the Mapped tab; the same widget objects
-    after a redraw (not rebuilt).
+10a. Dock: the panel and its message line are packed inside the middle pane on the
+    Bookmarks tab, with and without bodies, Settings a button at the foot of the rail;
+    gone on the Mapped tab; the same widget objects after a redraw (not rebuilt).
 10. Settings: window opens with the minimap tab widgets; picking materials
     (`minimap._picked`) and OK writes `rhinospotter_materials` to
     standalone.json and the Material menu offers exactly those; none picked and

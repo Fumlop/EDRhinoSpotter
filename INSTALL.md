@@ -72,7 +72,7 @@ A system where none of that happened shows nothing, and the window says so.
 
 **Bookmarks you already made.** A body you have marked before shows how many in
 the rail. Clicking it fills the middle of the window with them, folded into
-their mining locations, most rigs first; the card on the right carries the
+their mining locations, most rigs first; the card beside the fields carries the
 coordinates, the heading, what the deposit read and when it was marked. Nothing
 navigates away, so there is no Back: the rail, the list and the card are all on
 screen at once. **Share map** beside a location opens the picture of the map its
@@ -83,10 +83,8 @@ distance under it. Elite must run borderless or windowed - nothing draws over
 an exclusive fullscreen. **Stop the arrow**, on the card or beside the body name,
 takes it down, and so does six seconds of having nothing to point at.
 
-**Active / Depleted.** Marks the patch mined out (red) or not (green); the
-bookmark keeps when it was marked.
-
-**Delete.** Removes that bookmark from disk, after asking.
+**Active / Depleted.** Amount **Empty** on the picked bookmark marks the patch
+mined out (red), Empty again sets it active; the bookmark keeps when it was marked.
 
 **Loc.** Landing fills it in by itself, from the mining location the game says
 you came down nearest to. Type over it if it picked the wrong one.

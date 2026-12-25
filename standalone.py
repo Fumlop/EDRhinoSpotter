@@ -1,8 +1,8 @@
 r"""RhinoSpotter without EDMC:  python standalone.py
 
-The RhinoData window is the main window; the panel EDMC hosts (Bookmark,
-Material, Location, Rigs, Amount, Density) sits on its Bookmarks tab, with a
-Settings button under it. Same data as the plugin, %LOCALAPPDATA%\RhinoSpotter;
+The RhinoData window is the main window; the panel EDMC hosts (Bookmark, Material, Location,
+Rigs, Amount, Density, Terrain) sits on its Bookmarks tab and edits the picked bookmark, Settings
+is a button at the foot of the left list. Same data as the plugin, %LOCALAPPDATA%\RhinoSpotter;
 the plugin and this never run together (rs_core/instance.py). Settings go to
 %LOCALAPPDATA%\RhinoSpotter\standalone.json, the log to log\rhinospotter.log.
 Needs Pillow and requests.
@@ -61,14 +61,12 @@ class App:
         self.settings = None
         self.redraw_key = None
         self.after_ids = {}
-        self.dock = tk.Frame(root)
         frozen = getattr(sys, "frozen", False)      # PyInstaller exe from the Setup.exe
-        main.build(self.dock, updates=frozen, docked=True,
-                   exit_for_setup=self.close if frozen else None).pack(anchor="w")
-        tk.Button(self.dock, text="Settings", width=13, command=self.open_settings).pack(
-            anchor="w", padx=4, pady=(0, 6))
+        self.dock = main.build(root, updates=frozen, docked=True,
+                               exit_for_setup=self.close if frozen else None)
         widgets.restyle(self.dock)
-        scan.host(root, self.dock)
+        widgets.restyle(self.dock.line)
+        scan.host(root, self.dock, on_settings=self.open_settings)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.journal = Journal(paths.journal_dir(), main.journal_entry)
         self.journal.start()

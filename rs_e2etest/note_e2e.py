@@ -161,14 +161,14 @@ def card_texts():
 
 
 def buttons_inside(detail=False):
-    """True when the card's Guide / Share / Mark depleted / Copy coords / Delete buttons all end inside the window."""
+    """True when the card's Guide me there and Share bookmark buttons (9.1.0: the two left) end inside the window."""
     def read():
         bottom = scan._window.winfo_rooty() + scan._window.winfo_height()
         found = [(w.cget("text"), w.winfo_rooty() + w.winfo_height(), bottom) for w in walk(scan._panes["card"])
                  if isinstance(w, tk.Button) and w.cget("text") in
                  ("Guide me there", "Stop the arrow", "Share bookmark", "Mark depleted", "Set active",
                   "Copy coords", "Delete")]
-        return found if detail else (len(found) == 5 and all(end <= bottom for _, end, bottom in found))
+        return found if detail else (len(found) == 2 and all(end <= bottom for _, end, bottom in found))
     return on_tk(read)
 
 
@@ -282,9 +282,12 @@ def body():
         def cells():
             out = []
             for row in scan._rows.values():
-                for w in row.winfo_children():
-                    if isinstance(w, tk.Label) and "≈" in str(w.cget("text")):
-                        out.append((str(w.cget("text")), w.winfo_rootx(), w.winfo_reqwidth() - w.winfo_width()))
+                # The last label with '≈': Est. left; Worth before it carries one too (9.1.0).
+                left = [w for w in row.winfo_children()
+                        if isinstance(w, tk.Label) and "≈" in str(w.cget("text"))]
+                if left:
+                    w = left[-1]
+                    out.append((str(w.cget("text")), w.winfo_rootx(), w.winfo_reqwidth() - w.winfo_width()))
             return out
         found = on_tk(cells)
         check("9 Est. left cells drop ' left'", found and not any(t.endswith("left") for t, _, _ in found),
