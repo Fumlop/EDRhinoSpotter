@@ -60,7 +60,7 @@ Asked 2026-12-04:
 9. Popup's Location / Rigs spinboxes and Density menu use `_loc` / `_rigs` / `_density`.
 10. Enter, no material: no row; popup open; its status line says "pick a material". Location spinbox had the focus on open.
 11. Rigs 3, Density Low typed in the popup, material set, Loc empty, `_target` None, Enter: one row, location 0, rigs 3, density Low; popup closed; no location dialog; `minimap._notice` names loc 0 and Edit.
-12. Popup again, `_target` (BODY, 9), Loc empty, Bookmark button: row with location 9; popup closed.
+12. Popup again, `_target` (BODY, 9), Loc empty; the Bookmark button's grid row is below the Terrain row (9.1.1 put it beside Location); Bookmark button: row with location 9; popup closed.
 13. Popup again, Esc: closed, nothing saved. Again, Cancel button: closed, nothing saved. A refusal then Esc: the panel's status line is empty.
 17. Update out (`_show_update`), hotkey bookmark at loc 3: saved; after `_report` and `_restore_card_button` the button still reads Update and runs `_install_update`.
 14. `hotkey.ACTIONS` has MARK, "Bookmark", Ctrl+Alt+X, `rhinospotter_hotkey_bookmark`; `hotkey._callbacks` has MARK after `main.build`; Settings tab has a "Bookmark" label.
