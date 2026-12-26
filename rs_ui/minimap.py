@@ -1590,10 +1590,11 @@ def _draw(side, x, y, heading, in_reach, header, marks=(), distances=False, base
 
 def _load_row(load, y, width, pad, unit):
     """'Rhino 12/72 t' over its bar, '›', 'Ship 200 t free' over the hold's bar. The hold's bar
-    is full width for every ship: hold used in ACCENT, the Rhino's load hatched after it."""
+    is full width for every ship: hold used in ACCENT, the Rhino's load hatched after it.
+    Hold unread (`free` None, until the journal's Cargo Vessel Ship): the Rhino side only."""
     rhino, free, capacity = load
     rhino_text = f"Rhino {rhino}/{cargo.RHINO_T} t"
-    ship_text = ("Ship: dock once" if free is None else
+    ship_text = ("" if free is None else
                  f"Ship only {free} t free" if rhino > free else f"Ship {free} t free")
     font = _fitting(f"{rhino_text}  {ship_text}", ("Consolas", 9), unit, width - 2 * pad)
     bar = max(4, round(LOAD_BAR * unit))
@@ -1605,14 +1606,14 @@ def _load_row(load, y, width, pad, unit):
     _canvas.create_text(pad, row_y, text=rhino_text, anchor="w", font=font,
                         fill=palette.WARN if full else palette.SRV, tags="rhino")
     _bar(pad, bar_y, split, bar, min(1.0, rhino / cargo.RHINO_T), palette.SRV, tag="rhino_bar")
+    if free is None:
+        return
     _canvas.create_text(split + gap / 2, bar_y + bar / 2, text="›", fill=palette.MUTED, font=font)
-    short = free is not None and rhino > free
-    colour = palette.MUTED if free is None else palette.WARN if short else palette.ACCENT
-    _canvas.create_text(width - pad, row_y, text=ship_text, anchor="e", font=font, fill=colour,
-                        tags="ship")
-    used, ghost = (0.0, 0.0) if free is None else ((capacity - free) / capacity,
-                                                   min(rhino, free) / capacity)
-    _bar(split + gap, bar_y, width - pad, bar, used, palette.ACCENT, ghost, tag="ship_bar")
+    short = rhino > free
+    _canvas.create_text(width - pad, row_y, text=ship_text, anchor="e", font=font,
+                        fill=palette.WARN if short else palette.ACCENT, tags="ship")
+    _bar(split + gap, bar_y, width - pad, bar, (capacity - free) / capacity, palette.ACCENT,
+         min(rhino, free) / capacity, tag="ship_bar")
 
 
 def _bar(x0, y0, x1, height, part, colour, ghost=0.0, tag="bar"):

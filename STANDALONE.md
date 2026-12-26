@@ -10,8 +10,8 @@ it from this branch.
     python standalone.py
 
 Tested with Python 3.13 on Windows. One window: RhinoData, with the fields EDMC shows
-(Location, Material, Rigs, Amount, Density, Terrain, Bookmark) above the list, editing the
-picked bookmark, and a **Settings** button at the foot of the left list. It reads the newest journal and
+(Location, Material, Rigs, Amount, Density, Terrain, Bookmark) above the list, for the next
+bookmark, and a **Settings** button at the foot of the left list. It reads the newest journal and
 Status.json in `Saved Games\Frontier Developments\Elite Dangerous` (wherever
 Windows has Saved Games); another folder is picked in Settings, Journal folder.
 

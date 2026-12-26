@@ -1,5 +1,21 @@
 # Changelog
 
+## 9.2.0
+
+**Fixed**
+
+- RhinoData: the fields above the list no longer edit the picked bookmark (9.1.0 to 9.1.2). With the fields set for the next bookmark, every click went into the one picked, usually the one just made, so each new bookmark changed the previous one. The fields now only describe the next bookmark, as in the EDMC panel and the hotkey window.
+- Minimap, cargo row: "Ship: dock once" is gone. Until the ship's hold was read from the journal, the row shows the Rhino's load alone.
+
+**Changed**
+
+- RhinoData: a pencil icon at the end of every bookmark row opens the Edit window; `Edit` on the card is always there. `Empty` and the other fields of a bookmark are changed there.
+
+**Tests**
+
+- `scanpanel_e2e.py` 5a: with a bookmark picked, Empty and typed fields in the copy change nothing; the row's pencil opens Edit, which saves only that bookmark; the copy's Bookmark then makes a second bookmark and the first keeps its values. On 9.1.2: the first bookmark took the copy's values.
+- `cargo_e2e.py` 5c: unread hold, no ship text, no ship bar.
+
 ## 9.1.2
 
 **Fixed**
