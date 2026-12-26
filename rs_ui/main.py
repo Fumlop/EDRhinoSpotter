@@ -83,7 +83,7 @@ HOTKEY_WARNED_KEY = "rhinospotter_hotkey_warned"
 _frame = None
 _status = None           # the one line under the buttons: _status_text > _upload_text > _hint
 _hidden = ()             # widgets _show_fields hides: the fields and Bookmark
-_dock_buttons = None     # the panel in RhinoData, _panel's dict (its own variables); fill_dock
+_dock_buttons = None     # the panel in RhinoData, _panel's dict; dock_terrain_row
 _rhino = None            # the RhinoData button
 _toggle = None           # the Hide / Show button on the version line
 _done_after = None       # the pending return of the button to "Bookmark"
@@ -269,8 +269,8 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
 
 
 def _panel(parent, docked=False, wide=False, variables=None, popup=False):
-    """The panel's widgets in a new frame under `parent`, on `variables` (FIELD_NAMES -> StringVar;
-    None: build()'s). `docked`: the copy inside RhinoData, without the version, landable count
+    """The panel's widgets in a new frame under `parent`, on `variables` (_variables()' keys ->
+    StringVar; None: build()'s). `docked`: the copy inside RhinoData, without the version, landable count
     and RhinoData button. `wide`: three rows instead of six, the list below keeps the height.
     `popup`: the hotkey window; docked, with Bookmark under the fields instead of beside Location.
 
@@ -390,11 +390,8 @@ def _panel(parent, docked=False, wide=False, variables=None, popup=False):
             "variables": v}
 
 
-FIELD_NAMES = ("loc", "material", "rigs", "amount", "density", "terrain")
-
-
 def _variables():
-    """build()'s field variables by FIELD_NAMES: the EDMC panel's, and the hotkey window's."""
+    """build()'s field variables by name: the EDMC panel's, and the hotkey window's."""
     return {"loc": _loc, "material": _material, "rigs": _rigs, "amount": _amount,
             "density": _density, "terrain": _terrain}
 
@@ -443,8 +440,8 @@ def rig_beam(parent, variable, word=True):
 
 
 def amount_chips(parent, variable):
-    """Low to High, then Depleted (Empty, in ALERT: it marks the bookmark depleted), on
-    `variable`; none picked reads ""."""
+    """Low to High, then Depleted (Empty, in ALERT: the bookmark is mined out), on `variable`;
+    none picked reads ""."""
     row = widgets.chips(parent, variable, [
         (name, text, palette.ALERT if name == "Depleted" else palette.ACCENT, f"Amount {name}")
         for name, text in (("Low", "Low"), ("Medium", "Med"), ("High", "High"),
@@ -503,39 +500,9 @@ def _show_fields():
         _toggle.config(text="Hide" if shown else "Show")
 
 
-def fill_dock(record):
-    """RhinoData's panel from `record`, to edit it in place (scan._save_dock on a click there).
-    Returns dock_values() as filled, or None without a panel."""
-    if _dock_buttons is None or not _dock_buttons["card"].winfo_exists():
-        return None
-    index, rigs = record.get("location_index"), record.get("rigs")
-    v = _dock_buttons["variables"]
-    v["loc"].set("" if index is None else str(index))
-    v["material"].set(record.get("commodity") or NO_MATERIAL)
-    v["rigs"].set("" if rigs is None else str(rigs))
-    v["amount"].set(record.get("amount") or "")
-    v["density"].set(record.get("density") or "")
-    v["terrain"].set(record.get("terrain") or "")
-    return dock_values()
-
-
-def dock_card_button():
-    """The Bookmark button of RhinoData's panel, or None."""
-    return _dock_buttons["card"] if _dock_buttons else None
-
-
 def dock_terrain_row():
     """The Terrain chips row of RhinoData's panel, its last field, or None."""
     return _dock_buttons["terrain"] if _dock_buttons else None
-
-
-def dock_values():
-    """RhinoData's panel fields as text by FIELD_NAMES; material '' for none picked."""
-    v = _dock_buttons["variables"]
-    values = {name: v[name].get() for name in FIELD_NAMES}
-    if values["material"] in (NO_MATERIAL, ALL_MATERIALS):
-        values["material"] = ""
-    return values
 
 
 def _toggle_fields():
@@ -587,9 +554,8 @@ def _dock_panel(window):
         return None
     if alive:
         return frame
-    # Variables of its own, starting as EDMC's stand: the copy edits the picked bookmark
-    # (fill_dock), the EDMC panel and the hotkey window keep what the commander set for the next
-    # bookmark.
+    # Variables of its own, starting as EDMC's stand: a field set in the window stays out of the
+    # EDMC panel and the hotkey window until its Bookmark is pressed (_dock_card).
     # Six rows with Bookmark under them, as the standalone's panel (build docked): the two look
     # the same, and the card row beside it takes the width.
     _docked = _panel(window, docked=True,

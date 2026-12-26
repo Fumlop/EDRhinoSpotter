@@ -1,8 +1,8 @@
 r"""RhinoSpotter without EDMC:  python standalone.py
 
 The RhinoData window is the main window; the panel EDMC hosts (Bookmark, Material, Location,
-Rigs, Amount, Density, Terrain) sits on its Bookmarks tab and edits the picked bookmark, Settings
-is a button at the foot of the left list. Same data as the plugin, %LOCALAPPDATA%\RhinoSpotter;
+Rigs, Amount, Density, Terrain) sits on its Bookmarks tab, Settings is a button at the foot of
+the left list. Same data as the plugin, %LOCALAPPDATA%\RhinoSpotter;
 the plugin and this never run together (rs_core/instance.py). Settings go to
 %LOCALAPPDATA%\RhinoSpotter\standalone.json, the log to log\rhinospotter.log.
 Needs Pillow and requests.

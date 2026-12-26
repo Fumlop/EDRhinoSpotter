@@ -266,9 +266,11 @@ def run():
     hold.rhino = 30
     hold.used = None
     canvas, found = show()
-    fills = [i for i in canvas.find_withtag("ship_bar") if "fill" in canvas.gettags(i)]
-    check("5c unread hold: 'Ship: dock once', no fill", "Ship: dock once" in found and not fills,
-          f"{[t for t in found if t.startswith('Ship')]}, fills {len(fills)}")
+    ship_items = canvas.find_withtag("ship_bar") + canvas.find_withtag("ship")
+    check("5c unread hold: no ship text, no ship bar, the Rhino's text and bar there",
+          not [t for t in found if t.startswith("Ship")] and not ship_items
+          and "Rhino 30/72 t" in found and canvas.find_withtag("rhino_bar"),
+          f"{[t for t in found if t.startswith('Ship')]}, ship items {len(ship_items)}")
 
     # 6. Not in the ship view, not in another SRV.
     hold.used = 217

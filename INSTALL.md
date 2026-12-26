@@ -83,8 +83,9 @@ distance under it. Elite must run borderless or windowed - nothing draws over
 an exclusive fullscreen. **Stop the arrow**, on the card or beside the body name,
 takes it down, and so does six seconds of having nothing to point at.
 
-**Active / Depleted.** Amount **Empty** on the picked bookmark marks the patch
-mined out (red), Empty again sets it active; the bookmark keeps when it was marked.
+**Active / Depleted.** In the Edit window (the pencil on the row, or **Edit** on the card),
+Amount **Empty** and **Save** mark the patch mined out (red), Empty again and Save set it
+active; the bookmark keeps when it was marked.
 
 **Loc.** Landing fills it in by itself, from the mining location the game says
 you came down nearest to. Type over it if it picked the wrong one.

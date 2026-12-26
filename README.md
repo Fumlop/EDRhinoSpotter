@@ -49,7 +49,7 @@ Both versions share the same bookmarks. Only one can run at a time; the second o
    and press **Bookmark** before you drive off.
 5. **Coming back later?** Open RhinoData, pick the bookmark, press **Guide me there**.
    Follow the arrow at the top of the screen.
-6. **Mined out?** Pick the bookmark in RhinoData and press **Empty** in the fields above the list.
+6. **Mined out?** In RhinoData, click the pencil at the end of the bookmark's row, press **Empty**, then **Save**.
 
 The arrow over the game only shows in **borderless** or **windowed** mode, not fullscreen.
 
@@ -64,7 +64,7 @@ The arrow over the game only shows in **borderless** or **windowed** mode, not f
    Rigs is a beam of six bars: click the number, or drag along it. **Amount** and **Density** from the HUD are optional.
 3. Press **Bookmark** before you drive off: the position is taken when you press it.
 
-The same material within 120 m updates the bookmark that is already there instead of adding a new one.
+A press within 120 m of one of your bookmarks updates that bookmark (material too) instead of adding a new one.
 With a team server: where a team bookmark and your own are the same deposit, only the team's is shown and counted. Yours is kept and comes back when the team's goes.
 
 **Terrain**: click Flat, Hills or Rough. A second click on any pressed button clears it, on the beam too.
@@ -90,18 +90,18 @@ With a team server: where a team bookmark and your own are the same deposit, onl
   Filters: material, amount (Hot, Cold, Depleted), rigs (4, 5 or 6 or more).
 - **Middle, top:** the bookmark fields (Location with **Bookmark** beside it, Material, Rigs, Amount, Density, Terrain) and,
   beside them, the picked bookmark's card: the details with **Guide me there** and **Share bookmark** under them, the location map at the right.
-  A pick fills the fields with the bookmark's values; a click on a field saves it at once, the line under
-  Bookmark says what changed. **Empty** (red) marks it depleted, Empty again sets it active. **Bookmark** makes
-  a new one where the SRV stands (or **Ctrl+Alt+X** over the game).
+  The fields describe the next bookmark; **Bookmark** makes it where the SRV stands (or **Ctrl+Alt+X** over the game).
+  **Edit** on the card, or the pencil at the end of a row, opens the Edit window: **Empty** (red) and **Save** mark it
+  depleted, Empty again and Save set it active.
 - **Middle, list:** the body's best materials (how often they are found, median Cr/t), then your bookmarks
   sorted by location: rigs, Cr/t, worth (tons left times Cr/t), direction and distance, tons mined, tons left (estimate).
-- **Terrain and note icons** at the end of each bookmark row: click the terrain icon to switch
-  not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters).
+- **Terrain, note and pencil icons** at the end of each bookmark row: click the terrain icon to switch
+  not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters); the pencil opens Edit.
   A set terrain is blue, too rough to land red, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries flat ground and hills, not too rough to land and not the note.
 - **+ Location** above the list, **+ Seen** on each location line: note what a mining location carries without prospecting it, as chips, with a note if you like. No coordinates, no bookmark; with Team upload on, shared with your team (the first to share a location owns it), the note kept on your PC. They show as one row under the location's bookmarks; untick all and Save to remove them.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
   Shown on the body, on the location line and in the Rigs column. Depleted spots get none.
-- In the SRV, the bookmark you are standing at (within 175 m) is already picked: Empty is one click.
+- In the SRV, the bookmark you are standing at (within 175 m) is already picked.
 - A depleted mark goes away by itself after 40 days. From day 14 the card says it may be back (at Low).
 - **Systems with bookmarks:** type three letters to jump to another system, or click **N bookmarks** under the box for the whole list.
 
@@ -162,7 +162,7 @@ Borderless or windowed mode only.
   a ring round the dot is the medal (4 rigs and more), a grey empty one is depleted.
 - A thin line is the last 5 km you drove, fading out: orange since your last bookmark, white before it.
 - In the Rhino, under the map: its load of 72 t and the tons free in the ship's hold; the hold's bar is the same width
-  for every ship. The ship's hold is read when the SRV docks; until then it says "Ship: dock once".
+  for every ship. The ship's hold is read when the SRV docks; until then only the Rhino's load shows.
 - In the ship, under 2 km over a saved map: the map, with a dashed 2 km ring where an SRV dropped here would scan.
 - No saved map there, but a bookmark within 10 km (yours or a teammate's): an empty map with the dots, and the way to the nearest active one.
 - At 2x zoom: a solid line to the nearest bookmark of the same material, a dotted one to the next cheaper one.

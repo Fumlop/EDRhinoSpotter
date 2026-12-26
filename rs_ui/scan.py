@@ -53,9 +53,9 @@ HEADER_MATERIALS = 3     # materials named on a location line
 # Indent of a bookmark row under its location line.
 INDENT = "  "
 BUTTON_GAP = uiscale.px(8)   # between two buttons side by side
-# A row beside its text columns, px: accent strip, terrain, note and arrow buttons, scrollbar,
-# pane margins.
-ROW_PX = uiscale.px(124)
+# A row beside its text columns, px: accent strip, terrain, note, arrow and pencil buttons
+# (16 px icon + 8 px padx each), scrollbar, pane margins.
+ROW_PX = uiscale.px(148)
 
 BG = palette.BG
 PANEL = palette.PANEL
@@ -126,7 +126,6 @@ _state = {
     "body": None,         # the body the rail has picked
     "view": "bookmarks",  # "bookmarks" or "mapped"
     "selected": None,     # _key() of the bookmark the card is showing
-    "editing": None,      # (record, main.dock_values() as filled) the docked panel edits, or None
     "map": None,          # the map row the card is showing, by its own key
     "opened": set(),      # (body, location index) unfolded; every other one is folded
     "unfold": None,       # body clicked under a material filter: next _draw unfolds its locations
@@ -216,8 +215,6 @@ def host(window, dock=None, on_settings=None):
     """
     global _host, _dock, _on_settings
     _host, _dock, _on_settings = window, dock, on_settings
-    if dock is not None:
-        _dock_edits(dock)
 
 
 def hosted():
@@ -235,41 +232,6 @@ def _fetch_dock():
     global _dock
     if _host is None and _docking is not None:
         _dock = _docking(_window)
-        if _dock is not None and not getattr(_dock, "edits", False):
-            _dock_edits(_dock)
-
-
-DOCK_TAG = "rs_dock"     # bindtag of every widget in the docked panel: a click or Enter saves
-_dock_bound = False      # DOCK_TAG's class bindings made (once per Tk)
-
-
-def _dock_edits(dock):
-    """Every widget in `dock` gets DOCK_TAG: a click, or Enter in a field, there saves what the
-    panel shows differently from the picked bookmark (_save_dock), once the widget's own command
-    has run. The Bookmark button is left out: it makes a new bookmark."""
-    global _dock_bound
-    dock.edits = True
-    queue = [dock]
-    while queue:
-        widget = queue.pop()
-        widget.bindtags(widget.bindtags() + (DOCK_TAG,))
-        queue.extend(widget.winfo_children())
-    if _dock_bound:
-        return
-
-    def touched(event):
-        from rs_ui import main          # imports this module
-        if event.widget is main.dock_card_button():
-            return
-        event.widget.after_idle(_save_dock)
-
-    def typed(event):
-        if event.keysym in ("Return", "KP_Enter"):
-            touched(event)
-
-    dock.bind_class(DOCK_TAG, "<ButtonRelease-1>", touched, add="+")
-    dock.bind_class(DOCK_TAG, "<KeyRelease>", typed, add="+")
-    _dock_bound = True
 
 
 def show(parent, register, sheet, focus=None, variable=None, materials=(), here=None,
@@ -1642,7 +1604,7 @@ def _location_header(parent, body, index, group, maps, status):
 
 def _bookmark_row(parent, body, record, picked, maps, font, full):
     """One deposit row: material, rigs, Cr/t, worth, bearing and distance from the map centre,
-    mined, left, terrain, note, arrow. `font`, `full`: _table()."""
+    mined, left, terrain, note, arrow, pencil (Edit). `font`, `full`: _table()."""
     lit = picked is not None and _key(record) == _key(picked)
     dead = cards.depleted(record)
     dim = dead or bool(record.get("deleted_on_server"))
@@ -1652,8 +1614,8 @@ def _bookmark_row(parent, body, record, picked, maps, font, full):
     tk.Frame(row, bg=ACCENT if lit else bg, width=4).pack(side="left", fill="y")
     _rows[_key(record)] = row
     # Packed before the labels: pack gives out width in call order.
-    go = _guide_button(row, record, bg)
-    go.pack(side="right", padx=(4, 4))
+    _edit_button(row, record, bg).pack(side="right", padx=(4, 4))
+    _guide_button(row, record, bg).pack(side="right", padx=(4, 0))
     _note_button(row, record, bg).pack(side="right", padx=(4, 0))
     _terrain_button(row, record, bg).pack(side="right", padx=(8, 0))
 
@@ -1859,26 +1821,21 @@ def _empty(parent, register, focus, others=False):
 
 
 def _card(parent, sheet, body, picked, maps):
-    """The card of `picked`, one row beside the panel: a map row, empty, or a bookmark. The panel
-    (when docked) edits the bookmark, else Edit is a button; the details filling the width, with
-    Guide me there and Share bookmark in a row under them; the location map at the right end."""
-    from rs_ui import main          # imports this module
+    """The card of `picked`, one row beside the panel: a map row, empty, or a bookmark: the details
+    filling the width, with Guide me there, Share bookmark and Edit in a row under them; the
+    location map at the right end."""
     if picked is not None and body is not None and _state["view"] == "bookmarks":
-        filled = main.fill_dock(picked) if _dock is not None else None
-        editing = filled is not None
-        _state["editing"] = (picked, filled) if editing else None
         # The map gives way to MAP_MIN before the details stack their columns.
         room, px = _row_room(), _map_px()
         if room - px < DETAILS_WIDE:
             px = max(MAP_MIN, min(px, room - DETAILS_WIDE))
         column = tk.Frame(parent, bg=BG)
         column.pack(side="left", fill="both", expand=True)
-        _card_buttons(column, picked, editing)
+        _card_buttons(column, picked)
         _bookmark_card(_card_box(column, expand=True), sheet, body, picked,
                        stacked=room - px < DETAILS_WIDE)
         _location_map(parent, sheet, body, picked, maps, px)
         return
-    _state["editing"] = None
     box = _card_box(parent, expand=True)
     if picked is None or body is None:
         _empty_card(box, body)
@@ -2017,9 +1974,9 @@ def _clamped(text, font, width):
     return text.rstrip() + "..."
 
 
-def _card_buttons(column, record, editing):
+def _card_buttons(column, record):
     """A row at the foot of the details `column`, under the box: Guide me there / Stop the arrow
-    (GOOD rim; no coordinates: greyed), Share bookmark, and Edit unless the panel is `editing`."""
+    (GOOD rim; no coordinates: greyed), Share bookmark, Edit."""
     running = overlay.guiding(record)
     has_fix = record.get("latitude") is not None and record.get("longitude") is not None
     rim = GOOD if has_fix else widgets.EDGE
@@ -2035,34 +1992,8 @@ def _card_buttons(column, record, editing):
     sharing = (lambda: _share_bookmark(record)) if share.shareable(record) else None
     widgets.button(row, "Share bookmark", sharing).config(pady=uiscale.px(3))
     row.winfo_children()[-1].pack(side="left", fill="y")
-    if not editing:
-        widgets.button(row, "Edit", lambda: _edit_bookmark(record)).pack(
-            side="left", fill="y", padx=(BUTTON_GAP, 0))
-
-
-def _save_dock():
-    """A click or Enter in the docked panel: the fields it shows differently from when the picked
-    bookmark filled it (_state["editing"]) go into that bookmark. Nothing picked, or nothing
-    changed: nothing. A new Location opens that location, so the bookmark stays in view."""
-    from rs_ui import main          # imports this module
-    if _state.get("editing") is None or not main.dock_card_button().winfo_exists():
-        return
-    record, filled = _state["editing"]
-    values = main.dock_values()
-    changed = {name: value for name, value in values.items() if value != filled[name]}
-    fields = {}
-    if changed.get("material"):
-        fields["commodity"] = changed["material"]
-    if "rigs" in changed:
-        fields["rigs"] = _int_or(changed["rigs"], record.get("rigs"))
-    if "loc" in changed:
-        fields["location_index"] = _int_or(changed["loc"], record.get("location_index"))
-    for name in ("amount", "density", "terrain"):
-        if name in changed:
-            fields[name] = changed[name] or None
-    if fields.get("location_index") is not None:
-        _state["opened"].add((record.get("planet_name"), fields["location_index"]))
-    _write_edit(None, record, fields)
+    widgets.button(row, "Edit", lambda: _edit_bookmark(record)).pack(
+        side="left", fill="y", padx=(BUTTON_GAP, 0))
 
 
 def _map_card(box, body, row):
@@ -2539,12 +2470,11 @@ def _save_edit(box, record, material, rigs, amount, density, location, terrain, 
 
 def _write_edit(box, record, fields):
     """`fields` that differ from `record` written to it (cards.edited), the status line told,
-    then _draw. `box`: the Edit dialog, closed on success; None: the docked panel, whose line
-    says it too. Amount Depleted on a bookmark regrow() lifted logs a look (yields.recheck)."""
+    then _draw. `box`: the Edit dialog, closed on success. Amount Depleted on a bookmark regrow()
+    lifted logs a look (yields.recheck)."""
     fields = {name: value for name, value in fields.items() if value != record.get(name)}
     if not fields:
-        if box is not None:
-            box.destroy()
+        box.destroy()
         return
     looks = len(record.get("rechecks") or [])
     try:
@@ -2552,10 +2482,9 @@ def _write_edit(box, record, fields):
         spotcard.save(saved, id=record["id"])
     except Exception as err:        # any raise: the dialog says Not saved, the row is unchanged
         logger.exception("scan: could not save the edit")
-        messagebox.showwarning("Edit bookmark", f"Not saved: {err}", parent=box or _window)
+        messagebox.showwarning("Edit bookmark", f"Not saved: {err}", parent=box)
         return
-    if box is not None:
-        box.destroy()
+    box.destroy()
     _state["selected"] = _key(saved)
     what = ", ".join(f"{name.replace('_index', '')} {value or 'cleared'}"
                      for name, value in fields.items())
@@ -2565,9 +2494,6 @@ def _write_edit(box, record, fields):
     elif "amount" in fields and cards.depleted(record):
         what = "is active again"
     _state["status"] = f"{_loc(saved.get('location_index'))}, {saved['commodity']}: {what}."
-    if box is None:
-        from rs_ui import main          # imports this module
-        main._note(_state["status"])
     _draw()
 
 
@@ -2905,6 +2831,14 @@ def _step_terrain(button, record):
     following = _terrain_after(record)
     _save_fields(record, {"terrain": following}, f"terrain {TERRAIN_WORDS.get(following, 'not set')}",
                  button, _terrain_show)
+
+
+def _edit_button(row, record, bg):
+    """Pencil icon in FG_SOFT; a click opens _edit_bookmark()."""
+    button = _icon_button(row, bg, lambda: _edit_bookmark(record),
+                          lambda: "Edit this bookmark", "E")
+    _icon_show(button, "pencil", FG_SOFT, bg)
+    return button
 
 
 def _note_button(row, record, bg):

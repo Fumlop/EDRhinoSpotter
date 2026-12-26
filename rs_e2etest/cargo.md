@@ -17,7 +17,7 @@ for the 3 grabs, about 10 s). Needs `Journal.2026-09-21T211951.01.log` in the ga
   a guess shown as the hold.
 - `CargoTransfer` before the first ship `Cargo` makes up a hold.
 - DockSRV's `Cargo` Vessel Ship 171 and `Loadout` CargoCapacity 1282 are not taken: free not 1111 t.
-- The hold is not saved: the next login in the SRV shows "dock once" again although it was read.
+- The hold is not saved: the next login in the SRV shows no ship side again although it was read.
 - A saved hold is not moved by a later `CargoTransfer` toship (+56 t) / tosrv (-10 t).
 - After a ship swap (`Loadout` with another CargoCapacity) the old ship's tons are shown against
   the new hold, instead of unread until its `Cargo` Vessel Ship.
@@ -30,7 +30,7 @@ for the 3 grabs, about 10 s). Needs `Journal.2026-09-21T211951.01.log` in the ga
   the Rhino's load after the fill).
 - A full Rhino (72 t) or a load bigger than the free hold is not shown in WARN; the second not
   also in words ("Ship only 12 t free"): colour alone.
-- Unread hold: no "Ship: dock once", or a fill drawn.
+- Unread hold (9.2.0): a ship text or ship bar drawn; the Rhino side missing.
 
 ## What the harness replaces, and what that hides
 

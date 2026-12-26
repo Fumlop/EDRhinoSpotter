@@ -18,9 +18,10 @@ without going to EDMC. Behind a setting, `rhinospotter_scan_panel`, on by defaul
 - The copy shares EDMC's variables (9.1.0: it has its own): a pick in RhinoData changes what
   EDMC's Bookmark or the hotkey would save; or its Bookmark saves EDMC's values, not its own.
 - The copy's Bookmark saves nothing, or is enabled off the ground / disabled on it.
-- Editing (9.1.0): a pick does not fill the copy; a click on Empty does not mark the bookmark
-  depleted or marks another one; a click with nothing changed rewrites the row (note, updated_at);
-  Location saves per keystroke instead of on Enter; the bookmark folds away after a Location edit.
+- Editing (9.1.0 to 9.1.2, reverted in 9.2.0): a pick fills the copy, or a click, Enter or the
+  beam in the copy writes into the picked bookmark; the copy's Bookmark with another bookmark
+  picked changes that one instead of adding a second; the row has no pencil, or it is not the last
+  icon, or it does not open Edit; Edit's Empty does not mark that bookmark depleted.
 - Status line, landable count, hint or Update state differ between the two panels.
 - Window closed with Esc and opened again: TclError on the dead copy, or no copy.
 - Setting switched off with the window open: the copy stays.
@@ -48,7 +49,9 @@ without going to EDMC. Behind a setting, `rhinospotter_scan_panel`, on by defaul
 3. Copy's Location spinbox typed 7, Rigs 4, Density picked High: the copy's own variables read them, `main._loc` / `_rigs` / `_density` do not; EDMC's Amount set Low does not show in the copy.
 4. Status.json on the ground: after a poll the copy's Bookmark is normal; off the ground: disabled.
 5. Material picked through the copy's menu, copy's Bookmark invoked: one bookmark saved with the copy's location 7, rigs 4, amount High, density High; EDMC's variables then hold those values.
-5a. The bookmark picked: the copy shows its values. Empty clicked (ButtonRelease): amount Depleted, depleted_at set, rigs and location kept, EDMC's Amount untouched, the panel line names the change. Empty again: active, amount unread. Location typed 12: nothing saved until Enter; Enter: location 12, loc 12 opened, still picked, EDMC's Location untouched. A click on the frame with nothing changed: updated_at and note unchanged.
+5a. The copy set to 9, 5 first; the bookmark (7, 4) picked: the copy keeps 9, 5, the material, EDMC's variables unchanged. Empty clicked (ButtonRelease), Location 3 and Enter, Rigs 2 on the beam: the bookmark's amount, depleted_at, location, rigs and updated_at unchanged; the copy reads Depleted, 3, 2. The pencil is the last mapped icon of the row; invoked, the modal Edit window opens (grab), Empty and Save there: amount Depleted, depleted_at set, loc 7 and rigs 4 kept, the status line says marked depleted, the copy's fields untouched.
+5b. The other material picked in the copy, Amount High clicked (ButtonRelease), the SRV 262 m north (past `cards.SAME_SPOT_M`), Bookmark invoked with the first bookmark picked: two bookmarks; the first keeps loc 7, rigs 4, its material, Depleted; the new one has loc 3, rigs 2, the other material, High; the copy still reads 3, 2, the other material.
+5c. The new bookmark picked (`_pick_record`, as the SRV poll does after a save), Low clicked, Rigs 6 on the beam, Location 5 and Enter: the new bookmark keeps 3, 2, High and its updated_at; the copy reads 5, 6, Low. On 9.1.2 the picked bookmark took each of these (the player's report: every new bookmark changed the previous one).
 6. `_set_status` and the hint show the same text in both panels; EDMC's landable count still set with no copy of it.
 7. `_show_update`: the copy's button reads Update, fg WARN.
 8. Ten redraws: one copy, same widget.

@@ -1,5 +1,5 @@
 """Render the bookmark row icons into icons/: terrain-none, terrain-flat,
-terrain-hills, terrain-rough, note.
+terrain-hills, terrain-rough, note. pencil.png comes from make_pencil_icon.py (PIL).
 
     "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender" -b -P rs_tests/make_icons.py
 

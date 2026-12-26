@@ -71,9 +71,9 @@ class Notebook:
         return tk.OptionMenu(master, variable, default, *values)
 
 
-def status(flags, altitude=0):
+def status(flags, altitude=0, lat=10.0):
     with open(os.path.join(JOURNALS, "Status.json"), "w", encoding="utf-8") as handle:
-        json.dump({"Flags": flags, "BodyName": BODY, "Latitude": 10.0, "Longitude": 20.0,
+        json.dump({"Flags": flags, "BodyName": BODY, "Latitude": lat, "Longitude": 20.0,
                    "Altitude": altitude, "PlanetRadius": RADIUS, "Heading": 0}, handle)
 
 
@@ -238,58 +238,127 @@ try:
           str(card.cget("text")) == str(main._card_button.cget("text")) == main.DONE_TEXT,
           f"{card.cget('text')} / {main._card_button.cget('text')}")
 
-    # 5a. the copy edits the picked bookmark (9.1.0)
+    # 5a. the copy does not edit the picked bookmark (9.2.0); the row's pencil opens Edit
     open_now()
     picked = rows()[0]
+    own = copy()["variables"]
+    own["loc"].set("9")                 # unlike the bookmark's 7 and 4: a fill would show
+    own["rigs"].set("5")
+    edmc = (main._loc.get(), main._rigs.get(), main._material.get(), main._amount.get())
     scan._state["body"] = picked["planet_name"]
     scan._state["opened"].add((picked["planet_name"], picked["location_index"]))
     scan._pick_record(picked)
     scan._draw()
     root.update()
-    own = copy()["variables"]
-    check("5a a pick fills the copy with the bookmark's values",
-          (own["loc"].get(), own["rigs"].get(), own["amount"].get(), own["material"].get())
-          == ("7", "4", "High", material), repr({k: v.get() for k, v in own.items()}))
-    main._amount.set("Low")
+    check("5a a pick leaves the copy's fields as the commander set them (9, 5, the material)",
+          (own["loc"].get(), own["rigs"].get(), own["material"].get()) == ("9", "5", material),
+          repr({k: v.get() for k, v in own.items()}))
+    check("5a and EDMC's variables", (main._loc.get(), main._rigs.get(), main._material.get(),
+                                      main._amount.get()) == edmc, repr(edmc))
 
     def click(widget):
-        """A real click's events on `widget`: Enter, press, release; then the idle save runs."""
+        """A real click's events on `widget`: Enter, press, release; then any idle handler runs."""
         widget.focus_force()
         for event in ("<Enter>", "<ButtonPress-1>", "<ButtonRelease-1>"):
             widget.event_generate(event, x=3, y=3)
         pump(0.3)
 
+    before = dict(rows()[0])
     click(uipress.chips(copy()["frame"], "Low", "Med", "High", "Empty").buttons["Depleted"])
-    pump_until(lambda: rows()[0].get("amount") == "Depleted", 2.0)
-    row = rows()[0]
-    check("5a Empty clicked: amount Depleted, depleted_at set, nothing else changed",
-          row.get("amount") == "Depleted" and row.get("depleted_at") and row.get("rigs") == 4
-          and row.get("location_index") == 7, repr((row.get("amount"), row.get("depleted_at"), row.get("rigs"))))
-    check("5a EDMC's Amount stays Low", main._amount.get() == "Low", repr(main._amount.get()))
-    check("5a the panel line says so", "marked depleted" in copy()["status"].cget("text"),
-          copy()["status"].cget("text"))
-    click(uipress.chips(copy()["frame"], "Low", "Med", "High", "Empty").buttons["Depleted"])
-    pump_until(lambda: rows()[0].get("depleted_at") is None, 2.0)
-    check("5a Empty again: active, amount unread", rows()[0].get("depleted_at") is None
-          and rows()[0].get("amount") is None, repr(rows()[0].get("amount")))
-    entry = find(copy()["frame"], tk.Spinbox, textvariable=str(copy()["variables"]["loc"]))
+    entry = find(copy()["frame"], tk.Spinbox, textvariable=str(own["loc"]))
     entry.delete(0, "end")
-    entry.insert(0, "12")
-    root.update()
-    check("5a Location typed: nothing saved before Enter", rows()[0].get("location_index") == 7,
-          rows()[0].get("location_index"))
+    entry.insert(0, "3")
     entry.focus_force()
     entry.event_generate("<KeyRelease>", keysym="Return")
-    pump_until(lambda: rows()[0].get("location_index") == 12, 2.0)
-    check("5a Enter: location 12 saved, loc 12 open, still picked",
-          rows()[0].get("location_index") == 12 and (picked["planet_name"], 12) in scan._state["opened"]
-          and scan._state["selected"] == scan._key(rows()[0]), repr(rows()[0].get("location_index")))
-    check("5a EDMC's Location untouched by the edit", main._loc.get() == "7", repr(main._loc.get()))
-    before = dict(rows()[0])
-    click(copy()["frame"])
-    check("5a a click on the panel's frame with nothing changed writes nothing",
-          rows()[0].get("updated_at") == before.get("updated_at") and rows()[0].get("note") == before.get("note"),
-          repr((rows()[0].get("updated_at"), before.get("updated_at"))))
+    uipress.rig(uipress.rays(copy()["frame"]), 2)
+    pump(0.5)
+    row = rows()[0]
+    check("5a Empty clicked, Location 3 and Enter, Rigs 2 in the copy: the picked bookmark is unchanged",
+          (row.get("amount"), row.get("depleted_at"), row.get("location_index"), row.get("rigs"),
+           row.get("updated_at")) == ("High", None, 7, 4, before.get("updated_at")),
+          repr((row.get("amount"), row.get("depleted_at"), row.get("location_index"), row.get("rigs"))))
+    check("5a the copy holds Empty, 3, 2", (own["amount"].get(), own["loc"].get(), own["rigs"].get())
+          == ("Depleted", "3", "2"), repr((own["amount"].get(), own["loc"].get(), own["rigs"].get())))
+
+    pencil = next((w for w in scan._rows[scan._key(picked)].winfo_children()
+                   if getattr(w, "icon", (None,))[0] == "pencil"), None)
+    check("5a a pencil icon at the end of the row", pencil is not None and pencil.winfo_ismapped()
+          and all(pencil.winfo_x() >= w.winfo_x() for w in pencil.master.winfo_children()
+                  if w.winfo_ismapped()), f"{pencil}")
+    seen = {}
+
+    def in_edit():
+        box = next((w for w in scan._window.winfo_children() if isinstance(w, tk.Toplevel)
+                    and w.title() == "Edit bookmark"), None)
+        if box is None or box.grab_current() is not box:
+            root.after(20, in_edit)
+            return
+        try:
+            seen["box"] = box
+            uipress.chips(box, "Low", "Med", "High", "Empty").buttons["Depleted"].invoke()
+            next(w for w in uipress.walk(box) if isinstance(w, tk.Button)
+                 and w.cget("text") == "Save").invoke()
+        except Exception:
+            check("5a the Edit window's steps ran to their end", False, traceback.format_exc())
+        if box.winfo_exists():
+            box.destroy()
+
+    root.after(20, in_edit)
+    pencil.invoke()
+    pump(0.5)
+    row = rows()[0]
+    check("5a the pencil opened Edit; Empty and Save: amount Depleted, depleted_at set, loc 7, rigs 4",
+          seen.get("box") is not None and row.get("amount") == "Depleted" and row.get("depleted_at")
+          and (row.get("location_index"), row.get("rigs")) == (7, 4),
+          repr((seen.get("box"), row.get("amount"), row.get("depleted_at"), row.get("location_index"))))
+    check("5a the status line names the change", "marked depleted" in scan._state["status"],
+          scan._state["status"])
+    check("5a the copy's fields untouched by the Edit", (own["amount"].get(), own["loc"].get(), own["rigs"].get())
+          == ("Depleted", "3", "2"), repr((own["amount"].get(), own["loc"].get(), own["rigs"].get())))
+
+    # 5b. the player's case: a bookmark picked, the copy set for the next one, Bookmark pressed
+    other = main._materials()[1]
+    labels = menu_labels(copy()["menu"])
+    copy()["menu"]["menu"].invoke(labels.index(other))
+    click(uipress.chips(copy()["frame"], "Low", "Med", "High", "Empty").buttons["High"])
+    status(ON_GROUND, lat=10.01)        # 262 m north: past cards.SAME_SPOT_M, a new bookmark
+    pump_until(lambda: str(copy()["card"].cget("state")) == "normal", 2.5)
+    first = dict(rows()[0])
+    copy()["card"].invoke()
+    check("5b copy's Bookmark with another bookmark picked: a second bookmark", pump_until(lambda: len(rows()) == 2),
+          f"{len(rows())} rows")
+    main._report(None, main._card_token)
+    kept = next((r for r in rows() if r["id"] == first["id"]), {})
+    made = next((r for r in rows() if r["id"] != first["id"]), {})
+    check("5b the first bookmark keeps loc 7, rigs 4, its material, Depleted",
+          tuple(kept.get(k) for k in ("location_index", "rigs", "commodity", "amount")) == (7, 4, material, "Depleted"),
+          repr(tuple(kept.get(k) for k in ("location_index", "rigs", "commodity", "amount"))))
+    check("5b the new one has loc 3, rigs 2, the other material, High",
+          tuple(made.get(k) for k in ("location_index", "rigs", "commodity", "amount")) == (3, 2, other, "High"),
+          repr(tuple(made.get(k) for k in ("location_index", "rigs", "commodity", "amount"))))
+    pump(0.3)
+    check("5b the copy's fields still read 3, 2, the other material",
+          (own["loc"].get(), own["rigs"].get(), own["material"].get()) == ("3", "2", other),
+          repr((own["loc"].get(), own["rigs"].get(), own["material"].get())))
+
+    # 5c. the new bookmark picked (as the SRV poll does): the fields set for the next one
+    scan._pick_record(made)
+    pump(0.3)
+    click(uipress.chips(copy()["frame"], "Low", "Med", "High", "Empty").buttons["Low"])
+    uipress.rig(uipress.rays(copy()["frame"]), 6)
+    entry = find(copy()["frame"], tk.Spinbox, textvariable=str(own["loc"]))
+    entry.delete(0, "end")
+    entry.insert(0, "5")
+    entry.focus_force()
+    entry.event_generate("<KeyRelease>", keysym="Return")
+    pump(0.5)
+    now = next((r for r in rows() if r["id"] == made["id"]), {})
+    check("5c the new bookmark picked, Low clicked, Rigs 6, Location 5 and Enter: it keeps 3, 2, High",
+          (now.get("location_index"), now.get("rigs"), now.get("amount"), now.get("updated_at"))
+          == (3, 2, "High", made.get("updated_at")),
+          repr((now.get("location_index"), now.get("rigs"), now.get("amount"))))
+    check("5c the copy reads 5, 6, Low", (own["loc"].get(), own["rigs"].get(), own["amount"].get())
+          == ("5", "6", "Low"), repr((own["loc"].get(), own["rigs"].get(), own["amount"].get())))
 
     # 6. texts
     main._set_status("E2E status line")

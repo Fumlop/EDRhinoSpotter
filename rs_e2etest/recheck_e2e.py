@@ -111,11 +111,13 @@ def show(id):
 
 
 def press(id, text):
-    """9.1.0: 'Mark depleted' / 'Set active' are the panel's Empty chip picked / unpicked; here
-    the same write (scan._write_edit with Amount Depleted / None) on the shown bookmark. True."""
+    """9.2.0: 'Mark depleted' / 'Set active' are the Edit window's Empty chip picked / unpicked;
+    here the same write (scan._write_edit with Amount Depleted / None) on the shown bookmark,
+    with a bare Toplevel for the Edit window it closes. True."""
     show(id)
     record = next(r for r in cards.for_system(SYSTEM) if r.get("id") == id)
-    scan._write_edit(None, record, {"amount": "Depleted" if text == "Mark depleted" else None})
+    scan._write_edit(tk.Toplevel(window), record,
+                     {"amount": "Depleted" if text == "Mark depleted" else None})
     pump()
     return True
 
