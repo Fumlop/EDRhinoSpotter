@@ -25,7 +25,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 import tkinter as tk                                     # noqa: E402
 import tkinter.font as tkfont                           # noqa: E402
 
-from rs_core import cards, coverage, database, palette, paths   # noqa: E402
+from rs_core import cards, coverage, database, palette, paths, team   # noqa: E402
 from rs_ui import main, minimap, scan                    # noqa: E402
 import uipress  # noqa: E402
 
@@ -282,9 +282,11 @@ try:
 
     pencil = next((w for w in scan._rows[scan._key(picked)].winfo_children()
                    if getattr(w, "icon", (None,))[0] == "pencil"), None)
-    check("5a a pencil icon at the end of the row", pencil is not None and pencil.winfo_ismapped()
+    check("5a a pencil icon in the row, right of every widget but the trash",
+          pencil is not None and pencil.winfo_ismapped()
           and all(pencil.winfo_x() >= w.winfo_x() for w in pencil.master.winfo_children()
-                  if w.winfo_ismapped()), f"{pencil}")
+                  if w.winfo_ismapped() and getattr(w, "icon", (None,))[0] != "trash"),
+          f"{pencil}")
     seen = {}
 
     def in_edit():
@@ -359,6 +361,77 @@ try:
           repr((now.get("location_index"), now.get("rigs"), now.get("amount"))))
     check("5c the copy reads 5, 6, Low", (own["loc"].get(), own["rigs"].get(), own["amount"].get())
           == ("5", "6", "Low"), repr((own["loc"].get(), own["rigs"].get(), own["amount"].get())))
+
+    # 5d. the trash icon at the end of the row deletes the bookmark after a yes
+    answers, asked, defaults = [], [], []
+
+    def ask(title, message, **options):
+        asked.append(message)
+        defaults.append(options.get("default"))
+        return answers.pop(0)
+
+    def trash_of(record):
+        scan._state["opened"].add((record["planet_name"], record["location_index"]))
+        scan._draw()
+        root.update()
+        row = scan._rows.get(scan._key(record))
+        icons = [w for w in row.winfo_children() if getattr(w, "icon", None)] if row else []
+        return next((w for w in icons if w.icon[0] == "trash"), None), row
+
+    real_ask = scan.messagebox.askyesno
+    scan.messagebox.askyesno = ask
+    try:
+        made = next(r for r in rows() if r["id"] == made["id"])
+        scan._pick_record(made)
+        trash, row = trash_of(made)
+        mapped = [w for w in row.winfo_children() if w.winfo_ismapped()] if row else []
+        check("5d a trash icon, the last mapped widget of the row",
+              trash is not None and trash.winfo_ismapped()
+              and all(trash.winfo_x() > w.winfo_x() for w in mapped if w is not trash),
+              f"{trash}")
+        answers.append(False)
+        trash.invoke()
+        pump(0.3)
+        check("5d No: asked once, naming loc 3 and the body; both bookmarks kept",
+              len(asked) == 1 and "loc 3" in asked[0] and BODY in asked[0]
+              and "cannot be undone" in asked[0] and len(rows()) == 2, repr((asked, len(rows()))))
+        check("5d the confirm window's default is No", defaults == ["no"], repr(defaults))
+        answers.append(True)
+        trash, _ = trash_of(made)
+        trash.invoke()
+        pump(0.3)
+        check("5d Yes: that bookmark gone, the other kept",
+              [r["id"] for r in rows()] == [first["id"]], repr([r["id"] for r in rows()]))
+        check("5d the card dropped it, its row gone, the status line says deleted",
+              scan._state["selected"] is None and scan._key(made) not in scan._rows
+              and "deleted" in scan._state["status"], repr(scan._state["status"]))
+
+        copied = ("INSERT INTO bookmarks (system, planet_name, commodity, location_index, rigs,"
+                  " depleted_at, data) SELECT system, planet_name, commodity, location_index,"
+                  " rigs, depleted_at, data FROM bookmarks WHERE id = ?")
+        teamed = ("UPDATE bookmarks SET data = json_set(data, '$.team', json('true'),"
+                  " '$.server_id', 4242) WHERE id = ?")
+        with database.connect() as conn:
+            own_id = conn.execute(copied, (first["id"],)).lastrowid
+            conn.execute(teamed, (first["id"],))
+        database.changed()
+        check("5d an own copy on the same spot is passive: only the team one listed",
+              [r["id"] for r in rows()] == [first["id"]], repr([r["id"] for r in rows()]))
+        mate = rows()[0]
+        answers.append(True)
+        trash, _ = trash_of(mate)
+        trash.invoke()
+        pump(0.3)
+        check("5d a team bookmark (server_id 4242) deleted: the own copy listed, 4242 hidden",
+              [r["id"] for r in rows()] == [own_id] and team.hidden() == {4242},
+              repr(([r["id"] for r in rows()], team.hidden())))
+        check("5d the status line says the own bookmark shows again",
+              "own bookmark of this spot shows again" in scan._state["status"],
+              repr(scan._state["status"]))
+        check("5d its question says it stays on the team server", "team server" in asked[-1],
+              repr(asked[-1]))
+    finally:
+        scan.messagebox.askyesno = real_ask
 
     # 6. texts
     main._set_status("E2E status line")

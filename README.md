@@ -95,8 +95,9 @@ With a team server: where a team bookmark and your own are the same deposit, onl
   depleted, Empty again and Save set it active.
 - **Middle, list:** the body's best materials (how often they are found, median Cr/t), then your bookmarks
   sorted by location: rigs, Cr/t, worth (tons left times Cr/t), direction and distance, tons mined, tons left (estimate).
-- **Terrain, note and pencil icons** at the end of each bookmark row: click the terrain icon to switch
-  not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters); the pencil opens Edit.
+- **Terrain, note, pencil and trash icons** at the end of each bookmark row: click the terrain icon to switch
+  not set / flat ground / hills / too rough to land; click the note icon to write a note (up to 200 characters); the pencil opens Edit;
+  the trash deletes the bookmark after you confirm.
   A set terrain is blue, too rough to land red, a saved note gold. Both show on the card, the note cut to one line (whole on hover); Share bookmark carries flat ground and hills, not too rough to land and not the note.
 - **+ Location** above the list, **+ Seen** on each location line: note what a mining location carries without prospecting it, as chips, with a note if you like. No coordinates, no bookmark; with Team upload on, shared with your team (the first to share a location owns it), the note kept on your PC. They show as one row under the location's bookmarks; untick all and Save to remove them.
 - **Medals** mark the big spots: **bronze** 4 rigs, **silver** 5, **gold** 6-7 rigs in one spot.
