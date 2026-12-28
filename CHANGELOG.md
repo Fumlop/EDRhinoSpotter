@@ -1,5 +1,16 @@
 # Changelog
 
+## 9.2.1
+
+**Added**
+
+- RhinoData: a trash icon at the end of every bookmark row deletes the bookmark, after a Yes in the confirm window (No is the default). Gone since 9.1.0. A team bookmark or an uploaded own one is not downloaded again; it stays on the team server for your teammates. When your own bookmark of the same spot shows again in its place, the status line says so.
+
+**Tests**
+
+- `scanpanel_e2e.py` 5d (60/60): the trash is the row's last widget, after the pencil; the confirm window's default is No; No keeps both bookmarks; Yes deletes that one, the card and the row drop it, the status line says deleted; a team bookmark with server_id 4242 deleted goes on the hide list (`team_hidden`), its question names the team server; an own copy on the same spot, passive before, is listed after it and the status line says so.
+- Row 24 px wider (`ROW_PX` 172 px): resize 8/8, compact 45/45, switch 74/74, note 44/44, fold 43/43, standalone 70/70, pytest 511.
+
 ## 9.2.0
 
 **Fixed**

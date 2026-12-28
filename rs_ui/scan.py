@@ -18,7 +18,7 @@ from PIL import Image
 
 from rs_core import (arrow, bodies, cards, coverage, coverstore, database, deposit, grounds, guide,
                      icons, measure, medal, palette, seen, share, spotcard, spotmark,
-                     teammaps, store, thumb, yields)
+                     team, teammaps, store, thumb, yields)
 from rs_core.logging import logger
 from rs_ui import clipboard, minimap, overlay, rhino, seenbox, uiscale, widgets
 
@@ -53,9 +53,9 @@ HEADER_MATERIALS = 3     # materials named on a location line
 # Indent of a bookmark row under its location line.
 INDENT = "  "
 BUTTON_GAP = uiscale.px(8)   # between two buttons side by side
-# A row beside its text columns, px: accent strip, terrain, note, arrow and pencil buttons
+# A row beside its text columns, px: accent strip, terrain, note, arrow, pencil and trash buttons
 # (16 px icon + 8 px padx each), scrollbar, pane margins.
-ROW_PX = uiscale.px(148)
+ROW_PX = uiscale.px(172)
 
 BG = palette.BG
 PANEL = palette.PANEL
@@ -1604,7 +1604,7 @@ def _location_header(parent, body, index, group, maps, status):
 
 def _bookmark_row(parent, body, record, picked, maps, font, full):
     """One deposit row: material, rigs, Cr/t, worth, bearing and distance from the map centre,
-    mined, left, terrain, note, arrow, pencil (Edit). `font`, `full`: _table()."""
+    mined, left, terrain, note, arrow, pencil (Edit), trash (Delete). `font`, `full`: _table()."""
     lit = picked is not None and _key(record) == _key(picked)
     dead = cards.depleted(record)
     dim = dead or bool(record.get("deleted_on_server"))
@@ -1614,7 +1614,8 @@ def _bookmark_row(parent, body, record, picked, maps, font, full):
     tk.Frame(row, bg=ACCENT if lit else bg, width=4).pack(side="left", fill="y")
     _rows[_key(record)] = row
     # Packed before the labels: pack gives out width in call order.
-    _edit_button(row, record, bg).pack(side="right", padx=(4, 4))
+    _delete_button(row, record, bg).pack(side="right", padx=(4, 4))
+    _edit_button(row, record, bg).pack(side="right", padx=(4, 0))
     _guide_button(row, record, bg).pack(side="right", padx=(4, 0))
     _note_button(row, record, bg).pack(side="right", padx=(4, 0))
     _terrain_button(row, record, bg).pack(side="right", padx=(8, 0))
@@ -2497,6 +2498,51 @@ def _write_edit(box, record, fields):
     _draw()
 
 
+def _delete_bookmark(record):
+    """Ask, then cards.delete() the bookmark; its arrow is stopped first. A `server_id` (team or
+    uploaded own) goes on team.hide(): team.apply() would else write that deposit back as a team one."""
+    what = f"{_loc(record.get('location_index'))}, {record.get('commodity') or 'no material'}"
+    shared = isinstance(record.get("server_id"), int)
+    question = f"Delete {what}, on {record.get('planet_name')}?" + os.linesep * 2 + (
+        "It stays on the team server for your teammates." if shared else "This cannot be undone.")
+    if not messagebox.askyesno("Delete bookmark", question, default="no", parent=_window):
+        return
+
+    if overlay.guiding(record):
+        overlay.stop()
+    shown = _shown_ids(record) if record.get("team") else set()
+    if not cards.delete(record):
+        messagebox.showwarning("Delete bookmark", "Not deleted. Restart EDMC and try again; "
+                               "the EDMC log says why.", parent=_window)
+        _draw()
+        return
+
+    _state["status"] = f"{what}: deleted."
+    if shared and not _hide(record["server_id"]):
+        _state["status"] += " A team download may bring it back."
+    if record.get("team") and _shown_ids(record) - shown:
+        _state["status"] += " Your own bookmark of this spot shows again."
+    if _state["selected"] == _key(record):
+        _state["selected"] = None
+    _draw()
+
+
+def _shown_ids(record):
+    """Ids cards.for_system() lists in `record`'s system: a cards.passive() own one is left out."""
+    return {shown["id"] for shown in cards.for_system(record.get("system"))}
+
+
+def _hide(server_id):
+    """team.hide(server_id); False, logged, when the meta row cannot be written."""
+    try:
+        team.hide(server_id)
+    except (sqlite3.Error, OSError) as err:
+        logger.warning(f"scan: could not hide deposit {server_id}: {err}")
+        return False
+
+    return True
+
+
 def _int_or(text, fallback):
     """'4' -> 4, '' -> None, anything else -> `fallback`."""
     text = (text or "").strip()
@@ -2838,6 +2884,14 @@ def _edit_button(row, record, bg):
     button = _icon_button(row, bg, lambda: _edit_bookmark(record),
                           lambda: "Edit this bookmark", "E")
     _icon_show(button, "pencil", FG_SOFT, bg)
+    return button
+
+
+def _delete_button(row, record, bg):
+    """Trash icon in FG_SOFT; a click runs _delete_bookmark()."""
+    button = _icon_button(row, bg, lambda: _delete_bookmark(record),
+                          lambda: "Delete this bookmark", "X")
+    _icon_show(button, "trash", FG_SOFT, bg)
     return button
 
 
