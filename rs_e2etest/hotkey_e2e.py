@@ -312,8 +312,9 @@ def body():
               f"tid {tid1}")
         for kid, combo in defaults().items():
             check(f"1 {combo} held after start", held(combo), f"probe error {probe(combo)}")
-        check("1 Ctrl+Alt+R / Ctrl+Alt+P among the defaults (plan rigs, next rig)",
-              {hotkey.TRACE, hotkey.PLACED} <= set(defaults()), sorted(defaults().values()))
+        check("1 Ctrl+Alt+R / Ctrl+Alt+P not among the defaults (rig planner removed 9.4.0)",
+              not {"Ctrl+Alt+R", "Ctrl+Alt+P"} & set(defaults().values()),
+              sorted(defaults().values()))
 
         # 2. WM_HOTKEY posted to the module's thread: callback on the hotkey thread, function on Tk.
         for kid, combo in defaults().items():

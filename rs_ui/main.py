@@ -19,7 +19,7 @@ from rs_core import (bodies, cards, coverage, database, deposit, grounds, icons,
                      migrate, palette, spansh, spotcard, spotmark, store, system, update, yields)
 
 from rs_core.logging import logger
-from rs_ui import (hotkey, minimap, overlay, press, rigradar, scan, seenbox, tracelog, uiscale,
+from rs_ui import (hotkey, minimap, overlay, press, rigradar, scan, seenbox, uiscale,
                    widgets)
 import rs_core.upload
 import rs_ui.upload
@@ -257,8 +257,6 @@ def build(parent, updates=True, docked=False, exit_for_setup=None):
                   # reached without leaving the game: alt-tab, find EDMC,
                   # press the button. The key opens it where you are.
                   hotkey.SCAN: lambda: _on_ui(open_scan),
-                  hotkey.TRACE: lambda: _on_ui(tracelog.toggle, _frame),
-                  hotkey.PLACED: lambda: _on_ui(tracelog.placed),
                   hotkey.MARK: lambda: _on_ui(mark_key),
                   hotkey.LOCATION: lambda: _on_ui(location_key)})
     _check_hotkeys()
@@ -767,7 +765,6 @@ def stop():
     hotkey.stop()
     press.stop()
     rigradar.close()
-    tracelog.shutdown()      # closes the CSV, writes the summary, plans nothing
     minimap.stop()
 
     if _upload_core:

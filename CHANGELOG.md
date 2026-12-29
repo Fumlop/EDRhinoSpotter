@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.4.0
+
+**Removed**
+
+- Rig planner: Ctrl+Alt+R (drive the border, rigs planned 80 m apart) and Ctrl+Alt+P (next rig) are gone, with `!rs trace` / `!rs placed`. The rig radar stays as it was. `rs_core/rigplan.py`, `rs_ui/tracelog.py` deleted; `SPACING_M` (80 m) moved to `rs_core/rigscope.py`. The guide overlay drops the rig-only `hold`, `arrive_m` and `caption` target keys.
+
+**Changed**
+
+- Minimap key rows: Ctrl+Alt+L Add location takes the place of Plan rigs beside Zoom. README minimap pictures re-rendered.
+
+**Tests**
+
+- `rigtrace_e2e.py` split: the planner checks deleted with the planner; rig radar layout (R1-R4), window mode (W1, W2) and key rows (M1-M5, now X D Z B M L) kept in `radarkeys_e2e.py` (premise `radarkeys.md`), plus K1/K2: no planner key in Settings or chat, and F8: the guide arrow's distance text. 16/16. `hotkey_e2e.py` 100/100 (check 1 now expects Ctrl+Alt+R / P off the defaults), `rigradar_e2e.py` 56/56, `framed_e2e.py` 33/33, pytest 511.
+
 ## 9.3.0
 
 **Changed**

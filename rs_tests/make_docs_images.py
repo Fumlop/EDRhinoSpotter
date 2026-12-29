@@ -420,9 +420,6 @@ def main_images():
 
     settings_image(root, scale)
     overlay_image(root, scale, marks[0], "guide.png")
-    rig = dict(marks[0], latitude=12.34012, longitude=-98.76760, marked_at="rig-2", hold=True,
-               arrive_m=3.0, caption="Place rig 2/5, skip: Ctrl+Alt+P")
-    overlay_image(root, scale, rig, "planrigs.png")
     radar_images(root, scale)
     minimap_image(root, scale)
     backdrop.destroy()

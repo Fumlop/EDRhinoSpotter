@@ -145,10 +145,10 @@ Borderless or windowed mode only.
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/minimap.png?v=8.5.0-1" width="230" alt="Minimap, no center"></td>
-    <td align="center"><img src="docs/minimap-center.png?v=8.5.0-1" width="230" alt="Minimap, center set"></td>
-    <td align="center"><img src="docs/minimap-big.png?v=8.5.0-1" width="300" alt="Minimap at 2x with distances"></td>
-    <td align="center"><img src="docs/minimap-ship.png?v=8.5.0-1" width="230" alt="Minimap in the ship, no saved map"></td>
+    <td align="center"><img src="docs/minimap.png?v=9.4.0" width="230" alt="Minimap, no center"></td>
+    <td align="center"><img src="docs/minimap-center.png?v=9.4.0" width="230" alt="Minimap, center set"></td>
+    <td align="center"><img src="docs/minimap-big.png?v=9.4.0" width="300" alt="Minimap at 2x with distances"></td>
+    <td align="center"><img src="docs/minimap-ship.png?v=9.4.0" width="230" alt="Minimap in the ship, no saved map"></td>
   </tr>
   <tr>
     <td align="center"><em>Driving</em></td>
@@ -177,21 +177,10 @@ Borderless or windowed mode only.
 | Ctrl+Alt+B | Set the border (needs a center first) |
 | Ctrl+Alt+M | Zoom 1x / 2x / 4x |
 | Ctrl+Alt+D | Open RhinoData |
-| Ctrl+Alt+R | Plan rigs: drive the deposit border once, back to where you started |
-| Ctrl+Alt+P | Next rig (skip the one the arrow points at) |
 | Ctrl+Alt+X | Bookmark window over the game: Location, Rigs, Material, Amount, Density, Terrain; Enter saves |
 | Ctrl+Alt+L | Add location window over the game: the materials seen at the targeted location, no bookmark; Enter saves |
 
 You can change the keys in Settings. A key another program already holds does nothing: RhinoSpotter says so once in a popup and on the panel; pick another key in Settings.
-
-**Plan rigs:** in the SRV, press Ctrl+Alt+R and drive once round the purple border.
-The lap closes by itself when you are back within 10 m of the start (or press
-Ctrl+Alt+R again). Rigs are placed 80 m apart inside it and the arrow points at
-rig 1. Put the rig there; the arrow moves on to the next one.
-
-<p align="center">
-  <img src="docs/planrigs.png?v=8.5.0" width="200" alt="The arrow to rig 2 of 5">
-</p>
 
 **Share map** on a location line draws the map picture, saves it and opens it.
 Gold circles mark the best 3 spots where 5+ rigs (4+ if there is no 5) fit within 1.25 km:
@@ -318,7 +307,6 @@ Other plugins and tools read bookmarks through `rs_api.py`: [docs/API.md](docs/A
 - **Clusters:** a location's bookmarks grouped by the spot with the most rigs and everything within the golden radius.
 - **Golden circles:** the best 3 one-stop groups (5+ rigs, else 4+) circled on the maps, radius set in Settings.
 - **Guide:** an arrow over the game back to any bookmark, from orbit down to the SRV.
-- **Plan rigs:** drive the deposit border once; rigs planned 80 m apart inside it, the arrow guides to each in turn.
 - **Minimap:** the ground you drove in the SRV on the body's ground texture, your bookmarks on it, center, border and drive rings, 3 zoom steps.
 - **Map pictures:** saved per body, shareable with a legend and the golden circles.
 - **Tons mined:** counted per bookmark from the journal, refreshed 5 s after the last ton.
