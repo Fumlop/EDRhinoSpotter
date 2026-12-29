@@ -1,5 +1,21 @@
 # Changelog
 
+## 9.3.0
+
+**Changed**
+
+- Add location window: only the materials found on the body's kind of ground get a chip (6 on an Icy World, 19 on a Metal-Rich World, 25 on a Rocky World, of 37), A-Z, from the mining sheet. A material already stored at that location keeps its chip, ticked. A body not scanned, or a ground the sheet has no figures for, still shows all 37. The window follows the body you target, as before.
+- Mining sheet refreshed (2026-12-29): EDIntel + Rhino Atlas + RhinoSpotter seen materials; more locations per ground (Rocky World 320 to 561).
+
+**Fixed**
+
+- Add location window: after Change to a body with more chips, the taller window is moved up again, so Save stays on the screen.
+
+**Tests**
+
+- `seen_e2e.py` (premise `seen.md`) 68/68: the chips are the ground's materials, Platinum in and Water out on Metal-Rich (3a, 3b); Change to another body gives its set and keeps a hand tick off the new ground (4c-4e); no chip for an off-ground material (6); a stored off-ground material shown ticked (7b); all 37 with no body and on an unscanned body (9a2, 12c2); Save inside the screen after Change at the screen bottom (9e2, fails without the fix); 0a expects schema 6. pytest 511.
+- `installer_e2e.py` 18/18 on RhinoSpotter-9.3.0-Setup.exe. The first two runs of the new build failed check 4 (Scan in the db within 15 s, startup 21 s against 12 s); a third passed unchanged. From source, Scan to db: 2.8 s on 9.3.0, 2.4 to 3.0 s on 9.2.1.
+
 ## 9.2.1
 
 **Added**

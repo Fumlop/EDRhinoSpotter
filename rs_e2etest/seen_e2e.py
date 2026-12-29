@@ -111,6 +111,11 @@ def status_text(popup):
     return str(popup.winfo_children()[-1].cget("text"))
 
 
+def rated(ground):
+    """The materials mining_sheet.json rates above 0% on `ground`, A-Z."""
+    return [name for name in spotmark.MATERIALS if main._sheet.rate(ground, name)]
+
+
 def filled(popup):
     return {name for name, chip in popup.chips.items() if chip.cget("look") == "filled"}
 
@@ -173,7 +178,7 @@ def seen_row_text(index):
 
 def run(root):
     # 0. A schema-2 db from before 8.7.0 is upgraded in place on first open.
-    check("0a schema 5 (8.7.3), table seen there", version() == 5 and "seen" in tables(),
+    check("0a schema 6 (9.0.0), table seen there", version() == 6 and "seen" in tables(),
           (version(), tables()))
     check("0b the bookmark survived the upgrade",
           [r["material"] for r in rs_api.bookmarks()] == ["Monazite"],
@@ -229,19 +234,20 @@ def run(root):
     check("2c location 7 from Status.json Destination", spin_of(popup).get() == "7", spin_of(popup).get())
     check("2d window title Add location", popup.title() == "Add location", popup.title())
 
-    # 3. Chips (8.7.2): all 37 (8.7.3: no Bromellite) from the start, A-Z, whatever the ground; no link to expand.
+    # 3. Chips (9.3.0): only those mining_sheet.json rates above 0% on the body's ground, A-Z;
+    #    no link to show the rest.
     ground = main._register.ground(SYSTEM, B2)
-    want = [m for m in spotmark.MATERIALS if main._sheet.rate(ground, m)]
+    want = rated(ground)
     order = list(popup.chips)
-    check("3a all 37 materials from the start, A-Z, no Bromellite, though the ground rates fewer",
-          order == sorted(spotmark.MATERIALS) and len(order) == 37 and "Bromellite" not in order
-          and 0 < len(want) < 37,
+    check("3a only the ground's materials, A-Z, fewer than 37, no Bromellite; Platinum, no Water",
+          order == want and 0 < len(order) < 37 and "Bromellite" not in order
+          and "Platinum" in order and "Water" not in order,
           f"{len(order)} chips, ground rates {len(want)}")
-    check("3b no 'All 38 materials' link; ground line 'All materials, A-Z'",
+    check("3b no 'All 37 materials' link; ground line 'Found on Metal-Rich World, A-Z'",
           find(popup, f"All {len(spotmark.MATERIALS)} materials", tk.Label) is None
-          and find(popup, "All materials, A-Z", tk.Label) is not None, "")
-    reason = grab(root, popup, "popup-all.png")
-    check("3c grab popup-all.png", not reason, reason)
+          and find(popup, "Found on Metal-Rich World, A-Z", tk.Label) is not None, "")
+    reason = grab(root, popup, "popup-ground.png")
+    check("3c grab popup-ground.png", not reason, reason)
 
     # 4. Change: the system's three bodies; a pick changes header and chips.
     change = find(popup, "Change", tk.Menubutton)
@@ -255,9 +261,22 @@ def run(root):
     check("4b body 3 picked: header 3, no 'you are here'", name3 == "3" and not here3, (name3, here3, kind3))
     ground3 = main._register.ground(SYSTEM, B3)
     order3 = list(popup.chips)
-    check("4c body 3: another ground, still every material, A-Z",
-          ground3 != ground and order3 == sorted(spotmark.MATERIALS),
-          f"{ground3}: {order3[:5]}")
+    check("4c body 3: another ground, its own materials, A-Z",
+          ground3 != ground and order3 == rated(ground3), f"{ground3}: {len(order3)} chips")
+    # 4d. Platinum ticked by hand on body 3, then Change to body 1 (Rocky, no Platinum): the tick
+    #     keeps its chip there.
+    popup.chips["Platinum"].invoke()
+    menu.invoke(0)
+    root.update()
+    ground1 = main._register.ground(SYSTEM, B1)
+    order1 = [name for name in popup.chips if name != "Platinum"]
+    check("4d body 1 (Rocky): its own materials, not body 2's; line 'Found on Rocky World, A-Z'",
+          order1 == rated(ground1) and order1 != want and "Platinum" not in rated(ground1)
+          and find(popup, "Found on Rocky World, A-Z", tk.Label) is not None,
+          f"{ground1}: {len(order1)} chips")
+    check("4e hand-ticked Platinum kept, chip shown on body 1", filled(popup) == {"Platinum"}
+          and "Platinum" in popup.chips, sorted(filled(popup)))
+    popup.chips["Platinum"].invoke()
     menu.invoke(1)
     root.update()
 
@@ -289,25 +308,32 @@ def run(root):
     spin_of(popup).insert(0, "7")
     root.update()
 
-    # 6. Save: two materials, one off this ground, a note; Enter saves and closes.
+    # 6. Save: Platinum and Gold, a note; Enter saves and closes. No chip off the ground.
     off_ground = next(m for m in spotmark.MATERIALS if m not in want)
-    popup.chips[off_ground].invoke()
+    check("6 no chip for a material off the ground", off_ground not in popup.chips, off_ground)
+    popup.chips["Gold"].invoke()
     note = next(w for w in popup.winfo_children()[1].winfo_children() if isinstance(w, tk.Entry))
     note.insert(0, "north rim")
     key(popup, "<Return>")
     root.update()
-    stored = sorted(["Platinum", off_ground], key=spotmark.MATERIALS.index)
+    stored = sorted(["Platinum", "Gold"], key=spotmark.MATERIALS.index)
     check("6a stored: body 2, loc 7, both materials, note", rows() == [(B2, 7, stored, "north rim")], rows())
     check("6b window closed on Save", not seenbox.is_open(), "")
     check("6c RhinoData status line says what was saved", "loc 7" in scan._state["status"]
           and "seen" in scan._state["status"], scan._state["status"])
 
-    # 7. Reopen: ticks and note loaded; the off-ground tick is in the collapsed grid.
+    # 7. Reopen: ticks and note loaded. A stored material off the ground (a team row, an old save)
+    #    gets its chip, so Save keeps it or the user unticks it.
     add()
     popup = box()
     check("7a reopened on loc 7: both ticked", filled(popup) == set(stored), sorted(filled(popup)))
-    check("7b off-ground tick shown, all 38 chips", off_ground in popup.chips
-          and len(popup.chips) == len(spotmark.MATERIALS), len(popup.chips))
+    key(popup, "<Escape>")
+    root.update()
+    seen.put(SYSTEM, B2, 7, ["Platinum", off_ground], "north rim")
+    add()
+    popup = box()
+    check("7b stored off-ground material shown and ticked, one chip more than the ground",
+          off_ground in filled(popup) and len(popup.chips) == len(want) + 1, len(popup.chips))
     popup.chips[off_ground].invoke()
     key(popup, "<Return>")
     root.update()
@@ -372,6 +398,9 @@ def run(root):
     popup.chips[next(iter(popup.chips))].invoke()
     key(popup, "<Return>")
     root.update()
+    check("9a2 no body, so no ground: all 37 chips, line 'All materials, A-Z'",
+          len(popup.chips) == 37 and find(popup, "All materials, A-Z", tk.Label) is not None,
+          len(popup.chips))
     check("9b no body: 'no body', what to do, nothing written", name == "no body"
           and kind == seenbox.NO_BODY and status_text(popup) == seenbox.NO_BODY and len(rows()) == 1,
           (name, kind, status_text(popup), rows()))
@@ -415,6 +444,16 @@ def run(root):
     check("9e EDMC at the screen bottom: window and Save inside the work area",
           low <= area[3] and under <= area[3] and popup.winfo_rooty() >= area[1],
           f"Save bottom {low}, window bottom {under}, work area {area}")
+    # 9e2. Change to body 1 (Rocky, more chips than Metal-Rich): the taller window moved up again.
+    menu = popup.nametowidget(find(popup, "Change", tk.Menubutton)["menu"])
+    menu.invoke(0)
+    root.update()
+    low = save_button.winfo_rooty() + save_button.winfo_height()
+    under = popup.winfo_rooty() + popup.winfo_height()
+    check("9e2 then Change to body 1 (more chips): window and Save still inside the work area",
+          len(popup.chips) > len(rated(main._register.ground(SYSTEM, B2)))
+          and low <= area[3] and under <= area[3],
+          f"{len(popup.chips)} chips, Save bottom {low}, window bottom {under}, work area {area}")
     key(popup, "<Escape>")
     root.geometry(place)
     root.update()
@@ -502,6 +541,16 @@ def run(root):
     check("12c unscanned body with seen only: listed, loc 4 with Gold",
           scan._panes["body"]["name"] == ghost and seen_row_text(4) == ["seen", "Gold"],
           (scan._panes["body"]["name"], seen_row_text(4)))
+    find(scan._sections[4].arrow.master, scan.SEEN_TEXT).invoke()
+    root.update()
+    popup = box()
+    check("12c2 + Seen on the unscanned body: no ground, all 37 chips, Gold ticked",
+          popup is not None and len(popup.chips) == 37 and filled(popup) == {"Gold"}
+          and find(popup, "All materials, A-Z", tk.Label) is not None,
+          len(popup.chips) if popup else None)
+    if popup:
+        key(popup, "<Escape>")
+        root.update()
     seen.put(SYSTEM, ghost, 4, [])
     scan._state["body"] = B2
     scan._draw()

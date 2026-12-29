@@ -173,9 +173,13 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
         for child in grid.winfo_children():
             child.destroy()
         box.chips.clear()
-        # Every material, A-Z (spotmark.MATERIALS order), whatever the ground (8.7.2).
-        shown = list(spotmark.MATERIALS)
-        ground_line.config(text="All materials, A-Z")
+        ground = (by_name.get(state["body"]) or {}).get("ground")
+        rated = _rated(sheet, ground)
+        # A-Z (spotmark.MATERIALS order); a ticked one off the ground stays, so Save keeps it.
+        shown = [name for name in spotmark.MATERIALS
+                 if not rated or name in rated or name in picked]
+        ground_line.config(text=f"Found on {grounds.label(ground)}, A-Z" if rated
+                           else "All materials, A-Z")
         values = sheet.values() if sheet is not None else {}
         for at, name in enumerate(shown):
             price = values.get(name.lower())
@@ -186,6 +190,8 @@ def show(parent, system, bodies, body=None, location=None, sheet=None, here=None
             box.chips[name] = chip
             paint(name)
         say()
+        if box.winfo_ismapped():
+            _on_screen(box)     # Change from 6 chips (icy) to 37 adds 11 rows: Save off screen
 
     def paint(name):
         on = name in picked
@@ -267,6 +273,15 @@ def _on_screen(box):
     x = max(left, min(x, right - width))
     y = max(top, min(y, bottom - height))
     box.geometry(f"+{x}+{y}")
+
+
+def _rated(sheet, ground):
+    """Materials with a mining_sheet.json pct above 0 on `ground`; an empty set for no sheet, an
+    unscanned body or a ground without rows: the window then shows all 37."""
+    if sheet is None or not ground:
+        return set()
+
+    return {name for name in spotmark.MATERIALS if sheet.rate(ground, name)}
 
 
 def _number(text):
