@@ -12,6 +12,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageOps
 from rs_core import coverage, palette, spotcard
 
 VIEW_M = 250.0              # ground shown across, m
+SPACING_M = 80.0           # rig-to-rig minimum: 77 m measured, 80 m set by user 2026-09-29
 TAKEN = coverage._mix("#000000", coverage.DRIVEN, 0.8)
 SS = 2                      # drawn this much larger, then reduced
 BEZEL = 12                  # px from the window's edge to the scope, at 220 px

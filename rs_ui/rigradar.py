@@ -1,7 +1,7 @@
 """Rig radar: the rigs placed on this body around the SRV, on a round scope.
 
 Opened by `placed()` (press.released; a journal event can call it the same way).
-Drawn by rs_core/rigscope.py: the ground within rigplan.SPACING_M (80 m) of a rig in a teal mesh,
+Drawn by rs_core/rigscope.py: the ground within rigscope.SPACING_M (80 m) of a rig in a teal mesh,
 the game behind it and everywhere else; edge and bezel ALERT while the SRV is inside, GOOD outside
 of all.
 At the top middle over the Rhino's compass, beside the guide arrow while that is up (_spot).
@@ -15,7 +15,7 @@ import io
 import math
 import tkinter as tk
 
-from rs_core import coverage, measure, palette, rigplan, rigscope, spotmark
+from rs_core import coverage, measure, palette, rigscope, spotmark
 from rs_core.logging import logger
 from rs_ui import framed, overlay, uiscale
 
@@ -155,12 +155,12 @@ def _draw(fix):
     _, lat, lon, radius, heading = fix
     points = measure.to_metres(_rigs, radius or _radius, origin=(lat, lon))
     nearest = min(math.hypot(x, y) for x, y in points)
-    _clear = nearest >= rigplan.SPACING_M
+    _clear = nearest >= rigscope.SPACING_M
     _text = "Next rig: OK here" if _clear else \
-        f"Too close: drive {math.ceil(rigplan.SPACING_M - nearest)} m on"
+        f"Too close: drive {math.ceil(rigscope.SPACING_M - nearest)} m on"
 
     side = _side()
-    picture = rigscope.picture(points, heading, rigplan.SPACING_M, side, _outside)
+    picture = rigscope.picture(points, heading, rigscope.SPACING_M, side, _outside)
     data = io.BytesIO()
     picture.save(data, "PNG", compress_level=1)
     _photo = tk.PhotoImage(master=_canvas, data=base64.b64encode(data.getvalue()))

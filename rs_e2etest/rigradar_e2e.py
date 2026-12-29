@@ -35,7 +35,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 import tkinter as tk                                     # noqa: E402
 
 from PIL import ImageGrab                                # noqa: E402
-from rs_core import coverage, database, palette, paths, rigplan, rigscope   # noqa: E402
+from rs_core import coverage, database, palette, paths, rigscope   # noqa: E402
 from rs_ui import main, minimap, overlay, press, rigradar         # noqa: E402
 
 assert database.PATH.startswith(OUT), database.PATH
@@ -321,7 +321,8 @@ def body():
         check("2 rig button learned: right", press._rig_button == "right", repr(press._rig_button))
         check("2 ms measured 2300 +-80", r and abs(int(r[-1]["ms"]) - 2300) <= 80, r[-1]["ms"] if r else "")
         check("2 radar visible", visible())
-        check("2 text at the rig", rigradar._text == f"Too close: drive {rigplan.SPACING_M:.0f} m on", rigradar._text)
+        too_close = f"Too close: drive {rigscope.SPACING_M:.0f} m on"
+        check("2 text at the rig", rigradar._text == too_close, rigradar._text)
         check("2 hide line names the rig button", hint() == "To hide: double click right mouse", repr(hint()))
         close = scope()
         check("2 too close: one rig, rim ALERT", close[:2] == (1, "ALERT"), repr(close))
@@ -358,8 +359,8 @@ def body():
         hold("right", 2.3)
         two = scope()
         check("5 two rigs, more teal than with one", two[0] == 2 and two[2] < free[2], repr(two))
-        check("5 text from the nearest (new) rig", rigradar._text == f"Too close: drive {rigplan.SPACING_M:.0f} m on",
-              rigradar._text)
+        check("5 text from the nearest (new) rig",
+              rigradar._text == f"Too close: drive {rigscope.SPACING_M:.0f} m on", rigradar._text)
         status(north_m=130.0, heading=180)
         pump(0.6)
         check("5 40 m past rig 2: drive 40 m on, rounded up", rigradar._text in (

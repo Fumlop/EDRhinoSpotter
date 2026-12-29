@@ -271,9 +271,8 @@ Everything in here imports tkinter.
   loop, since the game holds the focus while you drive. A press is bounced to
   Tk and sets the map's center or border, steps its size, or opens the
   RhinoData window. A combination already held elsewhere is a logged warning;
-  the others still register. Ctrl+Alt+R / Ctrl+Alt+P call tracelog.py (plan rigs,
-  next rig); Ctrl+Alt+X opens main.mark_key, the Bookmark window. Off Windows no RegisterHotKey: `chat()` fires the
-  same callbacks from the journal's SendText `!rs center|border|zoom|data|trace|placed|bookmark`, and
+  the others still register. Ctrl+Alt+X opens main.mark_key, the Bookmark window. Off Windows no RegisterHotKey: `chat()` fires the
+  same callbacks from the journal's SendText `!rs center|border|zoom|data|bookmark|location`, and
   `label()` names the chat command.
 - **[rhino.py](rs_ui/rhino.py)** - the easter egg. `docs/running.png` placed
   over the window and moved across it, flattened onto the window's background
@@ -318,7 +317,7 @@ Everything in here imports tkinter.
   `SCAN_PRESS_S` (0.5 s) on it within `DOUBLE_S` (0.4 s) call `rigradar.close()`;
   0.5 to 2.0 s is neither.
 - **[rigradar.py](rs_ui/rigradar.py)** - 250 m across, north up, the SRV in the
-  middle (picture: `rs_core/rigscope.py`), the `rigplan.SPACING_M` (80 m) round each rig placed on the
+  middle (picture: `rs_core/rigscope.py`), the `rigscope.SPACING_M` (80 m) round each rig placed on the
   body in teal, the rim ALERT or GOOD; "Next rig: OK here" once clear of every rig. At the top middle
   over the compass, beside the guide arrow while that is up, smaller in a small game window,
   click-through, hidden while Elite is not in front; closes and forgets the

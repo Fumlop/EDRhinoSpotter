@@ -28,7 +28,7 @@ import webbrowser
 from tkinter import font as tkfont, messagebox
 
 from rs_core import (arrow, cards, cargo, coverage, coverstore, database, grounds, guide, migrate,
-                     palette, rigplan, shade, spansh, spotmark, store, teammaps, trail)
+                     palette, rigscope, shade, spansh, spotmark, store, teammaps, trail)
 from rs_core.logging import logger
 from rs_ui import framed, hotkey, overlay, pages, rigradar, uiscale
 
@@ -1019,7 +1019,8 @@ def _radar_page(page):
     page.tick("Open the rig radar when I place a rig", _rig_radar)
     page.row("Rig button", lambda f: nb.OptionMenu(f, _rig_choice, _rig_choice.get(), *RIG_BUTTONS))
     page.note(f"Hold it {press.RIG_PRESS_S:g} s or longer in the Rhino where the rig goes down. "
-              f"Teal is the {rigplan.SPACING_M:.0f} m round it. A double click puts the radar away.")
+              f"Teal is the {rigscope.SPACING_M:.0f} m round it. "
+              "A double click puts the radar away.")
 
 
 def _keys_page(page):
@@ -1363,7 +1364,7 @@ def _hint():
 # The shortcuts under the map: two a row, each with its word. px at a 240 px map.
 KEY_ROWS = (((hotkey.MARK, "Bookmark"), (hotkey.SCAN, "RhinoData")),
             ((hotkey.CENTER, "Set center"), (hotkey.BORDER, "Set border")),
-            ((hotkey.SIZE, "Zoom"), (hotkey.TRACE, "Plan rigs")))
+            ((hotkey.SIZE, "Zoom"), (hotkey.LOCATION, "Add location")))
 KEY_HEAD, KEY_ROW, KEY_CAP = 21, 24, 20
 # Points at a 240 px map.
 KEY_FONT, KEY_HEAD_FONT = ("Segoe UI Semibold", 12), ("Segoe UI", 11)

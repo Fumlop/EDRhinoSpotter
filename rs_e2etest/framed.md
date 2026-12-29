@@ -32,5 +32,4 @@ windows for VR tools. Own data folder under `out/<harness>/`. Real `minimap.upda
   on SteamVR's null headset was run by hand in a lab outside this repo, not by this harness.
 - The focus of the real foreground window: the hidden desktop has none; `GetActiveWindow` is checked.
 - Rig radar opening: needs a mouse or key press with Elite in front (`press.released`), unchanged.
-- The "Planning rigs" text (`tracelog`) stays an overlay.
 - Linux.
