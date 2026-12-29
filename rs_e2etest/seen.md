@@ -36,16 +36,22 @@ and a key typed meanwhile lands in it (2026-12-21: a stray "4" made Location "45
 - Filter unfold (9.0.0): a body clicked under a filter leaves a seen-only location folded (user,
   2026-12-22: Grandidierite on 1 a, loc 4); under All a click unfolds. Checks 14f, 14g.
 - Placement (8.7.2): centred on a low EDMC window, the window (about 650 px tall) runs below the
-  screen and Save is out of sight. Check 9e.
+  screen and Save is out of sight. Check 9e. Change to a body with more chips (9.3.0) grows the
+  window past the screen bottom again. Check 9e2.
 - Body follow (8.7.2): a body clicked in RhinoData's rail does not move the open window to it, or
   moves a + Seen window (body and location locked). Check 12d; the click is the row's callback
   (`scan._pick_body`), not a mouse event.
-- Chips (8.7.2): not all 38 from the start, not A-Z, or still collapsed to the ground's materials
-  behind an "All 38 materials" link (checks 3a, 3b, 4c, 7b).
+- Chips (9.3.0, user 2026-12-29): a material mining_sheet.json rates 0% or not at all on the body's
+  ground still shown, not A-Z, an "All 37 materials" link back, or another body's set after Change
+  (checks 3a, 3b, 4c, 4d, 6); a stored material off the ground without its chip, so Save drops it
+  (7b) or a hand tick lost on Change to a ground without it (4e); no body, or an unscanned body
+  (+ Seen on a seen-only body), not given all 37 under "All materials, A-Z" (9a2, 12c2).
+  Metal-rich and high-metal rate the same 19, so 4d compares with the Rocky body 1. The expected
+  set comes from the same `Sheet.rate`; 3a adds Platinum in, Water out as a check outside it.
 - Save with no material: on a new location it must refuse and write nothing; on a location with
   seen materials it must delete that row (checks 5a, 11d, 11e).
 - Enter does not save, Esc does not close, Save does not close.
-- Storage: schema not 4 after open; a db stamped 3 by the unreleased 8.2.4 (345ad43) not upgraded,
+- Storage: schema not 6 after open; a db stamped 3 by the unreleased 8.2.4 (345ad43) not upgraded,
   so `seen` is missing and RhinoData fails "no such table: seen" (seen live 2026-12-21); a second Save on the same loc adds
   a second row instead of replacing; another body's or system's row changed.
 - RhinoData: "+ Location" missing left of Fold all, or missing on a body with no bookmarks;
