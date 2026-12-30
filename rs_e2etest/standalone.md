@@ -101,6 +101,9 @@ read from the user's Saved Games folder and copied; nothing is written there.
 17. Journal folder: Browse (askdirectory stood in) to a second folder and OK:
     `journaldir` stored, the next appended line there is delivered, Status.json
     read from there, no journal_entry raise in the log; Cancel changes nothing; Default clears it.
+20. Started after the login: the ship's hold (Loadout, Cargo Vessel Ship) and the Rhino's load from
+    the lines before the start; a journal without a ship Cargo keeps the saved hold of the same
+    ship; another ship's is unread. Up to 9.4.0 those lines were skipped: 0 t free on an empty 1088 t.
 18. StartUp after the trim carries StarSystem, SystemAddress, Body, BodyID.
 16. Live data untouched: no `standalone.json` or `db\instance.lock` in the live folder, no
     `E2E Rotated System` row in the live db (size/mtime reported only: a running EDMC writes it).

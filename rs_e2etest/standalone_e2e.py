@@ -538,6 +538,39 @@ def part_a():
         drawn = err
     check("10b a redraw waiting during a draw: drawn after it, no raise", drawn is True, drawn)
 
+    # 20. Started after the login: the ship's hold from the journal's earlier lines
+    from rs_standalone import config as standalone_config
+    settings, jdir_h = standalone_config.config, os.path.join(OUT, "journals-h")
+    os.makedirs(jdir_h)
+
+    def started_on(stamp, *lines):
+        """(rhino, used, capacity) and the saved pair after a start on a new journal."""
+        time.sleep(0.05)                                 # a later ctime than the one before
+        with open(os.path.join(jdir_h, f"Journal.{stamp}.01.log"), "w", encoding="utf-8") as handle:
+            handle.writelines([line("Fileheader"), line("Commander", Name="E2E Ship"), *lines,
+                               line("Shutdown")])
+        minimap._hold = None                             # a new process
+        app.move_journal()
+        hold = minimap._ship_hold()
+        saved = json.loads(settings.get_str(minimap.HOLD_KEY) or "{}").get("E2E Ship")
+        return hold.rhino, hold.used, hold.capacity, saved
+    settings.set("journaldir", jdir_h)
+    settings.set(minimap.HOLD_KEY, json.dumps({"E2E Ship": "77,16"}))
+    got = ui(started_on, "2099-04-01T000000", line("Loadout", CargoCapacity=1088),
+             line("Cargo", Vessel="Ship", Count=5), line("LaunchSRV", SRVType="mev_rhino", ID=1),
+             line("Cargo", Vessel="SRV", Count=11))
+    check("20 started after the login: the hold from the journal, not the saved one",
+          got == (11, 5, 1088, "5,1088"), got)
+    got = ui(started_on, "2099-04-02T000000", line("Loadout", CargoCapacity=1088),
+             line("Cargo", Vessel="SRV", Count=3))
+    check("20 a login in the SRV, no ship Cargo in the journal: the saved hold stays",
+          got == (3, 5, 1088, "5,1088"), got)
+    got = ui(started_on, "2099-04-03T000000", line("Loadout", CargoCapacity=16))
+    check("20 another ship, its Cargo not written yet: hold unread",
+          got == (0, None, 16, "5,1088"), got)
+    settings.set("journaldir", JDIR_A)
+    ui(app.move_journal)
+
     # 17. Journal folder
     jdir_c = os.path.join(OUT, "journals-c")
     os.makedirs(jdir_c)

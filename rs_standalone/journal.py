@@ -59,13 +59,16 @@ class Journal:
         self._error = None
 
     def start(self):
-        """Catch up on the newest file without delivering, then send StartUp."""
+        """Catch up on the newest file without delivering, then send StartUp.
+        Returns the entries caught up on."""
         self.path = newest(self.folder)
         logger.info(f"journal: {self.folder}, starting on {self.path}")
-        for entry in self._read():
+        entries = self._read()
+        for entry in entries:
             self._parse(entry)
         if self.running:
             self._send(self._startup())
+        return entries
 
     def poll(self):
         """Deliver what was written since the last poll, following a new file."""

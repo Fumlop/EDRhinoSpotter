@@ -471,8 +471,28 @@ def _ship_hold(cmdr=""):
 
 def cargo_event(entry, cmdr=""):
     """A journal line of `cmdr`: Cargo, CargoTransfer, Loadout into their hold, saved to HOLD_KEY."""
-    hold = _ship_hold(cmdr)
-    if hold.event(entry) and config is not None and _hold_cmdr and hold.free() is not None:
+    if _ship_hold(cmdr).event(entry):
+        _save_hold()
+
+
+def cargo_catch_up(entries, cmdr=""):
+    """The standalone started after the login: the hold from the journal's earlier lines.
+    What they do not say stays as saved: a login in the SRV writes no ship Cargo."""
+    hold, read = _ship_hold(cmdr), cargo.Hold()
+    for entry in entries:
+        read.event(entry)
+    hold.rhino = read.rhino
+    if read.capacity is not None and read.capacity != hold.capacity:
+        hold.used, hold.capacity = None, read.capacity      # another ship than the saved one
+    if read.used is not None:
+        hold.used = read.used
+    _save_hold()
+
+
+def _save_hold():
+    """The hold in use to HOLD_KEY, once it is read and known whose it is."""
+    hold = _ship_hold()
+    if config is not None and _hold_cmdr and hold.free() is not None:
         config.set(HOLD_KEY, json.dumps({**_saved_holds(), _hold_cmdr: f"{hold.used},{hold.capacity}"}))
 
 
