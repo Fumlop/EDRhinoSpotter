@@ -89,6 +89,8 @@ read from the user's Saved Games folder and copied; nothing is written there.
     (`minimap._picked`) and OK writes `rhinospotter_materials` to
     standalone.json and the Material menu offers exactly those; none picked and
     OK deletes the key (`config.delete`) without a raise.
+10b. A redraw waiting (`after_idle(open_scan)`, as Settings OK leaves) while the window draws:
+    drawn after it, no raise. Up to 9.4.0: "bad window path name" from `scan._show_card`.
 11. Stop: lock released, db backup written.
 12. Lock, standalone first: a second `standalone.py` exits 1 with the holder in
     its message and a visible dialog.
@@ -98,7 +100,7 @@ read from the user's Saved Games folder and copied; nothing is written there.
     show the refusal in the panel, take no hotkeys, write nothing.
 17. Journal folder: Browse (askdirectory stood in) to a second folder and OK:
     `journaldir` stored, the next appended line there is delivered, Status.json
-    read from there; Cancel changes nothing; Default clears it.
+    read from there, no journal_entry raise in the log; Cancel changes nothing; Default clears it.
 18. StartUp after the trim carries StarSystem, SystemAddress, Body, BodyID.
 16. Live data untouched: no `standalone.json` or `db\instance.lock` in the live folder, no
     `E2E Rotated System` row in the live db (size/mtime reported only: a running EDMC writes it).
