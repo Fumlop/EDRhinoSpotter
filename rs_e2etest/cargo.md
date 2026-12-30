@@ -21,6 +21,8 @@ for the 3 grabs, about 10 s). Needs `Journal.2026-09-21T211951.01.log` in the ga
 - A saved hold is not moved by a later `CargoTransfer` toship (+56 t) / tosrv (-10 t).
 - After a ship swap (`Loadout` with another CargoCapacity) the old ship's tons are shown against
   the new hold, instead of unread until its `Cargo` Vessel Ship.
+- Two commanders on one PC: one's hold shown for the other, or their transfers added to it
+  (one saved hold for all, up to 9.4.0: 77 t in a 16 t hold).
 - The row is shown in the ship view, or in another SRV.
 - The window does not grow by the row (bars over the shortcuts), or grows outside the Rhino.
 - The Droppoint text in the header runs into the body name or "N ↑" at the smallest map.

@@ -195,8 +195,8 @@ No tkinter anywhere in here.
   (scan._import_strip, under the bookmarks) calls it on the pasted text.
 - **[cargo.py](rs_core/cargo.py)** - tons in the Rhino and the ship's hold from the journal
   (`Cargo` Vessel SRV/Ship, `CargoTransfer`, `Loadout` CargoCapacity); `RHINO_T` 72 t. The minimap
-  keeps one `Hold` and saves used,capacity to `rhinospotter_ship_hold`: a login in the SRV writes
-  no ship `Cargo` until DockSRV. No tkinter.
+  keeps the commander's `Hold` and saves used,capacity per commander to `rhinospotter_ship_holds`
+  (JSON): a login in the SRV writes no ship `Cargo` until DockSRV. No tkinter.
 - **[yields.py](rs_core/yields.py)** - tons refined at a bookmark. One
   `MiningRefined` is 1 t, placed by the Status.json reading at that moment -
   the event carries no position. `ATTRIBUTE_M` is a 175 m radius,

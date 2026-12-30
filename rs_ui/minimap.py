@@ -18,6 +18,7 @@ after new ground at most. A launch within reach of a saved map carries it on.
 
 import base64
 import io
+import json
 import math
 import os
 import pathlib
@@ -61,7 +62,7 @@ WINDOW_KEY = "rhinospotter_minimap_window_xy"    # position as a normal window (
 ZOOM_KEY = "rhinospotter_minimap_zoom"
 SRV_KEY = "rhinospotter_srv_type"
 # The ship's hold as "used,capacity" t: a login in the SRV reads it only at DockSRV (rs_core.cargo).
-HOLD_KEY = "rhinospotter_ship_hold"
+HOLD_KEY = "rhinospotter_ship_holds"         # JSON {commander: "used,capacity"}
 # The materials the lists offer, picked on the settings tab. Not a minimap
 # setting - it lives here because this is the file that draws the settings tab.
 MATERIALS_KEY = "rhinospotter_materials"
@@ -126,7 +127,8 @@ _notice = None           # (text, until monotonic) on the hint line, e.g. "set c
 _writes = store.Debounced(write=coverstore.save)     # one pending save per (body, name)
 _in_srv = False
 _srv_type = None         # SRVType of the last LaunchSRV; None: not seen, read from config
-_hold = None             # cargo.Hold, built from HOLD_KEY on the first journal entry
+_hold = None             # cargo.Hold of _hold_cmdr, built from HOLD_KEY
+_hold_cmdr = ""
 _failed = False          # a draw that raised: stay down until the next launch
 _marks = None            # ((system, body, bookmark revision), [(lat, lon, code, depleted), ...])
 _why = None              # why the map is down, logged when it changes (debug only)
@@ -443,25 +445,35 @@ def srv_event(entry):
         config.set(SRV_KEY, _srv_type)
 
 
-def _ship_hold():
-    """cargo.Hold, seeded from HOLD_KEY the first time."""
-    global _hold
-    if _hold is None:
+def _saved_holds():
+    """HOLD_KEY as a dict; {} when unset or unreadable."""
+    try:
+        saved = json.loads(config.get_str(HOLD_KEY, default="") or "{}")
+    except (AttributeError, ValueError):         # no config; not JSON
+        return {}
+    return saved if isinstance(saved, dict) else {}
+
+
+def _ship_hold(cmdr=""):
+    """The commander's cargo.Hold, seeded from HOLD_KEY the first time and when another
+    commander logs in. Without `cmdr` the one in use."""
+    global _hold, _hold_cmdr
+    if _hold is None or (cmdr and cmdr != _hold_cmdr):
+        _hold_cmdr = cmdr or _hold_cmdr
         used = capacity = None
-        saved = config.get_str(HOLD_KEY, default="") if config is not None else ""
         try:
-            used, capacity = (int(part) for part in saved.split(","))
+            used, capacity = (int(part) for part in str(_saved_holds().get(_hold_cmdr)).split(","))
         except ValueError:
             pass                 # unset or unreadable: unread until the next DockSRV
         _hold = cargo.Hold(used, capacity)
     return _hold
 
 
-def cargo_event(entry):
-    """A journal line: Cargo, CargoTransfer, Loadout into the hold; the hold saved to HOLD_KEY."""
-    hold = _ship_hold()
-    if hold.event(entry) and config is not None and hold.free() is not None:
-        config.set(HOLD_KEY, f"{hold.used},{hold.capacity}")
+def cargo_event(entry, cmdr=""):
+    """A journal line of `cmdr`: Cargo, CargoTransfer, Loadout into their hold, saved to HOLD_KEY."""
+    hold = _ship_hold(cmdr)
+    if hold.event(entry) and config is not None and _hold_cmdr and hold.free() is not None:
+        config.set(HOLD_KEY, json.dumps({**_saved_holds(), _hold_cmdr: f"{hold.used},{hold.capacity}"}))
 
 
 def in_rhino():
