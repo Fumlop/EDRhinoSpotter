@@ -18,7 +18,9 @@ From source: no check.
 import logging
 import logging.handlers
 import os
+import queue
 import sys
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
@@ -30,6 +32,10 @@ OWNER = "RhinoSpotter standalone"
 REDRAW_MS = 1000                # how often a register or bookmark change is looked for
 LOG_BYTES = 1 << 20             # 1 MiB a log file, LOG_KEPT old ones kept
 LOG_KEPT = 2
+COMMANDER_KEY = "rhinospotter_commander"         # absent: any commander
+ANY_COMMANDER = "Any (newest journal)"
+READING = "Reading the journals..."
+LIST_MS = 50                    # how often Settings asks whether the commanders are read
 
 from rs_standalone import config as _config        # noqa: E402
 
@@ -38,7 +44,7 @@ sys.modules["myNotebook"] = tk
 
 from rs_core import database, paths                # noqa: E402
 from rs_core.logging import logger                 # noqa: E402
-from rs_standalone.journal import POLL_MS, Journal, newest  # noqa: E402
+from rs_standalone.journal import POLL_MS, Journal, commanders, newest  # noqa: E402
 from rs_ui import main, minimap, scan, widgets              # noqa: E402
 
 LOG_PATH = os.path.join(database.ROOT, "log", "rhinospotter.log")
@@ -76,6 +82,14 @@ class App:
     def _schedule(self, name, ms, function):
         self.after_ids[name] = self.root.after(ms, function)
 
+    def _start_journal(self):
+        """Tail the newest journal of the folder and commander in the settings; the ship's
+        hold from the lines before the start."""
+        self.journal = Journal(paths.journal_dir(), main.journal_entry,
+                               _config.config.get_str(COMMANDER_KEY))
+        entries = self.journal.start()
+        minimap.cargo_catch_up(entries, self.journal.cmdr or "")
+
     def _poll_journal(self):
         self._schedule("journal", POLL_MS, self._poll_journal)
         try:
@@ -96,7 +110,8 @@ class App:
 
     def open_settings(self):
         """main.prefs in a window with OK and Cancel; OK is EDMC's prefs_changed.
-        Above it the journal folder, `journaldir` in standalone.json."""
+        Above it the journal folder, `journaldir` in standalone.json, and the
+        commander to follow, COMMANDER_KEY."""
         if self.settings is not None and self.settings.winfo_exists():
             self.settings.lift()
             return
@@ -127,18 +142,25 @@ class App:
                          else f"{path}\nNo Journal.*.log in this folder")
         folder.trace_add("write", describe)
         describe()
+        commander = self._commander_row(window, folder)
         main.prefs(window).pack(fill="both", expand=True)
         buttons = tk.Frame(window)
         buttons.pack(fill="x", padx=10, pady=10)
 
         def ok():
             main.prefs_changed()
-            chosen = folder.get().strip()
-            if chosen != (_config.config.get_str("journaldir") or ""):
+            followed = commander.get()
+            moved = False
+            for key, chosen in (("journaldir", folder.get().strip()),
+                                (COMMANDER_KEY, "" if followed == ANY_COMMANDER else followed)):
+                if chosen == (_config.config.get_str(key) or ""):
+                    continue
                 if chosen:
-                    _config.config.set("journaldir", chosen)
+                    _config.config.set(key, chosen)
                 else:
-                    _config.config.delete("journaldir")
+                    _config.config.delete(key)
+                moved = True
+            if moved:
                 self.move_journal()
             window.destroy()
         tk.Button(buttons, text="OK", width=10, command=ok).pack(side="right")
@@ -146,16 +168,93 @@ class App:
             side="right", padx=(0, 6))
         window.bind("<Escape>", lambda event: window.destroy())
 
+    def _commander_row(self, window, folder):
+        """Follow commander: a menu of the commanders in `folder`'s journals, and
+        under it the journal the choice means. Returns its StringVar."""
+        choice = tk.StringVar(value=_config.config.get_str(COMMANDER_KEY) or ANY_COMMANDER)
+        row = tk.Frame(window)
+        row.pack(fill="x", padx=10, pady=(10, 0))
+        tk.Label(row, text="Follow commander").pack(side="left")
+        picker = tk.OptionMenu(row, choice, ANY_COMMANDER)
+        picker.pack(side="right")
+        note = tk.Label(window, anchor="w", justify="left", wraplength=520)
+        note.pack(fill="x", padx=10)
+        journals = {}               # commander -> newest journal, filled while reading
+        reading = True
+        latest = [None]             # the queue of the folder last asked for
+
+        def describe(*_):
+            name = choice.get()
+            path = next((path for known, path in journals.items()
+                         if known.casefold() == name.casefold()), None)
+            if name == ANY_COMMANDER:
+                text = "Follows whoever logged in last"
+            elif path is not None:
+                text = f"Newest journal of {name}: {os.path.basename(path)}"
+            elif reading:
+                text = READING
+            else:
+                text = f"No recent journal of {name} here: nothing is followed until they log in"
+            note.config(text=text)
+
+        def fill():
+            names = set(journals)
+            if choice.get() != ANY_COMMANDER and \
+                    choice.get().casefold() not in {name.casefold() for name in names}:
+                names.add(choice.get())
+            menu = picker["menu"]
+            menu.delete(0, "end")
+            for name in [ANY_COMMANDER, *sorted(names, key=str.casefold)]:
+                menu.add_command(label=name, command=lambda name=name: choice.set(name))
+            if reading:
+                menu.add_command(label=READING, state="disabled")
+            describe()
+
+        def read(*_):
+            """The journals' heads: read on a thread (a cold disk), looked for from Tk."""
+            nonlocal reading
+            journals.clear()
+            reading = True
+            fill()
+            done = latest[0] = queue.SimpleQueue()
+            path = folder.get() or paths.default_dir()
+
+            def work():
+                try:
+                    for found in commanders(path):
+                        done.put(found)
+                except Exception:
+                    logger.exception(f"settings: reading the commanders in {path} failed")
+                done.put(None)
+            threading.Thread(target=work, name="commanders", daemon=True).start()
+            self.root.after(LIST_MS, look, done)
+
+        def look(done):
+            """What the thread found since the last look into the menu; None ends it."""
+            nonlocal reading
+            if done is not latest[0] or not window.winfo_exists():
+                return
+            changed = False
+            while reading and not done.empty():
+                found = done.get()
+                if found is None:
+                    reading = False
+                else:
+                    journals[found[0]] = found[1]
+                changed = True
+            if changed:
+                fill()
+            if reading:
+                self.root.after(LIST_MS, look, done)
+        choice.trace_add("write", describe)
+        folder.trace_add("write", read)
+        read()
+        return choice
+
     def move_journal(self):
-        """Tail the newest journal of paths.journal_dir() again: the folder setting moved."""
+        """Tail again: the folder or the commander setting changed."""
         paths.forget()
         self._start_journal()
-
-    def _start_journal(self):
-        """A Journal on the newest file; the ship's hold from the lines before the start."""
-        self.journal = Journal(paths.journal_dir(), main.journal_entry)
-        entries = self.journal.start()
-        minimap.cargo_catch_up(entries, self.journal.cmdr or "")
 
     def close(self):
         for after_id in self.after_ids.values():
