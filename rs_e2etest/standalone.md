@@ -65,6 +65,20 @@ read from the user's Saved Games folder and copied; nothing is written there.
 - Default clears `journaldir`: the known Saved Games folder again.
 - A folder with no Journal.*.log: stored, and the row says so.
 
+## Follow commander setting
+
+- Only the 50 newest journals are looked through, for the menu and for the tail: a
+  commander further back is not offered, and a stored one is followed again at their next login.
+- The commanders are read on a thread: names join the menu as they are found, last
+  played first, with "Reading the journals..." at its end until all are read. The first
+  build showed nothing until the last one was read: an empty menu for seconds on a cold
+  disk. The harness holds one read back; a menu already open when a name is found is not
+  seen here (Windows shows the names the next time it is opened).
+- Status.json carries no commander: with two games running, the minimap and the arrow
+  can follow the other one. Not checked, not solved.
+- Picking a commander whose last journal ends in Shutdown sends no StartUp: the window
+  keeps the system it showed until they log in.
+
 ## Checks
 
 1. Start: lock file holds "RhinoSpotter standalone"; log file under `log\`.
@@ -89,6 +103,8 @@ read from the user's Saved Games folder and copied; nothing is written there.
     (`minimap._picked`) and OK writes `rhinospotter_materials` to
     standalone.json and the Material menu offers exactly those; none picked and
     OK deletes the key (`config.delete`) without a raise.
+10b. A redraw waiting (`after_idle(open_scan)`, as Settings OK leaves) while the window draws:
+    drawn after it, no raise. Up to 9.4.0: "bad window path name" from `scan._show_card`.
 11. Stop: lock released, db backup written.
 12. Lock, standalone first: a second `standalone.py` exits 1 with the holder in
     its message and a visible dialog.
@@ -98,7 +114,22 @@ read from the user's Saved Games folder and copied; nothing is written there.
     show the refusal in the panel, take no hotkeys, write nothing.
 17. Journal folder: Browse (askdirectory stood in) to a second folder and OK:
     `journaldir` stored, the next appended line there is delivered, Status.json
-    read from there; Cancel changes nothing; Default clears it.
+    read from there, no journal_entry raise in the log; Cancel changes nothing; Default clears it.
+19. Follow commander, two commanders in one folder: with one read held back the menu
+    lists what is found and says it is reading; then Any (default) and both; Cancel stores
+    nothing; a pick and OK store `rhinospotter_commander`, tail that commander's journal
+    though the other's is newer, and show the hold of their ship; another session of the other
+    one is not followed; a new journal is followed only once it names the picked one; part 02
+    and 03 of their session (`Continued`, then a `Fileheader` part 2/3 naming nobody) are
+    followed, part 02 of the other one's is not; a tail started on part 03 (as Settings OK
+    does) has the commander of part 01 as `cmdr` and `minimap._hold_cmdr`; a folder without
+    them says so in Settings, and after OK the main window's status line says `WAITING`
+    until they log in there, also with no bodies (as at a fresh start, `main._register`
+    swapped for an empty one); Any deletes the key. Part B: a fresh process follows the
+    stored commander. Before the merge fixes: part 02 passed over, the status line empty.
+20. Started after the login: the ship's hold (Loadout, Cargo Vessel Ship) and the Rhino's load from
+    the lines before the start; a journal without a ship Cargo keeps the saved hold of the same
+    ship; another ship's is unread. Up to 9.4.0 those lines were skipped: 0 t free on an empty 1088 t.
 18. StartUp after the trim carries StarSystem, SystemAddress, Body, BodyID.
 16. Live data untouched: no `standalone.json` or `db\instance.lock` in the live folder, no
     `E2E Rotated System` row in the live db (size/mtime reported only: a running EDMC writes it).

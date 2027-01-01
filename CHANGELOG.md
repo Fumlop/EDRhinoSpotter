@@ -1,5 +1,22 @@
 # Changelog
 
+## 9.5.0
+
+**Added**
+
+- Standalone: Settings, Follow commander (PR #97, Agoknee). A menu of the commanders in the 50 newest journals; "Any (newest journal)" is the default and works as before. With one picked, another commander logged in for a while (a carrier jump) is not followed. Kept as `rhinospotter_commander` in `standalone.json`. The commanders are read on a thread; the journal folder is listed with `os.scandir` (a poll over 4064 journals 0.02 s, was 0.25 s).
+- Follow commander, after the review: part 02+ of a long session (`Continued`, then a `Fileheader` with `part` 2 and no `Commander`) counts as the commander of its part 01; without it the tail stayed on part 01. A tail started on part 02+ takes that commander as `cmdr`, so the ship hold and bookmarks are theirs. While the picked commander has no journal in the folder, the RhinoData status line says "Waiting for <commander> to log in. To follow someone else: Settings, Follow commander." (`scan.waiting`), also before any body is listed.
+
+**Fixed**
+
+- Minimap cargo row: the ship's hold is saved per commander, key `rhinospotter_ship_holds` (PR #96, Agoknee). One saved hold served every commander: after a login in the SRV the row showed another commander's ship and added transfers to it (77 t in a 16 t hold). The old `rhinospotter_ship_hold` is not carried over: a commander who logs in while in the SRV sees no ship side until the next DockSRV.
+- RhinoData: a redraw asked for while the window draws waits until it is built (PR #96). An `open_scan()` run by `_show_card`'s idle tasks destroyed the card being measured ("bad window path name", the rest of `journal_entry` skipped).
+- Standalone: the ship's hold is read from the journal lines before the start (PR #96). Started after the login it showed the last saved hold (0 t free on an empty 1088 t).
+
+**Tests**
+
+- `standalone_e2e.py` 104/104: 10b (redraw during a draw, 2 builds), 19 (Follow commander, with parts 02/03, the other commander's part 02, a start on part 03, the waiting line with and without bodies), 20 (hold from the lines before the start). With the part-02 start and the empty-state line reverted, those 2 checks fail (102/104). `fold_e2e.py` 43/43, `railfold_e2e.py` 19/19, pytest 511. `resize_e2e.py` 7/8: check 4 (one `_draw` per resize burst) gives 3 draws on 9.4.0 as well.
+
 ## 9.4.0
 
 **Removed**

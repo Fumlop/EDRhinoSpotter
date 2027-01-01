@@ -274,6 +274,7 @@ def wait(until, seconds):
 
 import standalone                                        # noqa: E402
 from rs_core import database, instance, paths           # noqa: E402
+from rs_standalone import journal as standalone_journal  # noqa: E402
 from rs_ui import hotkey, main, minimap, scan            # noqa: E402
 
 assert database.PATH.startswith(ENV_A["LOCALAPPDATA"]), database.PATH
@@ -516,6 +517,68 @@ def part_a():
               "rhinospotter_materials" not in stored_config and not errors,
               errors[0][-200:] if errors else stored_config.get("rhinospotter_materials"))
 
+    # 10b. A redraw waiting while the window draws: Settings OK queues one (main.prefs_changed)
+    def draw_with_one_waiting():
+        scan._panes["look"] = None          # as after a jump: the frames are built anew
+        show_card, frames, built = scan._show_card, scan._frames, []
+
+        def counted(body):
+            """scan._frames runs once per draw that gets past the guard."""
+            built.append(scan._drawing)
+            return frames(body)
+
+        def queued_first(record):
+            """Queued this late, so that nothing before the card's own idle run takes it."""
+            scan._show_card = show_card
+            main._frame.after_idle(main.open_scan)
+            show_card(record)
+        scan._show_card, scan._frames = queued_first, counted
+        try:
+            scan._draw()
+        finally:
+            scan._show_card, scan._frames = show_card, frames
+        whole = bool(scan._panes["card"].winfo_exists()) and scan._panes["look"] is not None
+        return True if whole and len(built) == 2 else (whole, built)
+    try:
+        drawn = ui(draw_with_one_waiting)
+    except Exception as err:                             # noqa: BLE001
+        drawn = err
+    check("10b a redraw waiting during a draw: drawn after it (2 builds), no raise", drawn is True,
+          drawn)
+
+    # 20. Started after the login: the ship's hold from the journal's earlier lines
+    from rs_standalone import config as standalone_config
+    settings, jdir_h = standalone_config.config, os.path.join(OUT, "journals-h")
+    os.makedirs(jdir_h)
+
+    def started_on(stamp, *lines):
+        """(rhino, used, capacity) and the saved pair after a start on a new journal."""
+        time.sleep(0.05)                                 # a later ctime than the one before
+        with open(os.path.join(jdir_h, f"Journal.{stamp}.01.log"), "w", encoding="utf-8") as handle:
+            handle.writelines([line("Fileheader"), line("Commander", Name="E2E Ship"), *lines,
+                               line("Shutdown")])
+        minimap._hold = None                             # a new process
+        app.move_journal()
+        hold = minimap._ship_hold()
+        saved = json.loads(settings.get_str(minimap.HOLD_KEY) or "{}").get("E2E Ship")
+        return hold.rhino, hold.used, hold.capacity, saved
+    settings.set("journaldir", jdir_h)
+    settings.set(minimap.HOLD_KEY, json.dumps({"E2E Ship": "77,16"}))
+    got = ui(started_on, "2099-04-01T000000", line("Loadout", CargoCapacity=1088),
+             line("Cargo", Vessel="Ship", Count=5), line("LaunchSRV", SRVType="mev_rhino", ID=1),
+             line("Cargo", Vessel="SRV", Count=11))
+    check("20 started after the login: the hold from the journal, not the saved one",
+          got == (11, 5, 1088, "5,1088"), got)
+    got = ui(started_on, "2099-04-02T000000", line("Loadout", CargoCapacity=1088),
+             line("Cargo", Vessel="SRV", Count=3))
+    check("20 a login in the SRV, no ship Cargo in the journal: the saved hold stays",
+          got == (3, 5, 1088, "5,1088"), got)
+    got = ui(started_on, "2099-04-03T000000", line("Loadout", CargoCapacity=16))
+    check("20 another ship, its Cargo not written yet: hold unread",
+          got == (0, None, 16, "5,1088"), got)
+    settings.set("journaldir", JDIR_A)
+    ui(app.move_journal)
+
     # 17. Journal folder
     jdir_c = os.path.join(OUT, "journals-c")
     os.makedirs(jdir_c)
@@ -545,11 +608,16 @@ def part_a():
     check("17 OK: tailing the new folder's newest journal, Status.json from there",
           ui(lambda: (app.journal.path, paths.journal_dir())) == (journal_c, jdir_c),
           ui(lambda: (app.journal.path, paths.journal_dir())))
+    with open(standalone.LOG_PATH, encoding="utf-8") as handle:
+        raised = [text.strip() for text in handle if "journal_entry raised" in text]
+    check("17 OK: the new folder's StartUp went through, no redraw inside a redraw",
+          not raised, raised[:1])
     delivered.clear()
     with open(journal_c, "a", encoding="utf-8", newline="") as handle:
         handle.write(line("Music", MusicTrack="E2E_folder_c"))
     check("17 a line appended there is delivered",
           wait(lambda: any(d[2].get("MusicTrack") == "E2E_folder_c" for d in delivered), 4))
+    follow_commander(find, settings_button, jdir_c)
     ui(app.open_settings)
     ui(settings_button("Default").invoke)
     ui(settings_button("OK").invoke)
@@ -573,6 +641,211 @@ def part_a():
     for combo in HOTKEYS.values():
         if not free_before[combo]:
             check(f"11 {combo} free after stop", probe(combo) == 0)
+
+
+def session(folder, stamp, cmdr, *events):
+    """A new Journal.<stamp>.01.log in `folder`; `cmdr` None: only its Fileheader.
+    A pause first: newest() goes by ctime."""
+    time.sleep(0.05)
+    path = os.path.join(folder, f"Journal.{stamp}.01.log")
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(line("Fileheader", part=1, gameversion="4.2.0.0", build="r1"))
+        if cmdr:
+            handle.write(line("Commander", FID="F1", Name=cmdr))
+            handle.write(line("LoadGame", Commander=cmdr, FID="F1"))
+        handle.writelines(events)
+    return path
+
+
+def follow_commander(find, settings_button, empty_of_miner):
+    """19. Two commanders in one folder, picked through the Settings menu."""
+    import tkinter as tk
+    any_one = standalone.ANY_COMMANDER
+    folder = os.path.join(OUT, "journals-d")
+    os.makedirs(folder)
+    miner = session(folder, "2099-02-01T000000", "E2E Miner", line("Loadout", CargoCapacity=1088),
+                    line("Cargo", Vessel="Ship", Count=5))
+    hauler = session(folder, "2099-02-02T000000", "E2E Hauler", line("Loadout", CargoCapacity=16),
+                     line("Cargo", Vessel="Ship", Count=8))
+
+    def free():
+        return ui(lambda: minimap._ship_hold().free())
+
+    def stored():
+        with open(os.path.join(ROOT_A, "standalone.json"), encoding="utf-8") as handle:
+            return json.load(handle).get("rhinospotter_commander")
+
+    def picker():
+        """The OptionMenu beside the Follow commander label."""
+        label = find(app.settings, tk.Label, "Follow commander")
+        return next(w for w in label.master.winfo_children() if isinstance(w, tk.OptionMenu))
+
+    def offered():
+        menu = picker()["menu"]
+        return [menu.entrycget(i, "label") for i in range(menu.index("end") + 1)]
+
+    def pick(name):
+        ui(lambda: picker()["menu"].invoke(offered().index(name)))
+
+    def says(text):
+        return ui_wait(lambda: find(app.settings, tk.Label, text) is not None, 5)
+
+    def browse(to):
+        standalone.filedialog.askdirectory = lambda **kw: to
+        ui(app.open_settings)
+        ui(settings_button("Browse...").invoke)
+
+    def tracks():
+        return [d[2].get("MusicTrack") for d in delivered if d[0] == "Music"]
+
+    def add(path, text):
+        with open(path, "a", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+
+    crowd = os.path.join(OUT, "journals-e")
+    os.makedirs(crowd)
+    session(crowd, "2099-03-01T000000", "E2E Long Gone")
+    for minute in range(standalone_journal.RECENT):
+        session(crowd, f"2099-03-02T00{minute:02}00", "E2E Hauler")
+    browse(crowd)
+    ui_wait(lambda: standalone.READING not in offered(), 5)
+    check("19 a commander older than the 50 newest journals is not listed",
+          ui(offered) == [any_one, "E2E Hauler"], ui(offered))
+    ui(settings_button("Cancel").invoke)
+
+    # A cold disk: the oldest journal's read is held until the harness lets it go.
+    real, gate = standalone_journal.commander_of, threading.Event()
+
+    def held(path):
+        if path == miner:
+            gate.wait(20)
+        return real(path)
+    standalone_journal.commander_of = held
+    browse(folder)
+    partly = [any_one, "E2E Hauler", standalone.READING]
+    check("19 still reading: the commanders found so far, and a line saying so",
+          ui_wait(lambda: offered() == partly, 5), ui(offered))
+    gate.set()
+    standalone_journal.commander_of = real
+    ui_wait(lambda: len(offered()) == 3 and standalone.READING not in offered(), 5)
+    ui(settings_button("Cancel").invoke)
+
+    browse(folder)
+    both = [any_one, "E2E Hauler", "E2E Miner"]
+    check("19 the menu lists Any and the folder's commanders",
+          ui_wait(lambda: offered() == both, 5), ui(offered))
+    check("19 Any is the default", ui(lambda: picker().cget("text")) == any_one)
+    pick("E2E Miner")
+    check("19 the row names the picked commander's newest journal",
+          says(f"Newest journal of E2E Miner: {os.path.basename(miner)}"))
+    ui(settings_button("Cancel").invoke)
+    check("19 Cancel: nothing stored", stored() is None, stored())
+
+    browse(folder)
+    ui(settings_button("OK").invoke)
+    check("19 Any: the newest journal, whoever's", ui(lambda: app.journal.path) == hauler)
+    check("19 Any: that commander's ship, 8 t free", free() == 8, free())
+    ui(app.open_settings)
+    ui_wait(lambda: offered() == both, 5)
+    pick("E2E Miner")
+    ui(settings_button("OK").invoke)
+    check("19 OK: the commander stored", stored() == "E2E Miner", stored())
+    check("19 OK: tailing that commander's journal, not the newest",
+          ui(lambda: app.journal.path) == miner, ui(lambda: app.journal.path))
+    check("19 OK: the picked commander's ship, 1083 t free", free() == 1083, free())
+
+    delivered.clear()
+    session(folder, "2099-02-03T000000", "E2E Hauler", line("Music", MusicTrack="E2E_hauler"))
+    time.sleep(2.5)
+    add(miner, line("Music", MusicTrack="E2E_miner"))
+    check("19 another commander's session: not followed, the picked one's carries on",
+          wait(lambda: "E2E_miner" in tracks(), 4) and "E2E_hauler" not in tracks()
+          and ui(lambda: app.journal.path) == miner and ui(lambda: main._cmdr) == "E2E Miner",
+          tracks())
+
+    again = session(folder, "2099-02-04T000000", None)
+    time.sleep(2.5)
+    check("19 a new journal naming nobody yet is not followed",
+          ui(lambda: app.journal.path) == miner)
+    add(again, line("Commander", FID="F1", Name="E2E Miner")
+        + line("Music", MusicTrack="E2E_again"))
+    check("19 followed once it names the picked commander",
+          wait(lambda: "E2E_again" in tracks(), 4) and ui(lambda: app.journal.path) == again)
+
+    def split(path, track):
+        """The game splits a long session: Continued ends part NN, part NN+1 names nobody."""
+        stem, number = path[:-len(".01.log")], int(path[-len("01.log"):-len(".log")])
+        add(path, line("Continued", Part=number + 1))
+        following = f"{stem}.{number + 1:02d}.log"
+        time.sleep(0.05)
+        with open(following, "w", encoding="utf-8", newline="") as handle:
+            handle.write(line("Fileheader", part=number + 1, gameversion="4.2.0.0", build="r1"))
+            handle.write(line("Music", MusicTrack=track))
+        return following
+    part2 = split(again, "E2E_part2")
+    check("19 part 02 of the picked commander's session is followed",
+          wait(lambda: "E2E_part2" in tracks(), 4) and ui(lambda: app.journal.path) == part2,
+          (tracks(), ui(lambda: app.journal.path)))
+    hauler2 = split(session(folder, "2099-02-05T000000", "E2E Hauler"), "E2E_hauler2")
+    time.sleep(2.5)
+    check("19 part 02 of the other commander's session is passed over",
+          "E2E_hauler2" not in tracks() and ui(lambda: app.journal.path) == part2,
+          (tracks(), os.path.basename(hauler2)))
+    part3 = split(part2, "E2E_part3")
+    check("19 part 03 after part 02: still the picked commander, followed",
+          wait(lambda: "E2E_part3" in tracks(), 4) and ui(lambda: app.journal.path) == part3,
+          (tracks(), ui(lambda: app.journal.path)))
+    ui(app.move_journal)                # what Settings OK does: the tail starts on part 03
+    started = ui(lambda: (app.journal.path, app.journal.cmdr, minimap._hold_cmdr))
+    check("19 a start on part 03: the commander of part 01, whose hold is shown",
+          started == (part3, "E2E Miner", "E2E Miner"), started)
+
+    def status_line():
+        return ui(lambda: scan._status_label.cget("text"))
+    check("19 journal found: the status line shows the key hint",
+          "Waiting for" not in status_line(), status_line())
+
+    ui(app.open_settings)
+    check("19 Settings opened again: the choice is shown",
+          ui(lambda: picker().cget("text")) == "E2E Miner")
+    ui(settings_button("Cancel").invoke)
+    browse(empty_of_miner)
+    check("19 a folder without that commander: the row says so",
+          says("No recent journal of E2E Miner"))
+    check("19 the choice stays in the menu there", "E2E Miner" in ui(offered), ui(offered))
+    ui(settings_button("OK").invoke)
+    check("19 OK there: no journal tailed", ui(lambda: app.journal.path) is None,
+          ui(lambda: app.journal.path))
+    waiting = standalone.WAITING.format("E2E Miner")
+    check("19 the main window's status line says whom it waits for and how to change it",
+          ui_wait(lambda: scan._status_label.cget("text") == waiting, 4), status_line())
+
+    def fresh():
+        """As at a fresh start: no bodies yet, RhinoData shows its empty box."""
+        kept, main._register = main._register, main.bodies.Register()
+        try:
+            main.open_scan()
+            return scan._status_label.cget("text")
+        finally:
+            main._register = kept
+            main.open_scan()
+    shown = ui(fresh)
+    check("19 no bodies yet (as at a fresh start): the status line says it too", shown == waiting,
+          shown)
+    back = session(empty_of_miner, "2099-01-02T000000", "E2E Miner",
+                   line("Music", MusicTrack="E2E_back"))
+    check("19 the commander logs in there: followed, the status line back to the key hint",
+          wait(lambda: "E2E_back" in tracks(), 4) and ui(lambda: app.journal.path) == back
+          and ui_wait(lambda: "Waiting for" not in scan._status_label.cget("text"), 4),
+          (tracks(), status_line()))
+
+    ui(app.open_settings)
+    ui_wait(lambda: standalone.READING not in offered(), 5)
+    pick(any_one)
+    ui(settings_button("OK").invoke)
+    check("19 Any + OK: the key deleted", stored() is None, stored())
+    check("19 Any + OK: the folder's newest journal again", ui(lambda: app.journal.path) == back,
+          ui(lambda: app.journal.path))
 
 
 def driver():
@@ -601,7 +874,10 @@ ENV_B, ROOT_B, JDIR_B = env_for("b")
 LOCK_B = os.path.join(ROOT_B, "db", "instance.lock")
 os.makedirs(ROOT_B)
 with open(os.path.join(ROOT_B, "standalone.json"), "w", encoding="utf-8") as handle:
-    json.dump(dict(HOTKEYS, journaldir=JDIR_B), handle)   # not the user's Ctrl+Alt defaults
+    json.dump(dict(HOTKEYS, journaldir=JDIR_B,            # not the user's Ctrl+Alt defaults
+                   rhinospotter_commander="E2E Miner"), handle)
+MINER_B = session(JDIR_B, "2099-02-01T000000", "E2E Miner", line("Shutdown"))
+session(JDIR_B, "2099-02-02T000000", "E2E Hauler", line("Shutdown"))
 children = []
 
 
@@ -692,6 +968,16 @@ def part_b():
     first = spawn([PY, STANDALONE], ENV_B)
     held = wait(lambda: holds_lock(first), 30)
     check("12 first standalone holds the lock", held, lock_text())
+    log_b = os.path.join(ROOT_B, "log", "rhinospotter.log")
+
+    def starting():
+        try:
+            with open(log_b, encoding="utf-8") as handle:
+                return next((text for text in handle if "starting on" in text), "")
+        except OSError:
+            return ""
+    check("19 a fresh start follows the stored commander",
+          os.path.basename(MINER_B) in wait(starting, 15), starting().strip()[-160:])
     refused("12", "RhinoSpotter standalone")
 
     # 15. standalone first, the EDMC hooks refused

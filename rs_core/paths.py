@@ -104,6 +104,11 @@ def _fallback():
             return os.path.expanduser(str(default))
     except (AttributeError, OSError):
         pass
+    return default_dir()
+
+
+def default_dir():
+    """Steps 4-5 of _lookup(): the folder without any setting."""
     saved = _saved_games()
     if saved:
         return os.path.join(saved, GAME_SUBDIR)

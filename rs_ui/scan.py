@@ -101,9 +101,26 @@ HINT = "Up / Down pick a bookmark.  Enter guides you there.  F2 edits it."
 
 
 def _hint():
-    """HINT, then the Bookmark hotkey: '  Ctrl+Alt+X bookmarks where the SRV stands.'"""
+    """_waiting, else HINT and the Bookmark hotkey:
+    '  Ctrl+Alt+X bookmarks where the SRV stands.'"""
+    if _waiting:
+        return _waiting
+
     return HINT + (f"  {_bookmark_key} bookmarks where the SRV stands." if _bookmark_key else "")
 
+
+def waiting(text):
+    """standalone.py: `text` on the status line in place of HINT; "" puts HINT back."""
+    global _waiting
+    if text == _waiting:
+        return
+
+    _waiting = text
+    _draw()
+
+
+_drawing = False         # _draw is replacing the panes
+_draw_again = False      # a _draw asked for meanwhile
 _window = None           # only ever one, so the button cannot bury the panel
 _host = None             # standalone.py: the root drawn into instead of a Toplevel
 _dock = None             # the panel frame, a child of the window, kept across draws
@@ -113,6 +130,7 @@ _on_select = None        # main._pick_materials(parent), the gear beside MATERIA
 _on_settings = None      # standalone open_settings: Settings at the foot of the rail; None: none
 _bookmark_key = ""       # the Bookmark hotkey as Settings has it, named on the status line
 _status_label = None     # the middle pane's status line, see _middle()
+_waiting = ""            # standalone.py: the followed commander has no journal, see waiting()
 _base_width = _base_height = None      # px, as _size() set the window: the card grows past the width
 _sizing = False           # True from _size() to the first settle() of _on_resize
 _resize_job = None       # the pending after() of _on_resize
@@ -601,8 +619,15 @@ def _pack_dock(parent, **where):
 def _draw():
     """The window as _state has it. The frames, the panel, the status line and the import box stay
     (_frames); heading, list and card are built anew, the rail only when it would say something
-    else. What is replaced stays in sight until the new one is built (_swap)."""
+    else. What is replaced stays in sight until the new one is built (_swap).
+
+    _show_card runs waiting idle tasks: an open_scan() among them would draw inside this draw
+    and destroy the card it is measuring. Such a draw waits until this one is built."""
+    global _drawing, _draw_again
     if _window is None or not _window.winfo_exists() or _scan is None:
+        return
+    if _drawing:
+        _draw_again = True
         return
 
     _panes.update(stamp=None, state=None)  # a draw that raises leaves none for _unhide to trust
@@ -633,16 +658,23 @@ def _draw():
                   + (f" - {focus}" if focus else ""))
 
     with widgets.still(_window, _restore_scroll):
-        look = _frames(body)
-        _panes["revision"] = revision
-        for drawn in (_mined, _spent_labels, _rows, _sections, _order):
-            drawn.clear()
-        _draw_rail(register, listed, body)
-        picked = _middle(_panes["middle"], register, sheet, focus, body, records, groups, maps,
-                         materials, others=bool(listed))
-        _panes.update(register=register, sheet=sheet, body=body, maps=maps)
-        _show_card(picked)
-        _panes["look"] = look           # last: after an error above, the next draw starts anew
+        _drawing, _draw_again = True, False
+        try:
+            look = _frames(body)
+            _panes["revision"] = revision
+            for drawn in (_mined, _spent_labels, _rows, _sections, _order):
+                drawn.clear()
+            _draw_rail(register, listed, body)
+            picked = _middle(_panes["middle"], register, sheet, focus, body, records, groups, maps,
+                             materials, others=bool(listed))
+            _panes.update(register=register, sheet=sheet, body=body, maps=maps)
+            _show_card(picked)
+            _panes["look"] = look       # last: after an error above, the next draw starts anew
+        finally:
+            _drawing = False
+        if _draw_again:                 # inside this still(): painted once
+            _draw()
+            return
     if _window.state() == "withdrawn":      # what _unhide compares; ~5 ms, hidden draws only
         _panes.update(stamp=stamp, state=_picked_state())
 
@@ -1278,7 +1310,7 @@ def _middle(parent, register, sheet, focus, body, records, groups, maps, materia
     if body is None:
         _pack_dock(parent)
         _empty(parent, register, focus, others)
-        _status_line(parent, "")
+        _status_line(parent, _waiting)
         _import_strip(parent)
         return None
 
