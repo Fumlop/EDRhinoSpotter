@@ -516,6 +516,61 @@ def part_a():
               "rhinospotter_materials" not in stored_config and not errors,
               errors[0][-200:] if errors else stored_config.get("rhinospotter_materials"))
 
+    # 10b. A redraw waiting while the window draws: Settings OK queues one (main.prefs_changed)
+    def draw_with_one_waiting():
+        scan._panes["look"] = None          # as after a jump: the frames are built anew
+        show_card = scan._show_card
+
+        def queued_first(record):
+            """Queued this late, so that nothing before the card's own idle run takes it."""
+            scan._show_card = show_card
+            main._frame.after_idle(main.open_scan)
+            show_card(record)
+        scan._show_card = queued_first
+        try:
+            scan._draw()
+        finally:
+            scan._show_card = show_card
+        return bool(scan._panes["card"].winfo_exists()) and scan._panes["look"] is not None
+    try:
+        drawn = ui(draw_with_one_waiting)
+    except Exception as err:                             # noqa: BLE001
+        drawn = err
+    check("10b a redraw waiting during a draw: drawn after it, no raise", drawn is True, drawn)
+
+    # 20. Started after the login: the ship's hold from the journal's earlier lines
+    from rs_standalone import config as standalone_config
+    settings, jdir_h = standalone_config.config, os.path.join(OUT, "journals-h")
+    os.makedirs(jdir_h)
+
+    def started_on(stamp, *lines):
+        """(rhino, used, capacity) and the saved pair after a start on a new journal."""
+        time.sleep(0.05)                                 # a later ctime than the one before
+        with open(os.path.join(jdir_h, f"Journal.{stamp}.01.log"), "w", encoding="utf-8") as handle:
+            handle.writelines([line("Fileheader"), line("Commander", Name="E2E Ship"), *lines,
+                               line("Shutdown")])
+        minimap._hold = None                             # a new process
+        app.move_journal()
+        hold = minimap._ship_hold()
+        saved = json.loads(settings.get_str(minimap.HOLD_KEY) or "{}").get("E2E Ship")
+        return hold.rhino, hold.used, hold.capacity, saved
+    settings.set("journaldir", jdir_h)
+    settings.set(minimap.HOLD_KEY, json.dumps({"E2E Ship": "77,16"}))
+    got = ui(started_on, "2099-04-01T000000", line("Loadout", CargoCapacity=1088),
+             line("Cargo", Vessel="Ship", Count=5), line("LaunchSRV", SRVType="mev_rhino", ID=1),
+             line("Cargo", Vessel="SRV", Count=11))
+    check("20 started after the login: the hold from the journal, not the saved one",
+          got == (11, 5, 1088, "5,1088"), got)
+    got = ui(started_on, "2099-04-02T000000", line("Loadout", CargoCapacity=1088),
+             line("Cargo", Vessel="SRV", Count=3))
+    check("20 a login in the SRV, no ship Cargo in the journal: the saved hold stays",
+          got == (3, 5, 1088, "5,1088"), got)
+    got = ui(started_on, "2099-04-03T000000", line("Loadout", CargoCapacity=16))
+    check("20 another ship, its Cargo not written yet: hold unread",
+          got == (0, None, 16, "5,1088"), got)
+    settings.set("journaldir", JDIR_A)
+    ui(app.move_journal)
+
     # 17. Journal folder
     jdir_c = os.path.join(OUT, "journals-c")
     os.makedirs(jdir_c)
@@ -545,6 +600,10 @@ def part_a():
     check("17 OK: tailing the new folder's newest journal, Status.json from there",
           ui(lambda: (app.journal.path, paths.journal_dir())) == (journal_c, jdir_c),
           ui(lambda: (app.journal.path, paths.journal_dir())))
+    with open(standalone.LOG_PATH, encoding="utf-8") as handle:
+        raised = [text.strip() for text in handle if "journal_entry raised" in text]
+    check("17 OK: the new folder's StartUp went through, no redraw inside a redraw",
+          not raised, raised[:1])
     delivered.clear()
     with open(journal_c, "a", encoding="utf-8", newline="") as handle:
         handle.write(line("Music", MusicTrack="E2E_folder_c"))

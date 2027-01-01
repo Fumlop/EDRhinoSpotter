@@ -39,7 +39,7 @@ sys.modules["myNotebook"] = tk
 from rs_core import database, paths                # noqa: E402
 from rs_core.logging import logger                 # noqa: E402
 from rs_standalone.journal import POLL_MS, Journal, newest  # noqa: E402
-from rs_ui import main, scan, widgets              # noqa: E402
+from rs_ui import main, minimap, scan, widgets              # noqa: E402
 
 LOG_PATH = os.path.join(database.ROOT, "log", "rhinospotter.log")
 
@@ -68,8 +68,7 @@ class App:
         widgets.restyle(self.dock.line)
         scan.host(root, self.dock, on_settings=self.open_settings)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        self.journal = Journal(paths.journal_dir(), main.journal_entry)
-        self.journal.start()
+        self._start_journal()
         main.open_scan()
         self._schedule("journal", POLL_MS, self._poll_journal)
         self._schedule("redraw", REDRAW_MS, self._redraw_on_change)
@@ -150,8 +149,13 @@ class App:
     def move_journal(self):
         """Tail the newest journal of paths.journal_dir() again: the folder setting moved."""
         paths.forget()
+        self._start_journal()
+
+    def _start_journal(self):
+        """A Journal on the newest file; the ship's hold from the lines before the start."""
         self.journal = Journal(paths.journal_dir(), main.journal_entry)
-        self.journal.start()
+        entries = self.journal.start()
+        minimap.cargo_catch_up(entries, self.journal.cmdr or "")
 
     def close(self):
         for after_id in self.after_ids.values():

@@ -87,8 +87,13 @@ def replay(minimap, load):
     return seen
 
 
-def feed(load, entry):
-    load.journal_entry("E2E", False, SYSTEM, None, entry, {})
+def feed(load, entry, cmdr="E2E"):
+    load.journal_entry(cmdr, False, SYSTEM, None, entry, {})
+
+
+def saved(config, minimap, cmdr="E2E"):
+    """The commander's "used,capacity" in the config, or None."""
+    return json.loads(config.values.get(minimap.HOLD_KEY) or "{}").get(cmdr)
 
 
 def texts(canvas):
@@ -121,7 +126,7 @@ def run():
           seen["before_dock_srv"] == (None, 1282), f"{seen['before_dock_srv']}")
     check("1d after DockSRV: 171 t of 1282 t, 1111 t free", (hold.used, hold.capacity, hold.free())
           == (171, 1282, 1111), f"{hold.used}, {hold.capacity}, {hold.free()}")
-    check("1e hold saved to config", config.values.get(minimap.HOLD_KEY) == "171,1282",
+    check("1e hold saved to config", saved(config, minimap) == "171,1282",
           f"{config.values.get(minimap.HOLD_KEY)!r}")
     check("1f last LaunchSRV was the Rhino", minimap.in_rhino(), minimap._srv_type)
 
@@ -134,17 +139,31 @@ def run():
         {"Type": "diamond", "Count": 56, "Direction": "toship"}]}, {})
     load.journal_entry("E2E", False, SYSTEM, None, {"event": "CargoTransfer", "Transfers": [
         {"Type": "diamond", "Count": 10, "Direction": "tosrv"}]}, {})
-    saved = lambda: config.values[minimap.HOLD_KEY]                     # noqa: E731
-    check("2b toship +56, tosrv -10: 217 t used, saved", (hold.used, saved()) == (217, "217,1282"),
-          f"{hold.used}, {saved()}")
+    check("2b toship +56, tosrv -10: 217 t used, saved", (hold.used, saved(config, minimap)) == (217, "217,1282"),
+          f"{hold.used}, {saved(config, minimap)}")
 
     feed(load, {"event": "Loadout", "CargoCapacity": 256})
     check("2c Loadout of another hold size: hold unread, saved pair kept",
-          (hold.used, hold.free(), config.values[minimap.HOLD_KEY]) == (None, None, "217,1282"),
-          f"{hold.used}, {hold.free()}, {config.values[minimap.HOLD_KEY]}")
+          (hold.used, hold.free(), saved(config, minimap)) == (None, None, "217,1282"),
+          f"{hold.used}, {hold.free()}, {saved(config, minimap)}")
     feed(load, {"event": "Cargo", "Vessel": "Ship", "Count": 40})
-    check("2d its Cargo Vessel Ship: 216 t free, saved", (hold.free(), saved()) == (216, "40,256"),
-          f"{hold.free()}, {saved()}")
+    check("2d its Cargo Vessel Ship: 216 t free, saved", (hold.free(), saved(config, minimap)) == (216, "40,256"),
+          f"{hold.free()}, {saved(config, minimap)}")
+
+    # 2e-2g. Another commander logs in, in the SRV, then in a ship; the first comes back.
+    feed(load, {"event": "Cargo", "Vessel": "SRV", "Count": 11}, "E2E Other")
+    other = minimap._ship_hold()
+    check("2e another commander in the SRV: hold unread, not the first one's",
+          (other.rhino, other.used, other.free()) == (11, None, None),
+          f"{other.rhino}, {other.used}, {other.free()}")
+    feed(load, {"event": "Loadout", "CargoCapacity": 16}, "E2E Other")
+    feed(load, {"event": "Cargo", "Vessel": "Ship", "Count": 8}, "E2E Other")
+    check("2f both holds saved", (saved(config, minimap), saved(config, minimap, "E2E Other"))
+          == ("40,256", "8,16"), config.values[minimap.HOLD_KEY])
+    feed(load, {"event": "Cargo", "Vessel": "SRV", "Count": 5})
+    hold = minimap._ship_hold()
+    check("2g the first one back in the SRV: their own hold, 216 t free",
+          (hold.rhino, hold.free()) == (5, 216), f"{hold.rhino}, {hold.free()}")
     hold.used, hold.capacity = 217, 1282
 
     # 3. The window, through the real _show_map.
