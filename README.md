@@ -38,6 +38,12 @@ Updates: when a new version is out, the **Bookmark** button reads **Update**. Pr
 
 Both versions share the same bookmarks. Only one can run at a time; the second one tells you which one is open.
 
+**Two commanders on one PC** (without EDMC): press **Settings** and pick yours under **Follow commander**.
+RhinoSpotter then stays with that commander while another one logs in, for a quick carrier jump for example.
+The list holds the commanders of your 50 newest journals; one missing there shows up after logging in.
+Run only one copy of the game while mining: with both running, the minimap and the arrow can still follow the other
+commander, because the game writes both positions to the same file.
+
 ## Your first mining run
 
 1. **Jump into a system and honk** (discovery scan). The bodies load by themselves.

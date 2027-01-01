@@ -65,6 +65,20 @@ read from the user's Saved Games folder and copied; nothing is written there.
 - Default clears `journaldir`: the known Saved Games folder again.
 - A folder with no Journal.*.log: stored, and the row says so.
 
+## Follow commander setting
+
+- Only the 50 newest journals are looked through, for the menu and for the tail: a
+  commander further back is not offered, and a stored one is followed again at their next login.
+- The commanders are read on a thread: names join the menu as they are found, last
+  played first, with "Reading the journals..." at its end until all are read. The first
+  build showed nothing until the last one was read: an empty menu for seconds on a cold
+  disk. The harness holds one read back; a menu already open when a name is found is not
+  seen here (Windows shows the names the next time it is opened).
+- Status.json carries no commander: with two games running, the minimap and the arrow
+  can follow the other one. Not checked, not solved.
+- Picking a commander whose last journal ends in Shutdown sends no StartUp: the window
+  keeps the system it showed until they log in.
+
 ## Checks
 
 1. Start: lock file holds "RhinoSpotter standalone"; log file under `log\`.
@@ -101,6 +115,13 @@ read from the user's Saved Games folder and copied; nothing is written there.
 17. Journal folder: Browse (askdirectory stood in) to a second folder and OK:
     `journaldir` stored, the next appended line there is delivered, Status.json
     read from there, no journal_entry raise in the log; Cancel changes nothing; Default clears it.
+19. Follow commander, two commanders in one folder: with one read held back the menu
+    lists what is found and says it is reading; then Any (default) and both; Cancel stores
+    nothing; a pick and OK store `rhinospotter_commander`, tail that commander's journal
+    though the other's is newer, and show the hold of their ship; another session of the other
+    one is not followed; a new journal is followed only once it names the picked one; a
+    folder without them says so; Any deletes the key. Part B: a fresh process follows
+    the stored commander.
 20. Started after the login: the ship's hold (Loadout, Cargo Vessel Ship) and the Rhino's load from
     the lines before the start; a journal without a ship Cargo keeps the saved hold of the same
     ship; another ship's is unread. Up to 9.4.0 those lines were skipped: 0 t free on an empty 1088 t.

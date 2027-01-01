@@ -5,7 +5,8 @@ standalone.py puts this module in sys.modules["config"] before rs_ui loads, so
 rs_core/paths.py gets `config` below. No `appname` here: rs_core/logging.py
 takes its outside-EDMC branch.
 
-Keys as in EDMC (rhinospotter_*), plus `journaldir` read by rs_core/paths.py.
+Keys as in EDMC (rhinospotter_*), plus `journaldir` read by rs_core/paths.py
+and `rhinospotter_commander` (Follow commander) read by standalone.py.
 Every set() rewrites the file through rs_core.atomic.
 
 No tkinter.
