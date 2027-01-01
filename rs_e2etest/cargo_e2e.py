@@ -139,7 +139,8 @@ def run():
         {"Type": "diamond", "Count": 56, "Direction": "toship"}]}, {})
     load.journal_entry("E2E", False, SYSTEM, None, {"event": "CargoTransfer", "Transfers": [
         {"Type": "diamond", "Count": 10, "Direction": "tosrv"}]}, {})
-    check("2b toship +56, tosrv -10: 217 t used, saved", (hold.used, saved(config, minimap)) == (217, "217,1282"),
+    check("2b toship +56, tosrv -10: 217 t used, saved",
+          (hold.used, saved(config, minimap)) == (217, "217,1282"),
           f"{hold.used}, {saved(config, minimap)}")
 
     feed(load, {"event": "Loadout", "CargoCapacity": 256})
@@ -147,7 +148,8 @@ def run():
           (hold.used, hold.free(), saved(config, minimap)) == (None, None, "217,1282"),
           f"{hold.used}, {hold.free()}, {saved(config, minimap)}")
     feed(load, {"event": "Cargo", "Vessel": "Ship", "Count": 40})
-    check("2d its Cargo Vessel Ship: 216 t free, saved", (hold.free(), saved(config, minimap)) == (216, "40,256"),
+    check("2d its Cargo Vessel Ship: 216 t free, saved",
+          (hold.free(), saved(config, minimap)) == (216, "40,256"),
           f"{hold.free()}, {saved(config, minimap)}")
 
     # 2e-2g. Another commander logs in, in the SRV, then in a ship; the first comes back.

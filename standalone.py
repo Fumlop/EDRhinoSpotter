@@ -35,6 +35,7 @@ LOG_KEPT = 2
 COMMANDER_KEY = "rhinospotter_commander"         # absent: any commander
 ANY_COMMANDER = "Any (newest journal)"
 READING = "Reading the journals..."
+WAITING = "Waiting for {} to log in. To follow someone else: Settings, Follow commander."
 LIST_MS = 50                    # how often Settings asks whether the commanders are read
 
 from rs_standalone import config as _config        # noqa: E402
@@ -89,6 +90,12 @@ class App:
                                _config.config.get_str(COMMANDER_KEY))
         entries = self.journal.start()
         minimap.cargo_catch_up(entries, self.journal.cmdr or "")
+        self._tell_waiting()
+
+    def _tell_waiting(self):
+        """WAITING on the status line while the followed commander has no journal here."""
+        name = self.journal.commander
+        scan.waiting(WAITING.format(name) if name and self.journal.path is None else "")
 
     def _poll_journal(self):
         self._schedule("journal", POLL_MS, self._poll_journal)
@@ -96,6 +103,7 @@ class App:
             self.journal.poll()
         except Exception:
             logger.exception("journal poll failed")
+        self._tell_waiting()
 
     def _redraw_on_change(self):
         """Draw the window again when the register's system or body count, or the
@@ -217,7 +225,7 @@ class App:
             reading = True
             fill()
             done = latest[0] = queue.SimpleQueue()
-            path = folder.get() or paths.default_dir()
+            path = folder.get().strip() or paths.default_dir()
 
             def work():
                 try:

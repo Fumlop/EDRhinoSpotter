@@ -119,9 +119,14 @@ read from the user's Saved Games folder and copied; nothing is written there.
     lists what is found and says it is reading; then Any (default) and both; Cancel stores
     nothing; a pick and OK store `rhinospotter_commander`, tail that commander's journal
     though the other's is newer, and show the hold of their ship; another session of the other
-    one is not followed; a new journal is followed only once it names the picked one; a
-    folder without them says so; Any deletes the key. Part B: a fresh process follows
-    the stored commander.
+    one is not followed; a new journal is followed only once it names the picked one; part 02
+    and 03 of their session (`Continued`, then a `Fileheader` part 2/3 naming nobody) are
+    followed, part 02 of the other one's is not; a tail started on part 03 (as Settings OK
+    does) has the commander of part 01 as `cmdr` and `minimap._hold_cmdr`; a folder without
+    them says so in Settings, and after OK the main window's status line says `WAITING`
+    until they log in there, also with no bodies (as at a fresh start, `main._register`
+    swapped for an empty one); Any deletes the key. Part B: a fresh process follows the
+    stored commander. Before the merge fixes: part 02 passed over, the status line empty.
 20. Started after the login: the ship's hold (Loadout, Cargo Vessel Ship) and the Rhino's load from
     the lines before the start; a journal without a ship Cargo keeps the saved hold of the same
     ship; another ship's is unread. Up to 9.4.0 those lines were skipped: 0 t free on an empty 1088 t.

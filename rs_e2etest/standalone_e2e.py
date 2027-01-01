@@ -520,24 +520,31 @@ def part_a():
     # 10b. A redraw waiting while the window draws: Settings OK queues one (main.prefs_changed)
     def draw_with_one_waiting():
         scan._panes["look"] = None          # as after a jump: the frames are built anew
-        show_card = scan._show_card
+        show_card, frames, built = scan._show_card, scan._frames, []
+
+        def counted(body):
+            """scan._frames runs once per draw that gets past the guard."""
+            built.append(scan._drawing)
+            return frames(body)
 
         def queued_first(record):
             """Queued this late, so that nothing before the card's own idle run takes it."""
             scan._show_card = show_card
             main._frame.after_idle(main.open_scan)
             show_card(record)
-        scan._show_card = queued_first
+        scan._show_card, scan._frames = queued_first, counted
         try:
             scan._draw()
         finally:
-            scan._show_card = show_card
-        return bool(scan._panes["card"].winfo_exists()) and scan._panes["look"] is not None
+            scan._show_card, scan._frames = show_card, frames
+        whole = bool(scan._panes["card"].winfo_exists()) and scan._panes["look"] is not None
+        return True if whole and len(built) == 2 else (whole, built)
     try:
         drawn = ui(draw_with_one_waiting)
     except Exception as err:                             # noqa: BLE001
         drawn = err
-    check("10b a redraw waiting during a draw: drawn after it, no raise", drawn is True, drawn)
+    check("10b a redraw waiting during a draw: drawn after it (2 builds), no raise", drawn is True,
+          drawn)
 
     # 20. Started after the login: the ship's hold from the journal's earlier lines
     from rs_standalone import config as standalone_config
@@ -760,22 +767,85 @@ def follow_commander(find, settings_button, empty_of_miner):
     time.sleep(2.5)
     check("19 a new journal naming nobody yet is not followed",
           ui(lambda: app.journal.path) == miner)
-    add(again, line("Commander", FID="F1", Name="E2E Miner") + line("Music", MusicTrack="E2E_again"))
+    add(again, line("Commander", FID="F1", Name="E2E Miner")
+        + line("Music", MusicTrack="E2E_again"))
     check("19 followed once it names the picked commander",
           wait(lambda: "E2E_again" in tracks(), 4) and ui(lambda: app.journal.path) == again)
+
+    def split(path, track):
+        """The game splits a long session: Continued ends part NN, part NN+1 names nobody."""
+        stem, number = path[:-len(".01.log")], int(path[-len("01.log"):-len(".log")])
+        add(path, line("Continued", Part=number + 1))
+        following = f"{stem}.{number + 1:02d}.log"
+        time.sleep(0.05)
+        with open(following, "w", encoding="utf-8", newline="") as handle:
+            handle.write(line("Fileheader", part=number + 1, gameversion="4.2.0.0", build="r1"))
+            handle.write(line("Music", MusicTrack=track))
+        return following
+    part2 = split(again, "E2E_part2")
+    check("19 part 02 of the picked commander's session is followed",
+          wait(lambda: "E2E_part2" in tracks(), 4) and ui(lambda: app.journal.path) == part2,
+          (tracks(), ui(lambda: app.journal.path)))
+    hauler2 = split(session(folder, "2099-02-05T000000", "E2E Hauler"), "E2E_hauler2")
+    time.sleep(2.5)
+    check("19 part 02 of the other commander's session is passed over",
+          "E2E_hauler2" not in tracks() and ui(lambda: app.journal.path) == part2,
+          (tracks(), os.path.basename(hauler2)))
+    part3 = split(part2, "E2E_part3")
+    check("19 part 03 after part 02: still the picked commander, followed",
+          wait(lambda: "E2E_part3" in tracks(), 4) and ui(lambda: app.journal.path) == part3,
+          (tracks(), ui(lambda: app.journal.path)))
+    ui(app.move_journal)                # what Settings OK does: the tail starts on part 03
+    started = ui(lambda: (app.journal.path, app.journal.cmdr, minimap._hold_cmdr))
+    check("19 a start on part 03: the commander of part 01, whose hold is shown",
+          started == (part3, "E2E Miner", "E2E Miner"), started)
+
+    def status_line():
+        return ui(lambda: scan._status_label.cget("text"))
+    check("19 journal found: the status line shows the key hint",
+          "Waiting for" not in status_line(), status_line())
 
     ui(app.open_settings)
     check("19 Settings opened again: the choice is shown",
           ui(lambda: picker().cget("text")) == "E2E Miner")
     ui(settings_button("Cancel").invoke)
     browse(empty_of_miner)
-    check("19 a folder without that commander: the row says so", says("No recent journal of E2E Miner"))
+    check("19 a folder without that commander: the row says so",
+          says("No recent journal of E2E Miner"))
     check("19 the choice stays in the menu there", "E2E Miner" in ui(offered), ui(offered))
+    ui(settings_button("OK").invoke)
+    check("19 OK there: no journal tailed", ui(lambda: app.journal.path) is None,
+          ui(lambda: app.journal.path))
+    waiting = standalone.WAITING.format("E2E Miner")
+    check("19 the main window's status line says whom it waits for and how to change it",
+          ui_wait(lambda: scan._status_label.cget("text") == waiting, 4), status_line())
+
+    def fresh():
+        """As at a fresh start: no bodies yet, RhinoData shows its empty box."""
+        kept, main._register = main._register, main.bodies.Register()
+        try:
+            main.open_scan()
+            return scan._status_label.cget("text")
+        finally:
+            main._register = kept
+            main.open_scan()
+    shown = ui(fresh)
+    check("19 no bodies yet (as at a fresh start): the status line says it too", shown == waiting,
+          shown)
+    back = session(empty_of_miner, "2099-01-02T000000", "E2E Miner",
+                   line("Music", MusicTrack="E2E_back"))
+    check("19 the commander logs in there: followed, the status line back to the key hint",
+          wait(lambda: "E2E_back" in tracks(), 4) and ui(lambda: app.journal.path) == back
+          and ui_wait(lambda: "Waiting for" not in scan._status_label.cget("text"), 4),
+          (tracks(), status_line()))
+
+    ui(app.open_settings)
+    ui_wait(lambda: standalone.READING not in offered(), 5)
     pick(any_one)
     ui(settings_button("OK").invoke)
     check("19 Any + OK: the key deleted", stored() is None, stored())
-    check("19 Any + OK: the folder's newest journal again",
-          ui(lambda: os.path.dirname(app.journal.path)) == empty_of_miner)
+    check("19 Any + OK: the folder's newest journal again", ui(lambda: app.journal.path) == back,
+          ui(lambda: app.journal.path))
 
 
 def driver():

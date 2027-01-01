@@ -470,7 +470,8 @@ def _ship_hold(cmdr=""):
 
 
 def cargo_event(entry, cmdr=""):
-    """A journal line of `cmdr`: Cargo, CargoTransfer, Loadout into their hold, saved to HOLD_KEY."""
+    """A journal line of `cmdr`: Cargo, CargoTransfer, Loadout into their hold, saved to
+    HOLD_KEY."""
     if _ship_hold(cmdr).event(entry):
         _save_hold()
 
@@ -493,7 +494,8 @@ def _save_hold():
     """The hold in use to HOLD_KEY, once it is read and known whose it is."""
     hold = _ship_hold()
     if config is not None and _hold_cmdr and hold.free() is not None:
-        config.set(HOLD_KEY, json.dumps({**_saved_holds(), _hold_cmdr: f"{hold.used},{hold.capacity}"}))
+        holds = {**_saved_holds(), _hold_cmdr: f"{hold.used},{hold.capacity}"}
+        config.set(HOLD_KEY, json.dumps(holds))
 
 
 def in_rhino():

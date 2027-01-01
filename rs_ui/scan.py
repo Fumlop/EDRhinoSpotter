@@ -101,8 +101,23 @@ HINT = "Up / Down pick a bookmark.  Enter guides you there.  F2 edits it."
 
 
 def _hint():
-    """HINT, then the Bookmark hotkey: '  Ctrl+Alt+X bookmarks where the SRV stands.'"""
+    """_waiting, else HINT and the Bookmark hotkey:
+    '  Ctrl+Alt+X bookmarks where the SRV stands.'"""
+    if _waiting:
+        return _waiting
+
     return HINT + (f"  {_bookmark_key} bookmarks where the SRV stands." if _bookmark_key else "")
+
+
+def waiting(text):
+    """standalone.py: `text` on the status line in place of HINT; "" puts HINT back."""
+    global _waiting
+    if text == _waiting:
+        return
+
+    _waiting = text
+    _draw()
+
 
 _drawing = False         # _draw is replacing the panes
 _draw_again = False      # a _draw asked for meanwhile
@@ -115,6 +130,7 @@ _on_select = None        # main._pick_materials(parent), the gear beside MATERIA
 _on_settings = None      # standalone open_settings: Settings at the foot of the rail; None: none
 _bookmark_key = ""       # the Bookmark hotkey as Settings has it, named on the status line
 _status_label = None     # the middle pane's status line, see _middle()
+_waiting = ""            # standalone.py: the followed commander has no journal, see waiting()
 _base_width = _base_height = None      # px, as _size() set the window: the card grows past the width
 _sizing = False           # True from _size() to the first settle() of _on_resize
 _resize_job = None       # the pending after() of _on_resize
@@ -1294,7 +1310,7 @@ def _middle(parent, register, sheet, focus, body, records, groups, maps, materia
     if body is None:
         _pack_dock(parent)
         _empty(parent, register, focus, others)
-        _status_line(parent, "")
+        _status_line(parent, _waiting)
         _import_strip(parent)
         return None
 

@@ -67,7 +67,7 @@ installer/           Setup.exe: build.py (PyInstaller + Inno Setup), RhinoSpotte
   and `rhinospotter_commander`, read by standalone.py.
 - **rs_standalone/journal.py** - the journal_entry feed: newest
   `Journal.*.log` by ctime (with a commander set, the newest of the 50 newest whose
-  Commander or LoadGame names them; a file without one yet is asked again once it grows), caught up at start without delivering, then a
+  Commander or LoadGame names them, part 2+ as its part 01; a file without one yet is asked again once it grows), caught up at start without delivering, then a
   synthesised `StartUp` unless the file ends in `Shutdown`; polled every 1 s,
   a new file read after the old one is drained. State kept: cmdr, system,
   SystemAddress, Body, BodyID (what main.journal_entry and bodies read).
@@ -81,8 +81,6 @@ installer/           Setup.exe: build.py (PyInstaller + Inno Setup), RhinoSpotte
 
 ## Changes (not yet in a release)
 
-- Settings: Follow commander, the commanders found in the 50 newest journals or "Any (newest journal)"
-  (default). Another commander logged in for a carrier jump is then not followed.
 - In-app update for the installed exe: Update downloads the release's Setup.exe, runs it
   silently, closes, and Setup restarts it (`RhinoSpotter.iss` `RestartAfterUpdate`).
   E2E `rs_e2etest/standalone_update_e2e.py` 24/24.

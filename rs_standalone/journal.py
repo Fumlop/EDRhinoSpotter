@@ -35,8 +35,33 @@ HEAD_LINES = 50                 # Commander or LoadGame: seen as late as line 31
 
 RECENT = 50                     # journals looked through for a commander, newest first
 
+PART = re.compile(r"\.([0-9]{2})\.log$")     # Journal.<time>.NN.log: part NN of one session
+
 _commanders = {}                # path -> commander as written, "" for a head without one
 _unnamed = {}                   # path -> size when its head named none yet
+
+
+def _name_in(entry, path):
+    """The commander one head line of `path` names, None for a line naming none.
+    A Fileheader with part 2+ (after Continued) names the commander of the part before."""
+    event = entry.get("event")
+    part = entry.get("part")
+    if event == "Fileheader" and isinstance(part, int) and part > 1:
+        return _earlier_part(path)
+
+    name = (entry.get("Name") if event == "Commander"
+            else entry.get("Commander") if event == "LoadGame" else None)
+    return name if isinstance(name, str) and name else None
+
+
+def _earlier_part(path):
+    """The commander of part NN-1 of `path`'s session; "" when that file is gone or names none."""
+    match = PART.search(path)
+    if not match or int(match.group(1)) < 2:
+        return ""
+
+    earlier = f"{path[:match.start()]}.{int(match.group(1)) - 1:02d}.log"
+    return commander_of(earlier) or ""
 
 
 def commander_of(path):
@@ -45,34 +70,48 @@ def commander_of(path):
     unnamed file is read again only once it has grown."""
     if path in _commanders:
         return _commanders[path]
-    count = 0
+
     try:
         size = os.path.getsize(path)
         if _unnamed.get(path) == size:
             return None
+
         with open(path, "rb") as handle:
-            for line in handle:
-                if count == HEAD_LINES or not line.endswith(b"\n"):     # half written
-                    break
-                count += 1
-                try:
-                    entry = json.loads(line.decode("utf-8"))
-                except ValueError:
-                    continue
-                if not isinstance(entry, dict):
-                    continue
-                name = (entry.get("Name") if entry.get("event") == "Commander"
-                        else entry.get("Commander") if entry.get("event") == "LoadGame" else None)
-                if isinstance(name, str) and name:
-                    _commanders[path] = name
-                    return name
+            name, count = _head_name(handle, path)
     except OSError:
         return None
+
+    if name is not None:
+        _commanders[path] = name
+        return name
+
     if count >= HEAD_LINES:
         _commanders[path] = ""
         return ""
+
     _unnamed[path] = size
     return None
+
+
+def _head_name(handle, path):
+    """(commander, lines read) from the first HEAD_LINES complete lines of `handle`;
+    commander None when none names one."""
+    count = 0
+    for line in handle:
+        if count == HEAD_LINES or not line.endswith(b"\n"):     # half written
+            break
+
+        count += 1
+        try:
+            entry = json.loads(line.decode("utf-8"))
+        except ValueError:
+            continue
+
+        name = _name_in(entry, path) if isinstance(entry, dict) else None
+        if name is not None:
+            return name, count
+
+    return None, count
 
 
 def _by_age(folder):
@@ -135,6 +174,8 @@ class Journal:
         entries = self._read()
         for entry in entries:
             self._parse(entry)
+        if self.cmdr is None and self.path:         # part 02+: no Commander, its part 01 has it
+            self.cmdr = commander_of(self.path) or None
         if self.running:
             self._send(self._startup())
         return entries
