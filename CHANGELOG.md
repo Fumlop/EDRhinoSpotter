@@ -1,5 +1,15 @@
 # Changelog
 
+## 9.6.0
+
+**Changed**
+
+- Bookmark Material menu (panel, RhinoData's copy, Ctrl+Alt+X window): only the picked materials with a `mining_sheet.json` pct above 0 on the ground of the body under the ship (`spotmark.body_here`; ground from a `Scan` line, Spansh or the cached system, `bodies.Register.ground`). The material in the box stays offered. In space, on a body of unknown ground, or when none of the picked materials is found on that ground (a held material that is not picked does not count), the whole pick is offered as before. Refilled by the 1 s Status.json poll when the ground changes (`main._track_ground`). The RhinoData material picker and the Edit dialog are not filtered.
+
+**Tests**
+
+- `matground_e2e.py` 11/11. Controls in `out/matground_control/`: with `rs_ui/main.py` at 9.5.0 5 FAIL; with a held, unpicked material counted as a match, check 10 fails (menu `['Gold']`). `markkey_e2e.py` 37/37, `terrain_e2e.py` 21/21, `gear_e2e.py`, `scanpanel_e2e.py` 60/60, `standalone_e2e.py` 104/104, `letters_e2e.py` pass (one earlier run lost keyboard focus), pytest 511.
+
 ## 9.5.0
 
 **Added**

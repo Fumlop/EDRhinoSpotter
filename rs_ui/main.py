@@ -110,6 +110,7 @@ PREFILL_M = 2000
 _filled = None           # the _target Loc was last filled from
 _seen_body = None        # BodyName _fill_sitting looked at; None in space and after a Location event
 _popup = None            # mark_key's window while it is open
+_ground = None           # ground key of the body under the ship (spotmark.body_here)
 _landed_after = None     # the pending look at whether we are on the ground
 _poll_error = None       # the last failure the poll logged, so it logs each kind once
 _loc = None              # tk.StringVar - mining location index
@@ -310,7 +311,8 @@ def _panel(parent, docked=False, wide=False, variables=None, popup=False):
     loc_box = widgets.whole_number(spin, spotmark.MAX_LOCATION)
     v["loc"].set(typed)
     material_label = tk.Label(frame, text="Material", anchor="w")
-    menu = tk.OptionMenu(frame, v["material"], NO_MATERIAL, *_materials())
+    offered = _bookmark_materials(v["material"].get())
+    menu = tk.OptionMenu(frame, v["material"], NO_MATERIAL, *offered)
     _style_menu(menu)
     widgets.letter_jump(menu, skip=(NO_MATERIAL,))
     if not _materials():
@@ -725,6 +727,7 @@ def _poll_landed():
                 _filled = _target
                 _loc.set(str(index))
         _fill_sitting(status)
+        _track_ground(status)
         if str(_card_button.cget("text")) == CARD_TEXT:
             ready = spotmark.on_ground(status)
             _mirror("card", _card_button, state="normal" if ready else "disabled")
@@ -785,7 +788,7 @@ def stop():
 
 
 def _materials():
-    """What the Material dropdown and the RhinoData picker offer.
+    """What the RhinoData picker offers; the Material dropdown takes these via _bookmark_materials.
 
     Exactly the ones picked on the settings tab (minimap.materials_shown;
     default the ones over grounds.HIGH_VALUE_MIN), plus whatever either
@@ -797,6 +800,32 @@ def _materials():
     held = tuple(var.get() for var in (_material, _filter) if var is not None)
     kept = set(minimap.materials_shown(_worth()))
     return tuple(name for name in spotmark.MATERIALS if name in kept or name in held)
+
+
+def _bookmark_materials(held):
+    """The Material menu's entries: the picked materials with a mining_sheet.json pct above 0 on
+    _ground, plus `held` (the menu's current value). All of _materials() off a body, on an unknown
+    ground, or when no picked material is found on it."""
+    offered = _materials()
+    if not _ground or _sheet is None:
+        return offered
+
+    picked = minimap.materials_shown(_worth())
+    found = {name for name in picked if _sheet.rate(_ground, name)}
+    if not found:
+        return offered
+
+    return tuple(name for name in offered if name in found or name == held)
+
+
+def _track_ground(status):
+    """Refill the Material menus when the ground of the body under the ship changes."""
+    global _ground
+    ground = _register.ground(_system, spotmark.body_here(status))
+    if ground == _ground:
+        return
+    _ground = ground
+    _fill_menu()
 
 
 def _pick_materials(parent):
@@ -819,7 +848,7 @@ def _worth():
 
 
 def _fill_menu():
-    """Put _materials() in the dropdown, in place.
+    """Put _bookmark_materials() in the dropdown, in place.
 
     Nothing is reset here. _materials() already carries whatever is in the box,
     so the pick survives a change of the switch rather than being thrown back
@@ -830,7 +859,7 @@ def _fill_menu():
             continue
         inner = menu["menu"]
         inner.delete(0, "end")
-        for name in (NO_MATERIAL,) + _materials():
+        for name in (NO_MATERIAL,) + _bookmark_materials(variable.get()):
             inner.add_command(label=name, command=lambda pick=name, var=variable: var.set(pick))
         widgets.letter_jump(menu, skip=(NO_MATERIAL,))
         if not _materials():

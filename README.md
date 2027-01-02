@@ -254,7 +254,8 @@ Pick a section in the list at the left:
 - **Rig radar:** on or off, and which button places a rig.
 - **Keys:** modifier + key for each. **Back to the defaults** resets them all.
 - **RhinoData:** **Materials > Choose...** picks which of the 37 materials the dropdowns offer.
-  At first: the 18 worth over 50,000 Cr/t, plus any you have a bookmark for.
+  At first: the 18 worth over 50,000 Cr/t, plus any you have a bookmark for. On a scanned body the Bookmark
+  Material menu shows only those found on its kind of ground.
 - **Team:** **Share my bookmarks with my team's server** (off), only if your team runs one; the admin gives you
   the address and key. [docs/UPLOAD.md](docs/UPLOAD.md).
 - **VR:** **Map, guide arrow and rig radar as normal windows** (off): for [VR](#vr) with Desktop+. Move them by the title bar.
